@@ -107,16 +107,16 @@ public sealed class PassportController(DppReaders readers, PassportPages pages) 
         DataAsync(BatteryPassWeb.Dpp.Identifiers.IdentifierForms.PassportAddress(options.Value.IdBaseUrl, Uri.UnescapeDataString(id), version), euView: false, cancellationToken);
 
     /// <summary>
-    /// The detached proof over the EU public view (package R2, item 5): <c>/dpp/UN778474481-VBC-92921/eu-proof.json</c>, the
+    /// The detached proof over the EU public view (package R2, item 5): <c>/dpp/UN778474481-VBC-92921.eu-proof.json</c> (decision 98), the
     /// app's signature over that view without its status and last update, in the same shape as the BatteryPass-Ready
     /// proof. 404 when the passport has none that holds for the view served now (a version published before R2).
     /// </summary>
-    [HttpGet("{id}/eu-proof.json")]
+    [HttpGet("{id}.eu-proof.json", Order = -1)] // before "{id}.json", which would read the ID as "….eu-proof"
     [EnableRateLimiting(SecurityRateLimitPolicyNames.PublicDataRead)]
     public Task<IActionResult> EuProofJson(string id, CancellationToken cancellationToken) => EuProofAsync(Uri.UnescapeDataString(id), cancellationToken);
 
-    /// <summary>A version's detached proof over its EU public view: <c>/dpp/UN778474481-VBC-92921/v2/eu-proof.json</c>.</summary>
-    [HttpGet("{id}/v{version:int}/eu-proof.json")]
+    /// <summary>A version's detached proof over its EU public view: <c>/dpp/UN778474481-VBC-92921/v2.eu-proof.json</c>.</summary>
+    [HttpGet("{id}/v{version:int}.eu-proof.json", Order = -1)]
     [EnableRateLimiting(SecurityRateLimitPolicyNames.PublicDataRead)]
     public Task<IActionResult> VersionEuProofJson(string id, int version, [FromServices] Microsoft.Extensions.Options.IOptions<BatteryPassWeb.Configuration.BatteryPassOptions> options, CancellationToken cancellationToken) =>
         EuProofAsync(BatteryPassWeb.Dpp.Identifiers.IdentifierForms.PassportAddress(options.Value.IdBaseUrl, Uri.UnescapeDataString(id), version), cancellationToken);
@@ -173,7 +173,7 @@ public sealed class PassportController(DppReaders readers, PassportPages pages) 
 
         if (euView)
         {
-            Response.Headers[HeaderNames.Link] = $"<{Request.PathBase}{Request.Path}/eu-proof.json>; rel=\"describedby\"; type=\"application/json\"";
+            Response.Headers[HeaderNames.Link] = $"<{Request.PathBase}{Request.Path}.eu-proof.json>; rel=\"describedby\"; type=\"application/json\"";
         }
 
         return Content(data.ToJsonString(), "application/json");

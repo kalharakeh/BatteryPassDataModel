@@ -52,7 +52,7 @@ public sealed class EuViewHttpTests(MongoFixture mongo) : IDisposable
             Assert.Null(data["batteryStatus"]); // nothing restricted without the token
             Assert.Equal(["Accept", "Authorization"], answer.Headers.Vary);
             Assert.True(answer.Headers.CacheControl is { NoCache: true, NoStore: true, Private: false });
-            Assert.Contains(answer.Headers.GetValues("Link"), link => link.Contains($"{path}/eu-proof.json", StringComparison.Ordinal));
+            Assert.Contains(answer.Headers.GetValues("Link"), link => link.Contains($"{path}.eu-proof.json", StringComparison.Ordinal));
         }
     }
 
@@ -119,7 +119,7 @@ public sealed class EuViewHttpTests(MongoFixture mongo) : IDisposable
         foreach (var path in new[] { summary, $"{summary}/v{version}" })
         {
             using var view = await site.GetAsync(path, "application/json");
-            using var proofAnswer = await site.GetAsync($"{path}/eu-proof.json", Browser);
+            using var proofAnswer = await site.GetAsync($"{path}.eu-proof.json", Browser);
             var data = await JsonAsync(view);
             var proof = await JsonAsync(proofAnswer);
 
@@ -148,7 +148,7 @@ public sealed class EuViewHttpTests(MongoFixture mongo) : IDisposable
         await using var site = await RegistryTokenHttpTests.StartAsync(mongo, _key, dunsIds: true);
 
         using var view = await site.GetAsync("/dpp/UN778474481-NO-SUCH-0000", "application/json");
-        using var proof = await site.GetAsync("/dpp/UN778474481-NO-SUCH-0000/eu-proof.json", "application/json");
+        using var proof = await site.GetAsync("/dpp/UN778474481-NO-SUCH-0000.eu-proof.json", "application/json");
 
         Assert.Equal(HttpStatusCode.NotFound, view.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, proof.StatusCode);
