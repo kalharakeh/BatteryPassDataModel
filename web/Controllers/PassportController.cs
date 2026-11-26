@@ -156,7 +156,7 @@ public sealed class PassportController(DppReaders readers, PassportPages pages) 
         Response.Headers[HeaderNames.Pragma] = "no-cache";
         if (RegistryTokenRequest.CarriesCredential(Request))
         {
-            return await RegistryDataAsync(id, cancellationToken); // never the public part (the guide's section 2.4)
+            return await RegistryDataAsync(id, euView, cancellationToken); // never the public part (the guide's section 2.4)
         }
 
         if (await GoneAsync(this, id, json: true, cancellationToken) is { } gone)
@@ -185,7 +185,7 @@ public sealed class PassportController(DppReaders readers, PassportPages pages) 
     /// access log. A refused token gets 401 or 403 without data. The check ran before the read limit
     /// (<see cref="RegistryTokenAuthentication.UseRegistryToken"/>); without its answer the token is refused.
     /// </summary>
-    private async Task<IActionResult> RegistryDataAsync(string id, CancellationToken cancellationToken)
+    private async Task<IActionResult> RegistryDataAsync(string id, bool euView, CancellationToken cancellationToken)
     {
         Response.Headers[HeaderNames.CacheControl] = "private, no-store";
         var result = RegistryTokenRequest.Outcome(HttpContext) ?? RegistryTokenResult.Invalid("not-checked");
@@ -232,9 +232,11 @@ public sealed class PassportController(DppReaders readers, PassportPages pages) 
 
         log?.LogInformation("EU registry read of {Battery}: 200, organisation {Organisation}.", battery, result.OrganisationId);
 
-        // Package R2: the registry reads the EU format, the four views in one object (as the EU's batteries-ind.json).
-        var views = BatteryPassWeb.Dpp.EuView.EuViewMapper.Map(passport.Passport, passport.Sources.Model.Answers()).Combined();
-        return Content(views.ToJsonString(), "application/json");
+        // Package R2 (decision 98): at the address itself the registry reads the EU format, the four views in one object
+        // (as the EU's batteries-ind.json); the ".json" addresses answer the app's own format, as v3.9 did (round two, M1).
+        return euView
+            ? Content(BatteryPassWeb.Dpp.EuView.EuViewMapper.Map(passport.Passport, passport.Sources.Model.Answers()).Combined().ToJsonString(), "application/json")
+            : Content(passport.Passport.ToJsonString(), "application/json");
     }
 
     /// <summary>Whether the passport holds a value at this attribute's path.</summary>

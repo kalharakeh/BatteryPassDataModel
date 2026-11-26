@@ -104,22 +104,32 @@ public sealed class RegistryTokenHttpTests(MongoFixture mongo) : IDisposable
             Assert.True(anonymous.StatusCode == HttpStatusCode.OK, $"{path} anonymous: {anonymous.StatusCode}");
             Assert.Equal("application/json", answer.Content.Headers.ContentType?.MediaType);
             Assert.True(answer.Headers.CacheControl is { Private: true, NoStore: true }, path);
-            // R2: the token's answer is the EU's four views in one object at every address; the anonymous one is the EU
-            // public view at the address itself and the BatteryPass-Ready public part at ".json". Neither has restricted data.
             var registry = JsonNode.Parse(await answer.Content.ReadAsStringAsync())!.AsObject();
             var publicData = JsonNode.Parse(await anonymous.Content.ReadAsStringAsync())!.AsObject();
-            Assert.Empty(EuSchemas.Load().CheckAll(registry));
-            Assert.Equal(path.EndsWith(".json", StringComparison.Ordinal), publicData["dppHeader"] is not null);
-            var publicPaths = Paths(publicData);
-            foreach (var audience in new[] { BatteryPassWeb.Dpp.Catalog.Audience.Shared, BatteryPassWeb.Dpp.Catalog.Audience.Purchaser })
+            if (path.EndsWith(".json", StringComparison.Ordinal))
             {
-                Assert.DoesNotContain(AttributeCatalog.All.Where(attribute => attribute.Audience == audience), attribute => publicPaths.Contains(attribute.Path));
+                // The ".json" addresses keep the app's own format for every caller (decision 98, R2 round two M1), as in v3.9.
+                var registryPaths = Paths(registry);
+                var publicPaths = Paths(publicData);
+                Assert.All(publicPaths, part => Assert.Contains(part, registryPaths));
+                foreach (var audience in new[] { BatteryPassWeb.Dpp.Catalog.Audience.Shared, BatteryPassWeb.Dpp.Catalog.Audience.Purchaser })
+                {
+                    Assert.Contains(AttributeCatalog.All.Where(attribute => attribute.Audience == audience), attribute => registryPaths.Contains(attribute.Path));
+                    Assert.DoesNotContain(AttributeCatalog.All.Where(attribute => attribute.Audience == audience), attribute => publicPaths.Contains(attribute.Path));
+                }
             }
-
-            foreach (var restricted in new[] { "detailedComposition", "batteryStatus" })
+            else
             {
-                Assert.NotNull(registry[restricted]);
-                Assert.Null(publicData[restricted]);
+                // R2: the address itself answers the EU's format: the four views in one object with the token, the public
+                // view without it, which carries no field its view's schema doesn't name and no restricted field.
+                Assert.Empty(EuSchemas.Load().CheckAll(registry));
+                Assert.Empty(EuSchemas.Load().Check(EuViewName.Pub, publicData));
+                Assert.Empty(EuSchemas.Load().Undeclared(EuViewName.Pub, publicData));
+                foreach (var restricted in new[] { "detailedComposition", "complianceTestReportResults", "batteryStatus" })
+                {
+                    Assert.NotNull(registry[restricted]);
+                    Assert.Null(publicData[restricted]);
+                }
             }
         }
     }

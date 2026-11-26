@@ -77,13 +77,13 @@ public sealed class EuViewHttpTests(MongoFixture mongo) : IDisposable
     [Theory]
     [InlineData("", "application/json")]
     [InlineData("", Browser)]
-    [InlineData(".json", "application/json")]
+    [InlineData("/v{0}", "application/json")]
     public async Task AValidToken_ShouldGetTheFourEuViewsInOneObject(string suffix, string accept)
     {
         await using var site = await RegistryTokenHttpTests.StartAsync(mongo, _key, dunsIds: true);
-        var (summary, _) = await site.DemoBatteryAsync();
+        var (summary, version) = await site.DemoBatteryAsync();
 
-        using var answer = await site.GetAsync(summary + suffix, accept, $"Bearer {ValidToken()}");
+        using var answer = await site.GetAsync(summary + string.Format(System.Globalization.CultureInfo.InvariantCulture, suffix, version), accept, $"Bearer {ValidToken()}");
         var data = await JsonAsync(answer);
 
         Assert.True(answer.Headers.CacheControl is { Private: true, NoStore: true, Public: false });
@@ -94,6 +94,29 @@ public sealed class EuViewHttpTests(MongoFixture mongo) : IDisposable
         Assert.NotNull(data["batteryStatus"]);
         Assert.Null(data["batteryPassportData"]);
         Assert.Null(data["proof"]);
+    }
+
+    /// <summary>
+    /// Round two, M1 (decision 98): the ".json" addresses answer the app's own format for every caller, a valid registry
+    /// token included, exactly as v3.9 did: the passport cut for the reader "EU registry", in BatteryPass-Ready's shape.
+    /// </summary>
+    [Fact]
+    public async Task AValidToken_AtTheJsonAddresses_ShouldGetTheBatteryPassReadyPassport_AsInV39()
+    {
+        await using var site = await RegistryTokenHttpTests.StartAsync(mongo, _key, dunsIds: true);
+        var (summary, version) = await site.DemoBatteryAsync();
+        var api = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<BatteryPassWeb.Dpp.Api.PassportApi>(site.Services);
+        var expected = (await api.ReadAsync(BatteryPassWeb.Dpp.Access.DppReaders.EuRegistry(Organisation), Uri.UnescapeDataString(summary["/dpp/".Length..])))!.Passport;
+
+        foreach (var path in new[] { $"{summary}.json", $"{summary}/v{version}.json" })
+        {
+            using var answer = await site.GetAsync(path, "application/json", $"Bearer {ValidToken()}");
+            var data = await JsonAsync(answer);
+
+            Assert.True(answer.Headers.CacheControl is { Private: true, NoStore: true, Public: false }, path);
+            Assert.Equal(expected.ToJsonString(), data.ToJsonString()); // v3.9's answer: the passport as the reader "EU registry" sees it
+            Assert.Null(data["contentSpecificationIds"]);
+        }
     }
 
     [Fact]
