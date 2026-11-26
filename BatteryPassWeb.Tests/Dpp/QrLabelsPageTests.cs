@@ -149,6 +149,9 @@ public sealed class QrLabelsPageTests(MongoFixture mongo)
         Assert.Contains(".bp-label-code > svg {\n  display: block;\n  width: 45mm;\n  height: 45mm;\n}", css, StringComparison.Ordinal); // the code only, not the mark inside it
         Assert.Matches("\\.bp-label \\{[^}]*dashed[^}]*break-inside: avoid;", css);
         Assert.Matches("\\.bp-label-table \\{[^}]*break-before: page;", css);
+        // The address breaks after a slash or a dash where it can, not in the middle of a number.
+        Assert.Matches("\\.bp-label-address \\{[^}]*overflow-wrap: anywhere;", css);
+        Assert.DoesNotContain("break-all", css, StringComparison.Ordinal);
         Assert.Contains("@media print {\n  .bp-labels-screen {\n    display: none !important;\n  }", css, StringComparison.Ordinal);
         Assert.Contains("document.querySelector('[data-print-page]')?.addEventListener('click', () => window.print());", File.ReadAllText(DppTestFiles.RepoFile("web", "wwwroot", "js", "bp-battery-ids.js")), StringComparison.Ordinal);
     }
