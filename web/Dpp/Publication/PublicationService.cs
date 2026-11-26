@@ -843,6 +843,7 @@ public sealed class PublicationService(
             return new PublicationResult(null, report, "the passport can't be published yet; see the blocking items");
         }
 
+        var euViews = EuView.EuServedViews.Build(passport, sources.Model.Answers());
         var version = new PassportVersion
         {
             Id = $"version-{Guid.NewGuid():N}",
@@ -854,8 +855,9 @@ public sealed class PublicationService(
             LastUpdatedUtc = now,
             PublishedBy = who,
             StaticCore = core,
-            // The EU public view is signed beside it (package R2, item 5), from the same core and the model's answers.
-            Proof = signer.Sign(core, now, EuView.EuProof.SignedPart(EuView.EuViewMapper.Map(PublicPassport.Cut(core), sources.Model.Answers()).Pub)),
+            // The EU views are built once and stored (R2 round two, M2); the public one is signed beside it (item 5).
+            EuViews = euViews,
+            Proof = signer.Sign(core, now, EuView.EuProof.SignedPart(euViews["pub"]!.AsObject())),
         };
         // A mark (invalid, for deletion) or an inactive state can land while the version is being made: checked again
         // just before inserting (round four, 3).

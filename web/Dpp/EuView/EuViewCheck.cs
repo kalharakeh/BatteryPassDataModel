@@ -71,7 +71,7 @@ public sealed record EuViewCheck(bool Published, int? Version, IReadOnlyList<EuV
             var published = await passports.VersionAsync(newest.DigitalProductPassportId, cancellationToken);
             return published is null
                 ? null
-                : Of(EuViewMapper.Map(PassportFilter.Cut(published.Passport, Registry, []), answers), newest.Number);
+                : Of(EuServedViews.Served(newest, PassportFilter.Cut(published.Passport, Registry, []), answers).Document, newest.Number);
         }
 
         var draft = PassportAssembler.Assemble(sources, new PassportHeader("(not published yet)", DppStatuses.Active, nowUtc));

@@ -322,7 +322,7 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
                 .ToArray()
             : [];
 
-        var euPublic = BatteryPassWeb.Dpp.EuView.EuViewMapper.Map(everyone, BatteryPassWeb.Dpp.Editing.ModelAnswersOf.Answers(sources.Model)).Pub;
+        var euPublic = BatteryPassWeb.Dpp.EuView.EuServedViews.Served(version, everyone, BatteryPassWeb.Dpp.Editing.ModelAnswersOf.Answers(sources.Model)).Document.Pub;
         var carbon = Chart(everyone, CarbonStages, "kgCO2EquivalentPerKilowattHourValue", "kgCO2-eq/kWh");
         var recycled = Chart(everyone, RecycledShares, "percentageValue", "%");
         string? Words(int number) => sections.SelectMany(section => section.Values).FirstOrDefault(value => value.Attribute.Number == number)?.Lines.FirstOrDefault()?.Text;

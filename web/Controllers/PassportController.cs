@@ -235,7 +235,7 @@ public sealed class PassportController(DppReaders readers, PassportPages pages) 
         // Package R2 (decision 98): at the address itself the registry reads the EU format, the four views in one object
         // (as the EU's batteries-ind.json); the ".json" addresses answer the app's own format, as v3.9 did (round two, M1).
         return euView
-            ? Content(BatteryPassWeb.Dpp.EuView.EuViewMapper.Map(passport.Passport, passport.Sources.Model.Answers()).Combined().ToJsonString(), "application/json")
+            ? Content(BatteryPassWeb.Dpp.EuView.EuServedViews.Served(passport.Version, passport.Passport, passport.Sources.Model.Answers()).Document.Combined().ToJsonString(), "application/json")
             : Content(passport.Passport.ToJsonString(), "application/json");
     }
 
