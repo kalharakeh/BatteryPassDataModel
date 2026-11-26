@@ -225,6 +225,9 @@ public sealed record BatteryPage(
     /// <summary>The "EU registry" section (finding R02), for a published real battery only; null for drafts and demo batteries.</summary>
     public RegistryCardView? Registry { get; init; }
 
+    /// <summary>Whether the battery's EU view passes the EU's checks, and what it lacks (decision 94, package R2); null when it can't be read.</summary>
+    public BatteryPassWeb.Dpp.EuView.EuViewCheck? EuView { get; init; }
+
     /// <summary>The "Upload a file" section (step 5c); the controller adds it, never to a read-only page.</summary>
     public UploadCardView? Upload { get; init; }
 
@@ -794,6 +797,7 @@ public sealed class BatteryPages(
             RemovePassport = removalCheck.Plan,
             RemovePassportProblem = removalCheck.Problem == PassportRemoval.EarlierStillActive ? removalCheck.Problem : null,
             RemovalStarted = await store.GetAsync<RemovedPassport>(packId, cancellationToken) is not null,
+            EuView = passports is null ? null : await BatteryPassWeb.Dpp.EuView.EuViewCheck.ForBatteryAsync(passports, sources, versions, Now, cancellationToken),
             // Finding R02: the EU registry record of a published real battery; demo batteries and drafts have no section.
             Registry = InRegistryScope(active is not null, await new DemoBoundary(store, clusters).InsideAsync(pack, cancellationToken))
                 ? new RegistryCardView($"{href}/registry", pack.Registry, Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))

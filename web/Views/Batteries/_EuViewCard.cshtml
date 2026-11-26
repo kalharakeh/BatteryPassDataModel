@@ -1,0 +1,28 @@
+@using BatteryPassWeb.Dpp.EuView
+@model EuViewCheck
+@* Decision 94, package R2: whether the battery's passport in the EU's format passes the EU's checks, as the EU registry
+   reads it at the battery's address, and what it lacks. The team's page only. *@
+<section class="bp-card bp-console-form-card bp-battery-card mt-4" id="eu-view">
+    <span class="bp-summary-title">EU format</span>
+    <h2>@(Model.Passes ? "Passes the EU's checks" : "Doesn't pass the EU's checks yet")</h2>
+    <p class="@(Model.Lacking.Count == 0 && Model.LeftOut.Count == 0 ? "mb-0" : null)">@Model.Headline</p>
+    @if (Model.Lacking.Count > 0)
+    {
+        <ul class="bp-file-checks">
+            @foreach (var line in Model.Lacking)
+            {
+                <li>@line</li>
+            }
+        </ul>
+    }
+    @if (Model.LeftOut.Count > 0)
+    {
+        <p>Left out of the EU view, which the EU's checks allow:</p>
+        <ul class="bp-file-checks mb-0">
+            @foreach (var line in Model.LeftOut)
+            {
+                <li>@line</li>
+            }
+        </ul>
+    }
+</section>
