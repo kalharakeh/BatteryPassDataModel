@@ -27,6 +27,20 @@ internal sealed class XlsxPictures
 
     public List<Picture> Pictures { get; } = [];
 
+    /// <summary>The address each linked cell opens, by the cell's reference; only links to outside the workbook.</summary>
+    public Dictionary<string, string> Links { get; } = [];
+
+    /// <summary>The cells' format numbers, by the cell's reference.</summary>
+    private Dictionary<string, int> Formats { get; } = [];
+
+    /// <summary>Whether a cell's format is in an underlined font.</summary>
+    public bool Underlined(string reference)
+    {
+        var styles = Xml("xl/styles.xml").Root!;
+        var format = styles.Element(Main + "cellXfs")!.Elements(Main + "xf").ElementAt(Formats.GetValueOrDefault(reference));
+        return styles.Element(Main + "fonts")!.Elements(Main + "font").ElementAt((int)format.Attribute("fontId")!).Element(Main + "u") is not null;
+    }
+
     /// <summary>Whether the sheet names a view of itself.</summary>
     public bool HasView { get; private set; }
 
@@ -50,9 +64,25 @@ internal sealed class XlsxPictures
             read.Rows[number] = row.Elements(Main + "c").ToDictionary(
                 cell => new string(((string)cell.Attribute("r")!).TakeWhile(char.IsLetter).ToArray()),
                 cell => cell.Element(Main + "is")?.Value ?? cell.Element(Main + "v")?.Value ?? string.Empty);
+            foreach (var cell in row.Elements(Main + "c").Where(cell => cell.Attribute("s") is not null))
+            {
+                read.Formats[(string)cell.Attribute("r")!] = (int)cell.Attribute("s")!;
+            }
+
             if (row.Attribute("ht") is { } height && (string?)row.Attribute("customHeight") == "1")
             {
                 read.Heights[number] = (double)height;
+            }
+        }
+
+        if (sheet.Root!.Element(Main + "hyperlinks") is { } hyperlinks)
+        {
+            var relationships = read.Relationships("xl/worksheets/sheet1.xml"); // read once: a sheet may hold 65,530 links
+            foreach (var link in hyperlinks.Elements(Main + "hyperlink"))
+            {
+                var relationship = relationships[(string)link.Attribute(Link + "id")!];
+                Assert.Equal("External", (string?)relationship.Attribute("TargetMode"));
+                read.Links.Add((string)link.Attribute("ref")!, (string)relationship.Attribute("Target")!);
             }
         }
 
@@ -84,10 +114,14 @@ internal sealed class XlsxPictures
     /// <summary>The part a relationship of <paramref name="source"/> points at.</summary>
     private string Target(string source, string id)
     {
-        var folder = source[..(source.LastIndexOf('/') + 1)];
-        var relationships = Xml($"{folder}_rels/{source[folder.Length..]}.rels");
-        var target = (string)relationships.Root!.Elements(Package + "Relationship").Single(one => (string)one.Attribute("Id")! == id).Attribute("Target")!;
+        var target = (string)Relationships(source)[id].Attribute("Target")!;
         return new Uri(new Uri("zip:///" + source), target).AbsolutePath.TrimStart('/');
+    }
+
+    private Dictionary<string, XElement> Relationships(string source)
+    {
+        var folder = source[..(source.LastIndexOf('/') + 1)];
+        return Xml($"{folder}_rels/{source[folder.Length..]}.rels").Root!.Elements(Package + "Relationship").ToDictionary(one => (string)one.Attribute("Id")!);
     }
 
     private static byte[] Bytes(ZipArchiveEntry entry)

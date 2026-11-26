@@ -667,7 +667,8 @@ public sealed partial class BatteryIdPool(
     /// The list as an Excel file (text cells, the release time as a date): one row per ID, for label printers and mail
     /// merge. Each row ends with the app's QR code of exactly its "QR code address", as a picture; a test ID's row says
     /// <see cref="NoTestLabel"/> there instead, and a voided ID's <see cref="VoidedNoCode"/> (decision 96). The "Model"
-    /// column is <see cref="ModelIdOf"/>'s, which needs <paramref name="models"/> to read the serial number formats.
+    /// column is <see cref="ModelIdOf"/>'s, which needs <paramref name="models"/> to read the serial number formats. A
+    /// "QR code address" that is a web address is a link to itself.
     /// </summary>
     public static byte[] Export(IReadOnlyList<ReleasedBatteryId> items, IReadOnlyDictionary<string, string> modelNames, IReadOnlyList<BatteryModel>? models = null) =>
         XlsxWriter.Write(
@@ -677,7 +678,7 @@ public sealed partial class BatteryIdPool(
             [
                 item.SerialNumber,
                 IdentifierForms.Display(item.Identifier),
-                item.Identifier,
+                Documents.DppLinks.WholeAddress(item.Identifier) is null ? item.Identifier : new XlsxLink(item.Identifier, item.Identifier) as object, // a urn test ID opens nothing
                 ModelIdOf(item, models ?? []) is { } modelId ? modelNames.GetValueOrDefault(modelId, modelId) : "Any model",
                 item.Reference,
                 item.ReleasedBy,
