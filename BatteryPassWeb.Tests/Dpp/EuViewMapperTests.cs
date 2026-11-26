@@ -214,6 +214,20 @@ public sealed class EuViewMapperTests
         Assert.Equal(["Lithium hexafluorophosphate"], pub["hazardousSubstances"]!.AsArray().Select(name => name!.GetValue<string>()));
     }
 
+    /// <summary>R2 round two, L6: a #42 or E9 stored as one value, not a list (old data, a direct fix), is read as a list of one.</summary>
+    [Fact]
+    public void ASingleValueInsteadOfAList_ShouldBeReadAsAListOfOne()
+    {
+        var pub = Map(SeedPassport(sources =>
+        {
+            Set(sources.Model.Values, "criticalRawMaterials", JsonValue.Create(EuCodeLists.RawMaterialBase + "lithium"));
+            Set(sources.Model.Values, "chemicalSymbol", JsonValue.Create(EuCodeLists.ChemicalSymbolBase + "leadSymbol"));
+        })).Pub;
+
+        Assert.Equal([EuCodeLists.RawMaterialBase + "lithium"], pub["criticalRawMaterials"]!.AsArray().Select(code => code!.GetValue<string>()));
+        Assert.Equal([EuCodeLists.ChemicalSymbolBase + "leadSymbol"], pub["chemicalSymbol"]!.AsArray().Select(code => code!.GetValue<string>()));
+    }
+
     /// <summary>R2 round two, L5: before R1 a milliohm value could only be stored as 0 ohm; the EU view never sends 0 ohm or less.</summary>
     [Theory]
     [InlineData(0, 0.06)]

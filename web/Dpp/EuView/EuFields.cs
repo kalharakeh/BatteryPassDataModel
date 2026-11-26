@@ -395,7 +395,7 @@ public static class EuFields
         }
 
         var found = new List<string>();
-        foreach (var entry in stored as JsonArray ?? [stored])
+        foreach (var entry in stored as JsonArray ?? [stored.DeepClone()])
         {
             var name = Text(entry);
             if (EuCodeLists.FindRawMaterial(name) is { } address)
@@ -504,7 +504,7 @@ public static class EuFields
     {
         if (s.Value(Symbols) is { } stored)
         {
-            var symbols = (stored as JsonArray ?? [stored]).Select(entry => EuCodeLists.FindChemicalSymbol(Text(entry))).ToArray();
+            var symbols = (stored as JsonArray ?? [stored.DeepClone()]).Select(entry => EuCodeLists.FindChemicalSymbol(Text(entry))).ToArray();
             if (symbols.Any(symbol => symbol is null) || symbols.Length == 0)
             {
                 return Lacking(s, $"{EuSource.Named(Symbols)} isn't the cadmium or lead symbol");
