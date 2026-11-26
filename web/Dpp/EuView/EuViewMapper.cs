@@ -161,8 +161,13 @@ public static partial class EuViewMapper
         ["unit"] = EuFormat.Unit("degreeCelsius"),
     };
 
-    /// <summary>A text in the passport's language (O3), or a language map as stored, keeping only entries the EU can read.</summary>
-    internal static JsonObject? LanguageText(JsonNode? node)
+    /// <summary>
+    /// A text as the EU view sends it: in the passport's language only (O3), one text per field, as the EU's shapes take
+    /// it (<c>sh:maxCount 1</c>, tags <c>xx-YY</c>). A plain text gets the passport's language. R2 round two, L7: a map
+    /// without a text in that language is a gap naming the tags it has, and other languages left out are named; nothing
+    /// is dropped silently.
+    /// </summary>
+    internal static JsonObject? LanguageText(EuSource s, int number, JsonNode? node)
     {
         if (Text(node) is { } plain)
         {
@@ -174,16 +179,20 @@ public static partial class EuViewMapper
             return null;
         }
 
-        var texts = new JsonObject();
-        foreach (var (tag, text) in map)
+        var tag = PassportLanguage.Tag;
+        var others = map.Where(pair => pair.Key != tag).Select(pair => pair.Key).ToArray();
+        if (map.TryGetPropertyValue(tag, out var text) && Text(text) is { } own)
         {
-            if (LanguageTag().IsMatch(tag) && Text(text) is { } value)
+            if (others.Length > 0)
             {
-                texts[tag] = value;
+                s.Lacks($"{EuSource.Named(number)} is sent in {tag} only; also held: {string.Join(", ", others)}");
             }
+
+            return PassportLanguage.Map(own);
         }
 
-        return texts.Count > 0 ? texts : null;
+        s.Lacks($"{EuSource.Named(number)} has no text in {tag} (it has: {(map.Count == 0 ? "nothing" : string.Join(", ", map.Select(pair => pair.Key)))})");
+        return null;
     }
 
     /// <summary>A document link (the EU's <c>relatedResource</c>): content type and absolute web address, title and language when held.</summary>

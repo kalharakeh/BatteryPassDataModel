@@ -67,7 +67,7 @@ public static class EuFields
 
         // Public view, IND sub-group (pub-ind.schema.json): applies to batteries made for cycling use.
         new("expectedLifetimeCycles", Pub, false, [82], "Expected lifetime in cycles", s => WholeNumber(s, 82, s.Value(82), minimum: 1)),
-        new("cycleLifeReferenceTest", Pub, false, [84], "Cycle-life reference test", s => LanguageText(s.Value(84))),
+        new("cycleLifeReferenceTest", Pub, false, [84], "Cycle-life reference test", s => LanguageText(s, 84, s.Value(84))),
         new("initialRoundTripEnergyEfficiency", Pub, false, [71], "Initial round trip energy efficiency", s => Fixed(s, 71, "percentageValue", "percent")),
         new("roundTripEfficiencyAtHalfCycleLife", Pub, false, [72], "Round trip energy efficiency at 50 % of cycle life", s => Fixed(s, 72, "percentageValue", "percent")),
         new("cycleLifeChargeCRate", Pub, false, [85], "C-rate of the cycle-life test", s => Fixed(s, 85, "amperePerAmpereHourValue", "reciprocalHour")),
@@ -383,7 +383,7 @@ public static class EuFields
             return PassportLanguage.Map(Text(parts, "agentFireClass") is { } fireClass ? $"{agent} (fire class {fireClass})" : agent);
         }
 
-        return LanguageText(stored) ?? Lacking(s, $"{EuSource.Named(26)} names no agent");
+        return LanguageText(s, 26, stored) ?? (s.Notes.Count > 0 ? null : Lacking(s, $"{EuSource.Named(26)} names no agent"));
     }
 
     /// <summary>#42 as the EU's addresses, each once; a name off the EU's list is left out and named (R1 keeps it as stored).</summary>
@@ -470,10 +470,10 @@ public static class EuFields
 
     private static JsonNode? NotInUseTemperatureRange(EuSource s)
     {
-        var test = LanguageText(s.Value(IdleTest));
+        var test = LanguageText(s, IdleTest, s.Value(IdleTest));
         var lower = Number(s.Value(88), "celsiusValue");
         var upper = Number(s.Value(89), "celsiusValue");
-        foreach (var (missing, number) in new[] { (test is null, IdleTest), (lower is null, 88), (upper is null, 89) })
+        foreach (var (missing, number) in new[] { (test is null && s.Value(IdleTest) is null, IdleTest), (lower is null, 88), (upper is null, 89) })
         {
             if (missing)
             {
@@ -522,11 +522,11 @@ public static class EuFields
         for (var index = 0; index < AttributeCatalog.EndOfLifeTexts.Count; index++)
         {
             var number = 1011 + index;
-            if (LanguageText(s.Value(number)) is { } text)
+            if (LanguageText(s, number, s.Value(number)) is { } text)
             {
                 texts[AttributeCatalog.EndOfLifeTexts[index].Property] = text;
             }
-            else
+            else if (s.Value(number) is null)
             {
                 s.Lacks($"no value in {EuSource.Named(number)}");
             }
@@ -545,7 +545,7 @@ public static class EuFields
             return lines.Length > 0 ? PassportLanguage.Map(string.Join("; ", lines)) : Lacking(s, $"{EuSource.Named(43)} lists nothing");
         }
 
-        return stored is null ? null : LanguageText(stored) ?? Lacking(s, $"{EuSource.Named(43)} lists nothing");
+        return stored is null ? null : LanguageText(s, 43, stored) ?? (s.Notes.Count > 0 ? null : Lacking(s, $"{EuSource.Named(43)} lists nothing"));
     }
 
     /// <summary>G33: the app counts full cycles (#83); until the export team defines charging and discharging cycles (decision 63), both are that count.</summary>
@@ -566,7 +566,7 @@ public static class EuFields
             return PassportLanguage.Map($"{Text(stored, "resourceTitle") ?? "Accident reports"}: {url}");
         }
 
-        return LanguageText(stored) ?? Lacking(s, $"{EuSource.Named(92)} has no full web address");
+        return LanguageText(s, 92, stored) ?? (s.Notes.Count > 0 ? null : Lacking(s, $"{EuSource.Named(92)} has no full web address"));
     }
 
     private static JsonNode? Lacking(EuSource s, string why)

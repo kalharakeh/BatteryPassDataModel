@@ -214,6 +214,36 @@ public sealed class EuViewMapperTests
         Assert.Equal(["Lithium hexafluorophosphate"], pub["hazardousSubstances"]!.AsArray().Select(name => name!.GetValue<string>()));
     }
 
+    /// <summary>
+    /// R2 round two, L7: the EU's shapes take one text per field, under a tag such as en-GB. The EU view sends the passport
+    /// language's (O3); a text without it is a gap naming the tags it has, and any other language it leaves out is named.
+    /// </summary>
+    [Fact]
+    public void ATextWithoutThePassportsLanguage_ShouldBeAGap_NamingTheTagsItHas()
+    {
+        var document = Map(SeedPassport(sources => Set(sources.Model.Values, "separateCollectionPoints", new JsonObject { ["en"] = "Collection points: https://example.test" })));
+
+        Assert.Null(document.Pub["wasteBatteryPreventionManagementInfo"]);
+        Assert.Contains(document.Gaps, gap => gap.Field.Name == "wasteBatteryPreventionManagementInfo"
+            && gap.Why == "E13 End of life: separate collection points has no text in en-GB (it has: en)");
+    }
+
+    [Fact]
+    public void ATextInSeveralLanguages_ShouldBeSentInThePassportsLanguageOnly_NamingTheOthers()
+    {
+        var document = Map(SeedPassport(sources =>
+        {
+            Set(sources.Model.Values, "separateCollectionPoints", new JsonObject { ["sv-SE"] = "Insamlingsställen", ["en-GB"] = "Collection points", ["en"] = "x" });
+            Set(sources.Model.Values, "notInUseTemperatureRangeTest", new JsonObject { ["de-DE"] = "Lagertest", ["en-GB"] = "Storage test" });
+        }));
+
+        Assert.Equal("""{"en-GB":"Collection points"}""", document.Pub["wasteBatteryPreventionManagementInfo"]!["separateCollectionPoints"]!.ToJsonString());
+        Assert.Equal("""{"en-GB":"Storage test"}""", document.Pub["notInUseTemperatureRange"]!["notInUseTemperatureRangeTest"]!.ToJsonString());
+        Assert.Contains(document.Gaps, gap => gap.Field.Name == "wasteBatteryPreventionManagementInfo" && gap.Why == "E13 End of life: separate collection points is sent in en-GB only; also held: sv-SE, en");
+        Assert.Contains(document.Gaps, gap => gap.Field.Name == "notInUseTemperatureRange" && gap.Why == "E10 Test of the idle temperature range is sent in en-GB only; also held: de-DE");
+        Assert.Empty(Schemas.Check(EuViewName.Pub, document.Pub));
+    }
+
     /// <summary>R2 round two, L6: a #42 or E9 stored as one value, not a list (old data, a direct fix), is read as a list of one.</summary>
     [Fact]
     public void ASingleValueInsteadOfAList_ShouldBeReadAsAListOfOne()
