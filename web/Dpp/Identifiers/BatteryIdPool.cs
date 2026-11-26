@@ -623,11 +623,17 @@ public sealed partial class BatteryIdPool(
         return (voided, voided == 0 ? "the release has no available IDs left" : null);
     }
 
-    /// <summary>The list as an Excel file (text cells, the release time as a date): one row per ID, for label printers and mail merge.</summary>
+    /// <summary>Draws the export's QR code pictures; it holds nothing, so one serves every export.</summary>
+    private static readonly PassportQrCodeService QrCodes = new();
+
+    /// <summary>
+    /// The list as an Excel file (text cells, the release time as a date): one row per ID, for label printers and mail
+    /// merge. Each row ends with the app's QR code of exactly its "QR code address", as a picture (decision 96).
+    /// </summary>
     public static byte[] Export(IReadOnlyList<ReleasedBatteryId> items, IReadOnlyDictionary<string, string> modelNames) =>
         XlsxWriter.Write(
             "Battery IDs",
-            ["Serial number", "Battery ID", "QR code address", "Model", "Reference", "Released by", "Released (UTC)", "Status"],
+            ["Serial number", "Battery ID", "QR code address", "Model", "Reference", "Released by", "Released (UTC)", "Status", "QR code"],
             items.Select(item => (IReadOnlyList<object?>)
             [
                 item.SerialNumber,
@@ -638,6 +644,7 @@ public sealed partial class BatteryIdPool(
                 item.ReleasedBy,
                 item.ReleasedAtUtc, // a real date cell
                 ReleasedIdStatuses.Words(item.Status),
+                new XlsxPicture(QrCodes.GeneratePng(item.Identifier), $"QR code of {item.SerialNumber}"),
             ]).ToArray());
 
     /// <summary>A range's serial numbers, or its problem: same letters, same digit count, and the count matches.</summary>
