@@ -78,13 +78,15 @@ public sealed class PublicPassportDataTests(MongoFixture mongo)
         var byAccept = await DataAsync(Controller(rig).SummaryData(Uri.EscapeDataString(id), CancellationToken.None));
         var byAddress = await DataAsync(Controller(rig).SummaryJson(Uri.EscapeDataString(id), CancellationToken.None));
 
-        Assert.Equal(byAccept.ToJsonString(), byAddress.ToJsonString());
         var published = (await SigningTesting.Passports(rig.Store).CurrentAsync(rig.PackId))!;
         var expected = PassportFilter.Cut(published.Passport, Reader.Anonymous, []);
-        var withoutProof = byAccept.DeepClone().AsObject();
+        var withoutProof = byAddress.DeepClone().AsObject();
         withoutProof.Remove("proof");
         Assert.Equal(CanonicalJson.Serialize(expected), CanonicalJson.Serialize(withoutProof));
-        Assert.NotNull(Find(byAccept, AttributeCatalog.ByNumber(6)));
+        Assert.NotNull(Find(byAddress, AttributeCatalog.ByNumber(6)));
+
+        // R2: the address itself, asked for data, answers the EU public view made from the same public values.
+        Assert.Equal(BatteryPassWeb.Dpp.EuView.EuViewMapper.Map(expected, DppTestSeed.Answers).Pub.ToJsonString(), byAccept.ToJsonString());
     }
 
     [Fact]

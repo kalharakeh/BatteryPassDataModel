@@ -6,6 +6,7 @@ using BatteryPassWeb.Configuration;
 using BatteryPassWeb.Controllers;
 using BatteryPassWeb.Dpp;
 using BatteryPassWeb.Dpp.Access;
+using BatteryPassWeb.Dpp.EuView;
 using BatteryPassWeb.Dpp.Catalog;
 using BatteryPassWeb.Dpp.Demo;
 using BatteryPassWeb.Dpp.RegistryToken;
@@ -50,12 +51,14 @@ public sealed class RegistryTokenHttpTests(MongoFixture mongo) : IDisposable
     {
         await using var site = await SiteAsync();
 
-        using var answer = await site.GetAsync($"/dpp/{site.Id}", "application/json");
+        using var answer = await site.GetAsync($"/dpp/{site.Id}.json", "application/json");
+        using var euView = await site.GetAsync($"/dpp/{site.Id}", "application/json");
 
         Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
         var data = JsonNode.Parse(await answer.Content.ReadAsStringAsync())!.AsObject();
         Assert.Equal(PublicPaths(site), Paths(data));
         Assert.Equal(["Accept", "Authorization"], answer.Headers.Vary);
+        Assert.Empty(EuSchemas.Load().Check(EuViewName.Pub, JsonNode.Parse(await euView.Content.ReadAsStringAsync()))); // R2: the EU public view
         Assert.True(answer.Headers.CacheControl is { NoCache: true, NoStore: true, Private: false });
         Assert.Equal(0, site.Keys.Fetches); // an anonymous read never touches the EU's keys
     }
@@ -75,14 +78,15 @@ public sealed class RegistryTokenHttpTests(MongoFixture mongo) : IDisposable
         Assert.True(answer.Headers.CacheControl is { Private: true, NoStore: true, Public: false }, $"{answer.Headers.CacheControl}");
         Assert.Equal(["Accept", "Authorization"], answer.Headers.Vary);
         var data = JsonNode.Parse(await answer.Content.ReadAsStringAsync())!.AsObject();
-        var paths = Paths(data);
-        Assert.All(PublicPaths(site), path => Assert.Contains(path, paths)); // the public part and more
-        foreach (var audience in new[] { BatteryPassWeb.Dpp.Catalog.Audience.Shared, BatteryPassWeb.Dpp.Catalog.Audience.Authorities, BatteryPassWeb.Dpp.Catalog.Audience.Purchaser })
-        {
-            Assert.Contains(AttributeCatalog.All.Where(attribute => attribute.Audience == audience), attribute => paths.Contains(attribute.Path));
-        }
 
-        Assert.Equal(PassportPaths(site), paths); // the whole passport, as the reader "EU registry" sees it
+        // R2: the EU's format, the four views in one object, from the passport as the reader "EU registry" sees it.
+        var expected = EuViewMapper.Map(PassportFilter.Cut(site.PublishedPassport, DppReaders.EuRegistry(Organisation), site.Clusters), DppTestSeed.Answers).Combined();
+        Assert.Equal(expected.ToJsonString(), data.ToJsonString());
+        Assert.Empty(EuSchemas.Load().CheckAll(data));
+        foreach (var restricted in new[] { "detailedComposition", "complianceTestReportResults", "batteryStatus" })
+        {
+            Assert.NotNull(data[restricted]); // one field of each restricted view
+        }
     }
 
     [Fact]
@@ -100,13 +104,22 @@ public sealed class RegistryTokenHttpTests(MongoFixture mongo) : IDisposable
             Assert.True(anonymous.StatusCode == HttpStatusCode.OK, $"{path} anonymous: {anonymous.StatusCode}");
             Assert.Equal("application/json", answer.Content.Headers.ContentType?.MediaType);
             Assert.True(answer.Headers.CacheControl is { Private: true, NoStore: true }, path);
-            var registryPaths = Paths(JsonNode.Parse(await answer.Content.ReadAsStringAsync())!.AsObject());
-            var publicPaths = Paths(JsonNode.Parse(await anonymous.Content.ReadAsStringAsync())!.AsObject());
-            Assert.All(publicPaths, part => Assert.Contains(part, registryPaths));
+            // R2: the token's answer is the EU's four views in one object at every address; the anonymous one is the EU
+            // public view at the address itself and the BatteryPass-Ready public part at ".json". Neither has restricted data.
+            var registry = JsonNode.Parse(await answer.Content.ReadAsStringAsync())!.AsObject();
+            var publicData = JsonNode.Parse(await anonymous.Content.ReadAsStringAsync())!.AsObject();
+            Assert.Empty(EuSchemas.Load().CheckAll(registry));
+            Assert.Equal(path.EndsWith(".json", StringComparison.Ordinal), publicData["dppHeader"] is not null);
+            var publicPaths = Paths(publicData);
             foreach (var audience in new[] { BatteryPassWeb.Dpp.Catalog.Audience.Shared, BatteryPassWeb.Dpp.Catalog.Audience.Purchaser })
             {
-                Assert.Contains(AttributeCatalog.All.Where(attribute => attribute.Audience == audience), attribute => registryPaths.Contains(attribute.Path));
                 Assert.DoesNotContain(AttributeCatalog.All.Where(attribute => attribute.Audience == audience), attribute => publicPaths.Contains(attribute.Path));
+            }
+
+            foreach (var restricted in new[] { "detailedComposition", "batteryStatus" })
+            {
+                Assert.NotNull(registry[restricted]);
+                Assert.Null(publicData[restricted]);
             }
         }
     }
@@ -236,7 +249,7 @@ public sealed class RegistryTokenHttpTests(MongoFixture mongo) : IDisposable
         Assert.Equal(HttpStatusCode.Unauthorized, token.StatusCode);
         await AssertNoPassportAsync(site, token);
         Assert.Equal(HttpStatusCode.OK, anonymous.StatusCode);
-        Assert.Equal(PublicPaths(site), Paths(JsonNode.Parse(await anonymous.Content.ReadAsStringAsync())!.AsObject()));
+        Assert.Empty(EuSchemas.Load().Check(EuViewName.Pub, JsonNode.Parse(await anonymous.Content.ReadAsStringAsync()))); // R2: the EU public view
     }
 
     [Fact]
@@ -272,8 +285,12 @@ public sealed class RegistryTokenHttpTests(MongoFixture mongo) : IDisposable
         Assert.Equal(HttpStatusCode.OK, target.StatusCode); // the anonymous discovery ends there, with the public part: one redirect in all
         Assert.Equal(HttpStatusCode.OK, registry.StatusCode); // and the token's read at the same address: none
         Assert.True(registry.Headers.CacheControl is { Private: true, NoStore: true });
-        Assert.True(Paths(JsonNode.Parse(await registry.Content.ReadAsStringAsync())!.AsObject()).Length
-            > Paths(JsonNode.Parse(await target.Content.ReadAsStringAsync())!.AsObject()).Length);
+        // R2: both in the EU's format; the token's carries the restricted views as well.
+        var registryView = JsonNode.Parse(await registry.Content.ReadAsStringAsync())!.AsObject();
+        var publicView = JsonNode.Parse(await target.Content.ReadAsStringAsync())!.AsObject();
+        Assert.Empty(EuSchemas.Load().Check(EuViewName.Pub, publicView));
+        Assert.True(registryView.Count > publicView.Count);
+        Assert.All(publicView, pair => Assert.True(registryView.ContainsKey(pair.Key), pair.Key));
     }
 
     [Fact]
@@ -527,6 +544,10 @@ public sealed class RegistryTokenHttpTests(MongoFixture mongo) : IDisposable
         public string Id { get; } = Uri.EscapeDataString(PassportPagesTests.Identifier(rig));
 
         public string[] Published(Reader reader) => Paths(PassportFilter.Cut(published, reader, clusters));
+
+        public JsonObject PublishedPassport => published;
+
+        public IReadOnlyCollection<string> Clusters => clusters;
 
         public IServiceProvider Services => app.Services;
 
