@@ -59,6 +59,21 @@ public sealed class PassportReader(DppStore store, PassportSigner signer)
             : null;
     }
 
+    /// <summary>
+    /// The version's proof over its EU public view (package R2, item 5) when it holds for the view being served, else
+    /// null: the same rule as <see cref="PublicProof"/>, over <see cref="EuView.EuProof.SignedPart"/>.
+    /// </summary>
+    public SignatureProof? EuPublicProof(PassportVersion version, JsonObject euPublicView)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        ArgumentNullException.ThrowIfNull(euPublicView);
+        return version.Proof?.EuPublicView is { } proof
+            && signer.Check(EuView.EuProof.SignedPart(euPublicView), proof).Holds
+            && signer.Listed(proof)
+            ? proof
+            : null;
+    }
+
     private async Task<PublishedPassport> ComposeAsync(PassportVersion version, CancellationToken cancellationToken)
     {
         var liveValues = IsNewest(version.DppStatus)

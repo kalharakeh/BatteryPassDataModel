@@ -854,7 +854,8 @@ public sealed class PublicationService(
             LastUpdatedUtc = now,
             PublishedBy = who,
             StaticCore = core,
-            Proof = signer.Sign(core, now),
+            // The EU public view is signed beside it (package R2, item 5), from the same core and the model's answers.
+            Proof = signer.Sign(core, now, EuView.EuProof.SignedPart(EuView.EuViewMapper.Map(PublicPassport.Cut(core), sources.Model.Answers()).Pub)),
         };
         // A mark (invalid, for deletion) or an inactive state can land while the version is being made: checked again
         // just before inserting (round four, 3).
