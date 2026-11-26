@@ -165,6 +165,41 @@ public sealed class EuViewHttpTests(MongoFixture mongo) : IDisposable
         }
     }
 
+    /// <summary>R2 round two, L2: the link to the proof is built from the passport's ID, so a closing slash doesn't break it.</summary>
+    [Fact]
+    public async Task TheLinkToTheProof_ShouldBeRight_WithAClosingSlash()
+    {
+        await using var site = await RegistryTokenHttpTests.StartAsync(mongo, _key, dunsIds: true);
+        var (summary, _) = await site.DemoBatteryAsync();
+
+        using var answer = await site.GetAsync($"{summary}/", "application/json");
+
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        Assert.Equal($"<{summary}.eu-proof.json>; rel=\"describedby\"; type=\"application/json\"", Assert.Single(answer.Headers.GetValues("Link")));
+    }
+
+    /// <summary>R2 round two, L2 and M2: a version without a proof (published before its EU views were stored) has no link to one.</summary>
+    [Fact]
+    public async Task AVersionWithoutAProof_ShouldHaveNoLinkToOne()
+    {
+        await using var site = await RegistryTokenHttpTests.StartAsync(mongo, _key, dunsIds: true);
+        var (summary, version) = await site.DemoBatteryAsync();
+        await site.Rig.Context.Database!.GetCollection<MongoDB.Bson.BsonDocument>(BatteryPassWeb.Dpp.Store.DppStore.Versions).UpdateManyAsync(
+            MongoDB.Driver.Builders<MongoDB.Bson.BsonDocument>.Filter.Empty,
+            MongoDB.Driver.Builders<MongoDB.Bson.BsonDocument>.Update.Unset("EuViews"));
+
+        foreach (var path in new[] { summary, $"{summary}/v{version}" })
+        {
+            using var answer = await site.GetAsync(path, "application/json");
+            using var proof = await site.GetAsync($"{path}.eu-proof.json", "application/json");
+            var data = await JsonAsync(answer);
+
+            Assert.Empty(Schemas.Check(EuViewName.Pub, data)); // built on read, still the EU view
+            Assert.False(answer.Headers.Contains("Link"), path);
+            Assert.Equal(HttpStatusCode.NotFound, proof.StatusCode);
+        }
+    }
+
     /// <summary>R2 round two, L1: the proof's address follows R3's rule: a request with a credential is never anonymous.</summary>
     [Fact]
     public async Task TheProofsAddress_ShouldRefuseABadCredential_AsTheDataAddressesDo()

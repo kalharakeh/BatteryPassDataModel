@@ -183,9 +183,10 @@ public sealed class PassportController(DppReaders readers, PassportPages pages) 
             return NotFound(new { error = "No published passport has this ID." });
         }
 
-        if (euView)
+        // R2 round two, L2: the link to the detached proof only when the version has one that holds, built from the ID.
+        if (euView && page!.EuPublicProof is not null)
         {
-            Response.Headers[HeaderNames.Link] = $"<{Request.PathBase}{Request.Path}.eu-proof.json>; rel=\"describedby\"; type=\"application/json\"";
+            Response.Headers[HeaderNames.Link] = $"<{Request.PathBase}{PassportPages.SummaryHref(id)}.eu-proof.json>; rel=\"describedby\"; type=\"application/json\"";
         }
 
         return Content(data.ToJsonString(), "application/json");
