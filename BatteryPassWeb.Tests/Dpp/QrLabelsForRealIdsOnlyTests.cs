@@ -61,6 +61,24 @@ public sealed class QrLabelsForRealIdsOnlyTests(MongoFixture mongo)
         Assert.Equal(2, book.Rows.Values.Count(row => row.GetValueOrDefault("I") == Words));
     }
 
+    [Fact]
+    public async Task TheExport_ShouldGiveAVoidedIdNoQrCode_AsItGetsNoLabel()
+    {
+        using var rig = await DemoRig.StartAsync(mongo, dunsIds: true);
+        var pool = rig.Services.GetRequiredService<BatteryIdPool>();
+        var release = await pool.ReleaseAsync(DemoRig.Who, new ReleaseRequest("PO real", null, [], "REAL-0001\nREAL-0002"));
+        Assert.Null(await pool.VoidAsync(DemoRig.Who, "REAL-0002", "Label damaged"));
+        var items = await pool.ListAsync(new ReleasedIdFilter(Reference: release.ReleaseId, Voided: true)); // as a release's export
+
+        var book = XlsxPictures.Read(BatteryIdPool.Export(items, new Dictionary<string, string>()));
+
+        Assert.Equal("REAL-0001", book.Rows[Assert.Single(book.Pictures).Row]["A"]);
+        var voided = Assert.Single(book.Rows, row => row.Value["A"] == "REAL-0002");
+        Assert.Equal(("Voided", "Voided, no QR code"), (voided.Value["H"], voided.Value["I"]));
+        Assert.Equal($"{Base}/25S/UN778474481-REAL-0002", voided.Value["C"]); // the record stays whole
+        Assert.False(book.Heights.ContainsKey(voided.Key));
+    }
+
     [Theory]
     [InlineData("urn:x-battery-pass:TEST-0f8a")] // made while the ID settings weren't given
     [InlineData(Base + "/25S/UN778474481TEST0001")] // marked TEST in the ID, whatever its record says

@@ -626,6 +626,9 @@ public sealed partial class BatteryIdPool(
     /// <summary>What stands in the export where a test ID's QR code would be (decision 96).</summary>
     public const string NoTestLabel = "TEST, not for a real battery";
 
+    /// <summary>What stands there for a voided ID, which is never used again.</summary>
+    public const string VoidedNoCode = "Voided, no QR code";
+
     /// <summary>
     /// Whether an ID is for trying things out: a test ID, or one marked TEST. It gets no label and no QR code picture, so
     /// that no test code ends up on a real pack (decision 96).
@@ -642,7 +645,7 @@ public sealed partial class BatteryIdPool(
     /// <summary>
     /// The list as an Excel file (text cells, the release time as a date): one row per ID, for label printers and mail
     /// merge. Each row ends with the app's QR code of exactly its "QR code address", as a picture; a test ID's row says
-    /// <see cref="NoTestLabel"/> there instead (decision 96).
+    /// <see cref="NoTestLabel"/> there instead, and a voided ID's <see cref="VoidedNoCode"/> (decision 96).
     /// </summary>
     public static byte[] Export(IReadOnlyList<ReleasedBatteryId> items, IReadOnlyDictionary<string, string> modelNames) =>
         XlsxWriter.Write(
@@ -658,8 +661,21 @@ public sealed partial class BatteryIdPool(
                 item.ReleasedBy,
                 item.ReleasedAtUtc, // a real date cell
                 ReleasedIdStatuses.Words(item.Status),
-                IsForTests(item) ? NoTestLabel : new XlsxPicture(QrCodes.GeneratePng(item.Identifier), $"QR code of {item.SerialNumber}") as object,
+                QrCell(item),
             ]).ToArray());
+
+    /// <summary>The export's last cell: the QR code picture of the row's address, or why the ID gets none.</summary>
+    private static object QrCell(ReleasedBatteryId item)
+    {
+        if (IsForTests(item))
+        {
+            return NoTestLabel;
+        }
+
+        return item.Status == ReleasedIdStatuses.Voided
+            ? VoidedNoCode
+            : new XlsxPicture(QrCodes.GeneratePng(item.Identifier), $"QR code of {item.SerialNumber}");
+    }
 
     /// <summary>A range's serial numbers, or its problem: same letters, same digit count, and the count matches.</summary>
     public static IReadOnlyList<string> Expand(IdRange range, ICollection<IdProblem> problems)
