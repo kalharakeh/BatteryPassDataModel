@@ -319,18 +319,37 @@ public static class EuFields
             return null;
         }
 
+        // R2 round two, L4: the EU's field is the hazardous substances "other than mercury, cadmium or lead"; those are
+        // carried by the cadmium or lead symbol (E9). Matched by CAS number first, then by the element's name.
         var names = (stored as JsonArray ?? [])
+            .Where(substance => !MercuryCadmiumOrLead(substance))
             .Select(substance => Text(substance, "chemicalName") ?? Text(substance))
             .OfType<string>()
             .Distinct(StringComparer.Ordinal)
             .ToArray();
         if (names.Length == 0)
         {
-            s.Lacks($"{EuSource.Named(44)} names no substance");
+            s.Lacks($"{EuSource.Named(44)} names no substance other than mercury, cadmium or lead");
             return null;
         }
 
         return new JsonArray(names.Select(name => (JsonNode)JsonValue.Create(name)!).ToArray());
+    }
+
+    /// <summary>The CAS numbers of mercury, cadmium and lead, the three the EU's hazardous substances leave out.</summary>
+    private static readonly HashSet<string> MercuryCadmiumLeadCas = new(StringComparer.Ordinal) { "7439-97-6", "7440-43-9", "7439-92-1" };
+
+    private static readonly System.Text.RegularExpressions.Regex MercuryCadmiumLeadName = new(
+        @"^(mercury|cadmium|lead)(\s*\((hg|cd|pb)\))?$", System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    private static bool MercuryCadmiumOrLead(JsonNode? substance)
+    {
+        if (Text(substance, "identifier") is { } identifier && string.Equals(Text(substance, "identifierType"), "CAS No", StringComparison.Ordinal))
+        {
+            return MercuryCadmiumLeadCas.Contains(identifier);
+        }
+
+        return (Text(substance, "chemicalName") ?? Text(substance)) is { } name && MercuryCadmiumLeadName.IsMatch(name);
     }
 
     /// <summary>G18: the agent and its fire class as one text.</summary>

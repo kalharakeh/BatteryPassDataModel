@@ -214,6 +214,36 @@ public sealed class EuViewMapperTests
         Assert.Equal(["Lithium hexafluorophosphate"], pub["hazardousSubstances"]!.AsArray().Select(name => name!.GetValue<string>()));
     }
 
+    /// <summary>
+    /// R2 round two, L4: the EU's field is "hazardous substances other than mercury, cadmium or lead" (the cadmium or lead
+    /// symbol, E9, carries those): they are left out, matched by CAS number first, then by name.
+    /// </summary>
+    [Fact]
+    public void LeadCadmiumAndMercury_ShouldStayOutOfTheHazardousSubstances()
+    {
+        static JsonObject Substance(string name, string? cas = null) => cas is null
+            ? new JsonObject { ["chemicalName"] = name }
+            : new JsonObject { ["chemicalName"] = name, ["identifierType"] = "CAS No", ["identifier"] = cas };
+        var pub = Map(SeedPassport(sources => Set(sources.Model.Values, "hazardousSubstancesAndTheirImpact", new JsonArray(
+            Substance("Lithium hexafluorophosphate", "21324-40-3"),
+            Substance("Solder metal", "7439-92-1"),
+            Substance("Cadmium"),
+            Substance("mercury (Hg)"),
+            Substance("Lead", "7439-92-1"),
+            Substance("Lead dioxide", "1309-60-0"))))).Pub;
+
+        Assert.Equal(["Lithium hexafluorophosphate", "Lead dioxide"], pub["hazardousSubstances"]!.AsArray().Select(name => name!.GetValue<string>()));
+    }
+
+    [Fact]
+    public void OnlyLeadCadmiumOrMercury_ShouldBeAGap()
+    {
+        var document = Map(SeedPassport(sources => Set(sources.Model.Values, "hazardousSubstancesAndTheirImpact", new JsonArray(new JsonObject { ["chemicalName"] = "Lead", ["identifierType"] = "CAS No", ["identifier"] = "7439-92-1" }))));
+
+        Assert.Null(document.Pub["hazardousSubstances"]);
+        Assert.Contains(document.Gaps, gap => gap.Field.Name == "hazardousSubstances" && gap.Why.Contains("other than mercury, cadmium or lead", StringComparison.Ordinal));
+    }
+
     /// <summary>Names kept from before the EU's list are read through R1's alias table, and two names for one entry give it once.</summary>
     [Fact]
     public void RawMaterialNames_ShouldBecomeTheEusAddresses_EachOnce()
