@@ -76,6 +76,42 @@ public sealed class EuViewCheckTests(MongoFixture mongo)
         Assert.Equal("Once published, the EU view would pass the EU's checks.", check.Headline);
     }
 
+    /// <summary>
+    /// R2 round two, L3: one wording rule. "It lacks" lists only required fields the view doesn't carry, so a card that says
+    /// "passes" never lists one; a field sent with something left out (a raw material off the EU's list) is listed apart,
+    /// as sent in part.
+    /// </summary>
+    [Fact]
+    public void AFieldSentInPart_ShouldBeListedApart_AndTheViewStillPass()
+    {
+        var passport = EuViewMapperTests.SeedPassport(sources =>
+            sources.Model.Values["criticalRawMaterials"] = new AttributeValue { Value = new JsonArray("Lithium", "Unobtainium"), GeneratedAtUtc = DppTestSeed.GeneratedAtUtc, Source = "seed" });
+
+        var check = EuViewCheck.Of(EuViewMapper.Map(passport, DppTestSeed.Answers), version: 2);
+
+        Assert.True(check.Passes);
+        Assert.Empty(check.Lacking);
+        Assert.Equal(["Critical raw materials: #42 Critical raw materials: \"Unobtainium\" isn't on the EU's list"], check.SentInPart);
+        Assert.Empty(check.LeftOut);
+        Assert.Equal("The EU view of version 2 passes the EU's checks: the public part and the three restricted parts.", check.Headline);
+    }
+
+    [Fact]
+    public void ACardThatSaysPasses_ShouldNeverListALackingLine()
+    {
+        foreach (var check in new[]
+        {
+            EuViewCheck.Of(EuViewMapper.Map(EuViewMapperTests.SeedPassport(), DppTestSeed.Answers), version: 1),
+            EuViewCheck.Of(EuViewMapper.Map(EuViewMapperTests.SeedPassport(sources => sources.Site.Values.Remove("manufacturingCountry")), DppTestSeed.Answers), version: 1),
+            EuViewCheck.Of(EuViewMapper.Map(EuViewMapperTests.SeedPassport(sources => sources.Batch.Values.Remove("batchNumber")), DppTestSeed.Answers), version: null),
+        })
+        {
+            Assert.True(!check.Passes || check.Lacking.Count == 0, check.Headline);
+            Assert.Equal(!check.Passes, check.Headline.Contains("not pass", StringComparison.Ordinal) || check.Headline.Contains("doesn't pass", StringComparison.Ordinal));
+            Assert.Equal(!check.Passes, check.Headline.EndsWith("It lacks:", StringComparison.Ordinal));
+        }
+    }
+
     /// <summary>A version published before the EU's values were kept: every view that fails is named, and what it lacks.</summary>
     [Fact]
     public void AnOlderVersion_ShouldNameTheViewsThatFail_AndWhatTheyLack()

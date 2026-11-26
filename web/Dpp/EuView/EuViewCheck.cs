@@ -11,12 +11,20 @@ namespace BatteryPassWeb.Dpp.EuView;
 /// in the app's words. For a published battery it is the newest version as the EU registry reads it (all four views);
 /// for a draft, the passport its records would make.
 /// </summary>
+/// <remarks>
+/// The wording rule (R2 round two, L3): <see cref="Lacking"/> holds only required fields the view doesn't carry, so a card
+/// that says "passes" never lists one; a field the view carries with something left out is in <see cref="SentInPart"/>;
+/// an optional field left out is in <see cref="LeftOut"/>.
+/// </remarks>
 public sealed record EuViewCheck(bool Published, int? Version, IReadOnlyList<EuViewName> Failing, IReadOnlyList<string> Lacking, IReadOnlyList<string> LeftOut)
 {
     /// <summary>The reader the check reads as: the EU registry, which sees every level (R3).</summary>
     private static readonly Reader Registry = DppReaders.EuRegistry("battery-page-check");
 
-    public bool Passes => Failing.Count == 0;
+    public bool Passes => Failing.Count == 0 && Lacking.Count == 0;
+
+    /// <summary>Fields the view carries with something left out, such as a raw material that isn't on the EU's list.</summary>
+    public IReadOnlyList<string> SentInPart { get; init; } = [];
 
     /// <summary>The card's first sentence.</summary>
     public string Headline => (Published, Passes) switch
@@ -44,7 +52,8 @@ public sealed record EuViewCheck(bool Published, int? Version, IReadOnlyList<EuV
         var failing = Enum.GetValues<EuViewName>()
             .Where(view => schemas.Check(view, document.View(view)).Count > 0 || schemas.Undeclared(view, document.View(view)).Count > 0)
             .ToArray();
-        var lacking = document.Gaps.Where(gap => gap.Field.Required).Select(Line)
+        bool Sent(EuField field) => (field.View is { } view ? document.View(view) : document.Pub).ContainsKey(field.Name);
+        var lacking = document.Gaps.Where(gap => gap.Field.Required && !Sent(gap.Field)).Select(Line)
             .Concat(Enum.GetValues<EuViewName>().SelectMany(view => schemas.Undeclared(view, document.View(view)).Select(place => $"A field the EU doesn't know: {place}")))
             .Distinct(StringComparer.Ordinal)
             .ToArray();
@@ -53,7 +62,10 @@ public sealed record EuViewCheck(bool Published, int? Version, IReadOnlyList<EuV
             lacking = ["A value the EU's checks refuse; the EU view's data shows which."];
         }
 
-        return new EuViewCheck(version is not null, version, failing, lacking, document.Gaps.Where(gap => !gap.Field.Required).Select(Line).ToArray());
+        return new EuViewCheck(version is not null, version, failing, lacking, document.Gaps.Where(gap => !gap.Field.Required && !Sent(gap.Field)).Select(Line).ToArray())
+        {
+            SentInPart = document.Gaps.Where(gap => Sent(gap.Field)).Select(Line).ToArray(),
+        };
     }
 
     /// <summary>

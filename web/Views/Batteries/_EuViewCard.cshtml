@@ -5,11 +5,21 @@
 <section class="bp-card bp-console-form-card bp-battery-card mt-4" id="eu-view">
     <span class="bp-summary-title">EU format</span>
     <h2>@(Model.Passes ? "Passes the EU's checks" : "Doesn't pass the EU's checks yet")</h2>
-    <p class="@(Model.Lacking.Count == 0 && Model.LeftOut.Count == 0 ? "mb-0" : null)">@Model.Headline</p>
+    <p class="@(Model.Lacking.Count == 0 && Model.SentInPart.Count == 0 && Model.LeftOut.Count == 0 ? "mb-0" : null)">@Model.Headline</p>
     @if (Model.Lacking.Count > 0)
     {
         <ul class="bp-file-checks">
             @foreach (var line in Model.Lacking)
+            {
+                <li>@line</li>
+            }
+        </ul>
+    }
+    @if (Model.SentInPart.Count > 0)
+    {
+        <p>Sent in part, which the EU's checks allow:</p>
+        <ul class="bp-file-checks@(Model.LeftOut.Count == 0 ? " mb-0" : null)">
+            @foreach (var line in Model.SentInPart)
             {
                 <li>@line</li>
             }
