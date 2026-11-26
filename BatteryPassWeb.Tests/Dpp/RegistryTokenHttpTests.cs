@@ -58,7 +58,9 @@ public sealed class RegistryTokenHttpTests(MongoFixture mongo) : IDisposable
         var data = JsonNode.Parse(await answer.Content.ReadAsStringAsync())!.AsObject();
         Assert.Equal(PublicPaths(site), Paths(data));
         Assert.Equal(["Accept", "Authorization"], answer.Headers.Vary);
-        Assert.Empty(EuSchemas.Load().Check(EuViewName.Pub, JsonNode.Parse(await euView.Content.ReadAsStringAsync()))); // R2: the EU public view
+        var euData = JsonNode.Parse(await euView.Content.ReadAsStringAsync());
+        Assert.Empty(EuSchemas.Load().Check(EuViewName.Pub, euData)); // R2: the EU public view,
+        Assert.Empty(EuSchemas.Load().Undeclared(EuViewName.Pub, euData)); // with no field its schema doesn't name (round two, L8)
         Assert.True(answer.Headers.CacheControl is { NoCache: true, NoStore: true, Private: false });
         Assert.Equal(0, site.Keys.Fetches); // an anonymous read never touches the EU's keys
     }
@@ -259,7 +261,9 @@ public sealed class RegistryTokenHttpTests(MongoFixture mongo) : IDisposable
         Assert.Equal(HttpStatusCode.Unauthorized, token.StatusCode);
         await AssertNoPassportAsync(site, token);
         Assert.Equal(HttpStatusCode.OK, anonymous.StatusCode);
-        Assert.Empty(EuSchemas.Load().Check(EuViewName.Pub, JsonNode.Parse(await anonymous.Content.ReadAsStringAsync()))); // R2: the EU public view
+        var publicView = JsonNode.Parse(await anonymous.Content.ReadAsStringAsync());
+        Assert.Empty(EuSchemas.Load().Check(EuViewName.Pub, publicView)); // R2: the EU public view,
+        Assert.Empty(EuSchemas.Load().Undeclared(EuViewName.Pub, publicView)); // with no field its schema doesn't name (round two, L8)
     }
 
     [Fact]
