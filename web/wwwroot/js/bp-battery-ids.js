@@ -47,6 +47,9 @@
     });
 })();
 
+// The "Print labels" page (decision 96): its button opens the browser's print window, which also saves a PDF.
+document.querySelector('[data-print-page]')?.addEventListener('click', () => window.print());
+
 // The create page's picker (6d): once a batch is chosen, only the IDs its model may use are offered, its model's first,
 // and of those only the serial numbers that fit the model's serial number format (decision 81). Test IDs are free of it.
 (function () {

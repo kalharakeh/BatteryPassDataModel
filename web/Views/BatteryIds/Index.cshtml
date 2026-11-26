@@ -98,6 +98,10 @@
                                     <td data-label="Actions" class="bp-release-row-actions">
                                         <a href="@open">Open</a>
                                         <a href="/admin/battery-ids/export?release=@Uri.EscapeDataString(release.ReleaseId)&voided=true"><svg class="bp-i" aria-hidden="true"><use href="#i-download" /></svg>Export to Excel</a>
+                                        @if (!release.AllVoided)
+                                        {
+                                            <a href="/admin/battery-ids/labels?release=@Uri.EscapeDataString(release.ReleaseId)&voided=true">Print labels</a>
+                                        }
                                         @if (release.Count(ReleasedIdStatuses.Available) > 0)
                                         {
                                             <button type="button" class="bp-text-button" data-void-unused data-release-id="@release.ReleaseId" data-release-reference="@release.Reference" data-release-available="@release.Count(ReleasedIdStatuses.Available)">Void unused…</button>
@@ -157,7 +161,13 @@
             </form>
             <div class="bp-ids-list-head">
                 <p class="bp-help-text mb-0">@Words.Count(Model.Total, "ID")@(filtered ? " match" : null)@(Model.Items.Count < Model.Total ? $"; the first {Model.Items.Count} are shown" : null)@(Model.HiddenVoidedIds > 0 ? $"; {Words.Count(Model.HiddenVoidedIds, "voided ID")} {Words.Is(Model.HiddenVoidedIds)} hidden" : null).</p>
-                <a class="bp-secondary-button bp-button-compact text-nowrap" href="/admin/battery-ids/export@(exportQuery.Length > 0 ? "?" + exportQuery : null)"><svg class="bp-i" aria-hidden="true"><use href="#i-download" /></svg>Export to Excel</a>
+                <div class="bp-release-filter-actions">
+                    @if (Model.Total > 0 && filter.Status != ReleasedIdStatuses.Voided)
+                    {
+                        <a class="bp-secondary-button bp-button-compact text-nowrap" href="/admin/battery-ids/labels@(exportQuery.Length > 0 ? "?" + exportQuery : null)">Print labels</a>
+                    }
+                    <a class="bp-secondary-button bp-button-compact text-nowrap" href="/admin/battery-ids/export@(exportQuery.Length > 0 ? "?" + exportQuery : null)"><svg class="bp-i" aria-hidden="true"><use href="#i-download" /></svg>Export to Excel</a>
+                </div>
             </div>
             @if (Model.Items.Count == 0)
             {
