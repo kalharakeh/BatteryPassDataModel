@@ -165,6 +165,28 @@ public sealed class EuViewHttpTests(MongoFixture mongo) : IDisposable
         }
     }
 
+    /// <summary>R2 round two, L1: the proof's address follows R3's rule: a request with a credential is never anonymous.</summary>
+    [Fact]
+    public async Task TheProofsAddress_ShouldRefuseABadCredential_AsTheDataAddressesDo()
+    {
+        await using var site = await RegistryTokenHttpTests.StartAsync(mongo, _key, dunsIds: true);
+        var (summary, _) = await site.DemoBatteryAsync();
+        var path = $"{summary}.eu-proof.json";
+
+        using var junk = await site.GetAsync(path, "application/json", $"Bearer {Guid.NewGuid():N}");
+        using var basic = await site.GetAsync(path, "application/json", "Basic dXNlcjpwYXNz");
+        using var query = await site.GetAsync($"{path}?access_token={ValidToken()}", "application/json");
+        using var valid = await site.GetAsync(path, "application/json", $"Bearer {ValidToken()}");
+        using var anonymous = await site.GetAsync(path, "application/json");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, junk.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, basic.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, query.StatusCode);
+        Assert.DoesNotContain("proofValue", await junk.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal((await anonymous.Content.ReadAsStringAsync()), await valid.Content.ReadAsStringAsync()); // the proof is public
+        Assert.Equal(HttpStatusCode.OK, valid.StatusCode);
+    }
+
     [Fact]
     public async Task AnUnknownBattery_ShouldHaveNoEuViewAndNoProof()
     {

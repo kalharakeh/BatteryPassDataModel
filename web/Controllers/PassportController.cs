@@ -112,19 +112,31 @@ public sealed class PassportController(DppReaders readers, PassportPages pages) 
     /// proof. 404 when the passport has none that holds for the view served now (a version published before R2).
     /// </summary>
     [HttpGet("{id}.eu-proof.json", Order = -1)] // before "{id}.json", which would read the ID as "….eu-proof"
+    [RegistryReadable]
     [EnableRateLimiting(SecurityRateLimitPolicyNames.PublicDataRead)]
     public Task<IActionResult> EuProofJson(string id, CancellationToken cancellationToken) => EuProofAsync(Uri.UnescapeDataString(id), cancellationToken);
 
     /// <summary>A version's detached proof over its EU public view: <c>/dpp/UN778474481-VBC-92921/v2.eu-proof.json</c>.</summary>
     [HttpGet("{id}/v{version:int}.eu-proof.json", Order = -1)]
+    [RegistryReadable]
     [EnableRateLimiting(SecurityRateLimitPolicyNames.PublicDataRead)]
     public Task<IActionResult> VersionEuProofJson(string id, int version, [FromServices] Microsoft.Extensions.Options.IOptions<BatteryPassWeb.Configuration.BatteryPassOptions> options, CancellationToken cancellationToken) =>
         EuProofAsync(BatteryPassWeb.Dpp.Identifiers.IdentifierForms.PassportAddress(options.Value.IdBaseUrl, Uri.UnescapeDataString(id), version), cancellationToken);
 
     private async Task<IActionResult> EuProofAsync(string id, CancellationToken cancellationToken)
     {
+        Response.Headers[HeaderNames.Vary] = RegistryTokenRequest.Vary;
         Response.Headers[HeaderNames.CacheControl] = "no-cache, no-store";
         Response.Headers[HeaderNames.Pragma] = "no-cache";
+
+        // R2 round two, L1: R3's rule, as at the data addresses: a request with a credential is never anonymous. A valid
+        // registry token reads the proof as anyone does (it is public); anything else gets 401 or 403, never the proof.
+        if (RegistryTokenRequest.CarriesCredential(Request)
+            && (RegistryTokenRequest.Outcome(HttpContext) ?? RegistryTokenResult.Invalid("not-checked")) is { Authorised: false } refused)
+        {
+            return RegistryTokenAnswers.Refusal(HttpContext, refused);
+        }
+
         if (await GoneAsync(this, id, json: true, cancellationToken) is { } gone)
         {
             return gone;
