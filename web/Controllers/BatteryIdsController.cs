@@ -1,6 +1,7 @@
 using System.Globalization;
 using BatteryPassWeb.Dpp.Identifiers;
 using BatteryPassWeb.Dpp.Store;
+using BatteryPassWeb.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -51,6 +52,22 @@ public sealed record BatteryIdsPage(
 public sealed record ReleasePage(ReleaseSummary Release, IReadOnlyList<ReleasedBatteryId> Items, IReadOnlyDictionary<string, string> Models, bool JustReleased)
 {
     public string ModelName(string? modelId) => modelId is null ? "Any model" : Models.GetValueOrDefault(modelId, modelId);
+}
+
+/// <summary>One label: its serial number, model (null for any model), the address its QR code holds, and the code.</summary>
+public sealed record QrLabel(string SerialNumber, string? Model, string Address, string Svg);
+
+/// <summary>
+/// The "Print labels" page (decision 96): one release's labels (<see cref="Reference"/> names it) or those of All IDs as
+/// shown (<see cref="Query"/> asks for the same list again). A large set comes in parts of <see cref="PerPart"/>.
+/// </summary>
+public sealed record LabelsPage(string? Reference, string Query, string BackHref, IReadOnlyList<QrLabel> Labels, int Total, int Part, int Parts, int Voided, int Tests)
+{
+    /// <summary>The most labels one page holds, so that it stays quick to draw and to print.</summary>
+    public const int PerPart = 600;
+
+    /// <summary>The number of this part's first label among them all, counted from 1.</summary>
+    public int First => ((Part - 1) * PerPart) + 1;
 }
 
 /// <summary>
@@ -162,8 +179,56 @@ public sealed class BatteryIdsController(BatteryIdPool pool, DppStore store) : C
     {
         var items = await pool.ListAsync(new ReleasedIdFilter(status, release, model, q, demo, voided), cancellationToken);
         var name = release is { Length: > 0 } && await pool.ReleaseAsync(release, cancellationToken) is { } summary ? FileWord(summary.Reference) : "all";
-        return File(BatteryIdPool.Export(items, await ModelsAsync(cancellationToken)), XlsxWriter.ContentType, $"battery-ids-{name}-{DateTime.UtcNow:yyyy-MM-dd}.xlsx");
+        var models = await store.ListAsync<BatteryModel>(cancellationToken);
+        return File(BatteryIdPool.Export(items, Names(models), models), XlsxWriter.ContentType, $"battery-ids-{name}-{DateTime.UtcNow:yyyy-MM-dd}.xlsx");
     }
+
+    /// <summary>
+    /// Labels to print (decision 96): one release's IDs, or All IDs as shown, as the export lists them, but none for a
+    /// voided ID or a test ID. Each code holds its ID's address as it was released, the export's "QR code address".
+    /// </summary>
+    [HttpGet("labels")]
+    public async Task<IActionResult> Labels(
+        [FromQuery] string? status,
+        [FromQuery] string? release,
+        [FromQuery] string? model,
+        [FromQuery] string? q,
+        [FromQuery] bool demo,
+        [FromQuery] bool voided,
+        [FromQuery] int part,
+        [FromServices] PassportQrCodeService qrCodes,
+        CancellationToken cancellationToken)
+    {
+        ReleaseSummary? summary = null;
+        if (release is { Length: > 0 } && (summary = await pool.ReleaseAsync(release, cancellationToken)) is null)
+        {
+            return NotFound();
+        }
+
+        var items = await pool.ListAsync(new ReleasedIdFilter(status, release, model, q, demo, voided), cancellationToken);
+        var usable = items.Where(item => item.Status != ReleasedIdStatuses.Voided).ToArray();
+        var printable = usable.Where(item => !BatteryIdPool.IsForTests(item)).ToArray();
+        var parts = Math.Max(1, (printable.Length + LabelsPage.PerPart - 1) / LabelsPage.PerPart);
+        var shown = Math.Clamp(part, 1, parts);
+        var models = await store.ListAsync<BatteryModel>(cancellationToken);
+        var names = Names(models);
+        var labels = printable.Skip((shown - 1) * LabelsPage.PerPart).Take(LabelsPage.PerPart)
+            .Select(item => new QrLabel(
+                item.SerialNumber,
+                BatteryIdPool.ModelIdOf(item, models) is { } modelId ? names.GetValueOrDefault(modelId, modelId) : null,
+                item.Identifier,
+                qrCodes.GenerateLabelSvg(item.Identifier)))
+            .ToArray();
+        var query = Query(("status", status), ("release", release), ("model", model), ("q", q), ("demo", demo ? "true" : null), ("voided", voided ? "true" : null));
+        var back = summary is null
+            ? $"/admin/battery-ids?{Query(("tab", BatteryIdsTabs.Ids))}{(query.Length > 0 ? "&" + query : null)}"
+            : $"/admin/battery-ids/releases/{Uri.EscapeDataString(summary.ReleaseId)}";
+        return View(new LabelsPage(summary?.Reference, query, back, labels, printable.Length, shown, parts, items.Count - usable.Length, usable.Length - printable.Length));
+    }
+
+    /// <summary>A query string of the parts that have a value.</summary>
+    private static string Query(params (string Name, string? Value)[] parts) =>
+        string.Join('&', parts.Where(part => !string.IsNullOrEmpty(part.Value)).Select(part => $"{part.Name}={Uri.EscapeDataString(part.Value!)}"));
 
     private async Task<BatteryIdsPage> PageAsync(string tab, ReleaseForm form, ReleaseResult? refusal, ReleasedIdFilter filter, CancellationToken cancellationToken)
     {
@@ -187,7 +252,11 @@ public sealed class BatteryIdsController(BatteryIdPool pool, DppStore store) : C
     }
 
     private async Task<IReadOnlyDictionary<string, string>> ModelsAsync(CancellationToken cancellationToken) =>
-        (await store.ListAsync<BatteryModel>(cancellationToken)).OrderBy(model => model.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(model => model.Id, model => model.Name, StringComparer.Ordinal);
+        Names(await store.ListAsync<BatteryModel>(cancellationToken));
+
+    /// <summary>The models' names by their ID, in the names' order.</summary>
+    private static IReadOnlyDictionary<string, string> Names(IReadOnlyList<BatteryModel> models) =>
+        models.OrderBy(model => model.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(model => model.Id, model => model.Name, StringComparer.Ordinal);
 
     /// <summary>A reference as part of a file name: letters, digits and dashes.</summary>
     private static string FileWord(string reference) =>

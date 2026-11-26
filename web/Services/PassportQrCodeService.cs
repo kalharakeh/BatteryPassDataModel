@@ -13,6 +13,18 @@ public sealed class PassportQrCodeService
         return AddBatteryCellMark(qrCode.GetGraphic(10));
     }
 
+    /// <summary>
+    /// <see cref="GenerateSvg"/>'s code with a view box and no size of its own, so that a printed label sets its size and
+    /// the code scales cleanly.
+    /// </summary>
+    public string GenerateLabelSvg(string payload)
+    {
+        using var generator = new QRCodeGenerator();
+        using var data = generator.CreateQrCode(payload, QRCodeGenerator.ECCLevel.Q);
+        var qrCode = new SvgQRCode(data);
+        return AddBatteryCellMark(qrCode.GetGraphic(10, "#000000", "#FFFFFF", drawQuietZones: true, sizingMode: SvgQRCode.SizingMode.ViewBoxAttribute));
+    }
+
     public byte[] GeneratePng(string payload)
     {
         using var generator = new QRCodeGenerator();

@@ -623,22 +623,82 @@ public sealed partial class BatteryIdPool(
         return (voided, voided == 0 ? "the release has no available IDs left" : null);
     }
 
-    /// <summary>The list as an Excel file (text cells, the release time as a date): one row per ID, for label printers and mail merge.</summary>
-    public static byte[] Export(IReadOnlyList<ReleasedBatteryId> items, IReadOnlyDictionary<string, string> modelNames) =>
+    /// <summary>What stands in the export where a test ID's QR code would be (decision 96).</summary>
+    public const string NoTestLabel = "TEST, not for a real battery";
+
+    /// <summary>What stands there for a voided ID, which is never used again.</summary>
+    public const string VoidedNoCode = "Voided, no QR code";
+
+    /// <summary>
+    /// Whether an ID is for trying things out: a test ID, or one marked TEST. It gets no label and no QR code picture, so
+    /// that no test code ends up on a real pack (decision 96).
+    /// </summary>
+    public static bool IsForTests(ReleasedBatteryId item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return item.IsDemo || IdentifierForms.IsTest(item.Identifier);
+    }
+
+    /// <summary>
+    /// The ID of the model a label and the export name for a released ID: its release's. For a real ID released for any
+    /// model, the one real model whose serial number format (decision 81) fits its serial number; null, for any model,
+    /// when none does or several do. A test ID is free of the formats (decision 96).
+    /// </summary>
+    public static string? ModelIdOf(ReleasedBatteryId item, IReadOnlyList<BatteryModel> models)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(models);
+        if (item.ModelId is not null || IsForTests(item))
+        {
+            return item.ModelId;
+        }
+
+        // A model without a format accepts any serial number, so it tells nothing about this one.
+        var fitting = models.Where(model => !model.IsDemo && !string.IsNullOrEmpty(model.SerialFormat) && SerialFormats.Fits(model.SerialFormat, item.SerialNumber))
+            .Take(2)
+            .ToArray();
+        return fitting.Length == 1 ? fitting[0].Id : null;
+    }
+
+    /// <summary>Draws the export's QR code pictures; it holds nothing, so one serves every export.</summary>
+    private static readonly PassportQrCodeService QrCodes = new();
+
+    /// <summary>
+    /// The list as an Excel file (text cells, the release time as a date): one row per ID, for label printers and mail
+    /// merge. Each row ends with the app's QR code of exactly its "QR code address", as a picture; a test ID's row says
+    /// <see cref="NoTestLabel"/> there instead, and a voided ID's <see cref="VoidedNoCode"/> (decision 96). The "Model"
+    /// column is <see cref="ModelIdOf"/>'s, which needs <paramref name="models"/> to read the serial number formats. A
+    /// "QR code address" that is a web address is a link to itself.
+    /// </summary>
+    public static byte[] Export(IReadOnlyList<ReleasedBatteryId> items, IReadOnlyDictionary<string, string> modelNames, IReadOnlyList<BatteryModel>? models = null) =>
         XlsxWriter.Write(
             "Battery IDs",
-            ["Serial number", "Battery ID", "QR code address", "Model", "Reference", "Released by", "Released (UTC)", "Status"],
+            ["Serial number", "Battery ID", "QR code address", "Model", "Reference", "Released by", "Released (UTC)", "Status", "QR code"],
             items.Select(item => (IReadOnlyList<object?>)
             [
                 item.SerialNumber,
                 IdentifierForms.Display(item.Identifier),
-                item.Identifier,
-                item.ModelId is null ? "Any model" : modelNames.GetValueOrDefault(item.ModelId, item.ModelId),
+                Documents.DppLinks.WholeAddress(item.Identifier) is null ? item.Identifier : new XlsxLink(item.Identifier, item.Identifier) as object, // a urn test ID opens nothing
+                ModelIdOf(item, models ?? []) is { } modelId ? modelNames.GetValueOrDefault(modelId, modelId) : "Any model",
                 item.Reference,
                 item.ReleasedBy,
                 item.ReleasedAtUtc, // a real date cell
                 ReleasedIdStatuses.Words(item.Status),
+                QrCell(item),
             ]).ToArray());
+
+    /// <summary>The export's last cell: the QR code picture of the row's address, or why the ID gets none.</summary>
+    private static object QrCell(ReleasedBatteryId item)
+    {
+        if (IsForTests(item))
+        {
+            return NoTestLabel;
+        }
+
+        return item.Status == ReleasedIdStatuses.Voided
+            ? VoidedNoCode
+            : new XlsxPicture(QrCodes.GeneratePng(item.Identifier), $"QR code of {item.SerialNumber}");
+    }
 
     /// <summary>A range's serial numbers, or its problem: same letters, same digit count, and the count matches.</summary>
     public static IReadOnlyList<string> Expand(IdRange range, ICollection<IdProblem> problems)

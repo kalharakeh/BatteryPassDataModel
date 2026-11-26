@@ -1,0 +1,88 @@
+@using BatteryPassWeb.Controllers
+@using BatteryPassWeb.Dpp.Pages
+@model LabelsPage
+@* The "Print labels" page (decision 96), a sheet of its own without the app's bar and footer: A4, three labels to a row,
+   each QR code 45 mm square with the serial number and model under it and its address in small print, cut lines, and the
+   addresses in a table at the end. The browser's print, or its "Save as PDF", makes the paper or the PDF. *@
+@{
+    Layout = null;
+    var title = Model.Reference is null ? "QR labels" : $"QR labels: {Model.Reference}";
+    string PartHref(int part) => $"/admin/battery-ids/labels?{(Model.Query.Length > 0 ? Model.Query + "&" : null)}part={part}";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@title - @BatteryPassWeb.Services.TopBar.AppName</title>
+    <link rel="stylesheet" href="~/css/bp-qr-labels.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="bp-labels-screen">
+        <p class="bp-labels-actions">
+            <a href="@Model.BackHref">Back</a>
+            @if (Model.Labels.Count > 0)
+            {
+                <button type="button" data-print-page>Print or save as PDF</button>
+            }
+        </p>
+        @if (Model.Parts > 1)
+        {
+            <p>Part @Model.Part of @Model.Parts: labels @Model.First to @(Model.First + Model.Labels.Count - 1) of @Model.Total. Print each part.</p>
+            <p class="bp-labels-parts">
+                @for (var part = 1; part <= Model.Parts; part++)
+                {
+                    <a href="@PartHref(part)" aria-current="@(part == Model.Part ? "page" : null)">Part @part</a>
+                }
+            </p>
+        }
+        @if (Model.Voided > 0)
+        {
+            <p>@Words.Count(Model.Voided, "voided ID") @(Model.Voided == 1 ? "gets" : "get") no label.</p>
+        }
+        @if (Model.Tests > 0)
+        {
+            <p>@Words.Count(Model.Tests, "test ID") @(Model.Tests == 1 ? "gets no label: it is" : "get no label: they are") not for a real battery.</p>
+        }
+    </div>
+
+    <main class="bp-labels-sheet">
+        @if (Model.Labels.Count == 0)
+        {
+            <p>There is no ID here to print a label for.</p>
+        }
+        else
+        {
+            <h1>@title (@Words.Count(Model.Total, "label"))</h1>
+            <p class="bp-labels-note">Each code opens its battery's passport once it is published. Print at 100 % (actual size, not "fit to page"); codes are 45 mm square. Cut along the dashed lines.</p>
+
+            <div class="bp-label-grid">
+                @foreach (var label in Model.Labels)
+                {
+                    <article class="bp-label">
+                        <div class="bp-label-code">@Html.Raw(label.Svg)</div>
+                        <div class="bp-label-serial">@label.SerialNumber</div>
+                        @if (label.Model is not null)
+                        {
+                            <div class="bp-label-model">@label.Model</div>
+                        }
+                        <div class="bp-label-address">@label.Address</div>
+                    </article>
+                }
+            </div>
+
+            <table class="bp-label-table">
+                <thead><tr><th>Serial number</th><th>Model</th><th>Address in the QR code</th></tr></thead>
+                <tbody>
+                    @foreach (var label in Model.Labels)
+                    {
+                        <tr><td>@label.SerialNumber</td><td>@(label.Model ?? "Any model")</td><td>@label.Address</td></tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </main>
+
+    <script src="~/js/bp-battery-ids.js" asp-append-version="true"></script>
+</body>
+</html>

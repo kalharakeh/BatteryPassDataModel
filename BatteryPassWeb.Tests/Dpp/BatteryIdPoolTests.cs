@@ -351,8 +351,8 @@ public sealed class BatteryIdPoolTests(MongoFixture mongo)
 
         using var zip = new ZipArchive(new MemoryStream(file));
         var sheet = new StreamReader(zip.GetEntry("xl/worksheets/sheet1.xml")!.Open()).ReadToEnd();
-        var rows = Regex.Matches(sheet, "<row r=\"(\\d+)\">(.*?)</row>").Select(row => Regex.Matches(row.Groups[2].Value, "<t xml:space=\"preserve\">(.*?)</t>").Select(cell => System.Net.WebUtility.HtmlDecode(cell.Groups[1].Value)).ToArray()).ToArray();
-        Assert.Equal(["Serial number", "Battery ID", "QR code address", "Model", "Reference", "Released by", "Released (UTC)", "Status"], rows[0]);
+        var rows = Regex.Matches(sheet, "<row r=\"(\\d+)\"[^>]*>(.*?)</row>").Select(row => Regex.Matches(row.Groups[2].Value, "<t xml:space=\"preserve\">(.*?)</t>").Select(cell => System.Net.WebUtility.HtmlDecode(cell.Groups[1].Value)).ToArray()).ToArray();
+        Assert.Equal(["Serial number", "Battery ID", "QR code address", "Model", "Reference", "Released by", "Released (UTC)", "Status", "QR code"], rows[0]);
         Assert.Equal(["000123", "UN778474481-000123", $"{Base}/25S/UN778474481-000123", "Any model", "=PO Åsa; \"x\""], rows[1][..5]);
         Assert.Equal([items[0].ReleasedBy, "Available"], rows[1][5..]); // the date cell isn't text
         Assert.DoesNotContain("<f>", sheet, StringComparison.Ordinal); // text cells: no formula, nothing turned into a number or date
