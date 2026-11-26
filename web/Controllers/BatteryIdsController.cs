@@ -61,7 +61,7 @@ public sealed record QrLabel(string SerialNumber, string? Model, string Address,
 /// The "Print labels" page (decision 96): one release's labels (<see cref="Reference"/> names it) or those of All IDs as
 /// shown (<see cref="Query"/> asks for the same list again). A large set comes in parts of <see cref="PerPart"/>.
 /// </summary>
-public sealed record LabelsPage(string? Reference, string Query, string BackHref, IReadOnlyList<QrLabel> Labels, int Total, int Part, int Parts, int Voided)
+public sealed record LabelsPage(string? Reference, string Query, string BackHref, IReadOnlyList<QrLabel> Labels, int Total, int Part, int Parts, int Voided, int Tests)
 {
     /// <summary>The most labels one page holds, so that it stays quick to draw and to print.</summary>
     public const int PerPart = 600;
@@ -184,7 +184,7 @@ public sealed class BatteryIdsController(BatteryIdPool pool, DppStore store) : C
 
     /// <summary>
     /// Labels to print (decision 96): one release's IDs, or All IDs as shown, as the export lists them, but none for a
-    /// voided ID. Each code holds its ID's address as it was released, the export's "QR code address".
+    /// voided ID or a test ID. Each code holds its ID's address as it was released, the export's "QR code address".
     /// </summary>
     [HttpGet("labels")]
     public async Task<IActionResult> Labels(
@@ -205,7 +205,8 @@ public sealed class BatteryIdsController(BatteryIdPool pool, DppStore store) : C
         }
 
         var items = await pool.ListAsync(new ReleasedIdFilter(status, release, model, q, demo, voided), cancellationToken);
-        var printable = items.Where(item => item.Status != ReleasedIdStatuses.Voided).ToArray();
+        var usable = items.Where(item => item.Status != ReleasedIdStatuses.Voided).ToArray();
+        var printable = usable.Where(item => !BatteryIdPool.IsForTests(item)).ToArray();
         var parts = Math.Max(1, (printable.Length + LabelsPage.PerPart - 1) / LabelsPage.PerPart);
         var shown = Math.Clamp(part, 1, parts);
         var models = await ModelsAsync(cancellationToken);
@@ -220,7 +221,7 @@ public sealed class BatteryIdsController(BatteryIdPool pool, DppStore store) : C
         var back = summary is null
             ? $"/admin/battery-ids?{Query(("tab", BatteryIdsTabs.Ids))}{(query.Length > 0 ? "&" + query : null)}"
             : $"/admin/battery-ids/releases/{Uri.EscapeDataString(summary.ReleaseId)}";
-        return View(new LabelsPage(summary?.Reference, query, back, labels, printable.Length, shown, parts, items.Count - printable.Length));
+        return View(new LabelsPage(summary?.Reference, query, back, labels, printable.Length, shown, parts, items.Count - usable.Length, usable.Length - printable.Length));
     }
 
     /// <summary>A query string of the parts that have a value.</summary>

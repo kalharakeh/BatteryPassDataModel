@@ -40,6 +40,10 @@
         {
             <p>@Words.Count(Model.Voided, "voided ID") @(Model.Voided == 1 ? "gets" : "get") no label.</p>
         }
+        @if (Model.Tests > 0)
+        {
+            <p>@Words.Count(Model.Tests, "test ID") @(Model.Tests == 1 ? "gets no label: it is" : "get no label: they are") not for a real battery.</p>
+        }
     </div>
 
     <main class="bp-labels-sheet">

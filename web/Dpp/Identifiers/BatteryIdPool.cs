@@ -623,12 +623,26 @@ public sealed partial class BatteryIdPool(
         return (voided, voided == 0 ? "the release has no available IDs left" : null);
     }
 
+    /// <summary>What stands in the export where a test ID's QR code would be (decision 96).</summary>
+    public const string NoTestLabel = "TEST, not for a real battery";
+
+    /// <summary>
+    /// Whether an ID is for trying things out: a test ID, or one marked TEST. It gets no label and no QR code picture, so
+    /// that no test code ends up on a real pack (decision 96).
+    /// </summary>
+    public static bool IsForTests(ReleasedBatteryId item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return item.IsDemo || IdentifierForms.IsTest(item.Identifier);
+    }
+
     /// <summary>Draws the export's QR code pictures; it holds nothing, so one serves every export.</summary>
     private static readonly PassportQrCodeService QrCodes = new();
 
     /// <summary>
     /// The list as an Excel file (text cells, the release time as a date): one row per ID, for label printers and mail
-    /// merge. Each row ends with the app's QR code of exactly its "QR code address", as a picture (decision 96).
+    /// merge. Each row ends with the app's QR code of exactly its "QR code address", as a picture; a test ID's row says
+    /// <see cref="NoTestLabel"/> there instead (decision 96).
     /// </summary>
     public static byte[] Export(IReadOnlyList<ReleasedBatteryId> items, IReadOnlyDictionary<string, string> modelNames) =>
         XlsxWriter.Write(
@@ -644,7 +658,7 @@ public sealed partial class BatteryIdPool(
                 item.ReleasedBy,
                 item.ReleasedAtUtc, // a real date cell
                 ReleasedIdStatuses.Words(item.Status),
-                new XlsxPicture(QrCodes.GeneratePng(item.Identifier), $"QR code of {item.SerialNumber}"),
+                IsForTests(item) ? NoTestLabel : new XlsxPicture(QrCodes.GeneratePng(item.Identifier), $"QR code of {item.SerialNumber}") as object,
             ]).ToArray());
 
     /// <summary>A range's serial numbers, or its problem: same letters, same digit count, and the count matches.</summary>

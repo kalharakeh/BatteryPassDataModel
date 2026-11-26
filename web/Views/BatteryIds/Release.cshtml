@@ -36,7 +36,7 @@
         </div>
         <div class="bp-release-head-actions">
             <a class="bp-primary-button" href="@export"><svg class="bp-i" aria-hidden="true"><use href="#i-download" /></svg>Export to Excel</a>
-            @if (!release.AllVoided)
+            @if (!release.AllVoided && !release.IsDemo)
             {
                 <a class="bp-secondary-button" href="@labels">Print labels</a>
             }
@@ -45,6 +45,10 @@
                 <button type="button" class="bp-secondary-button" data-void-unused data-release-id="@release.ReleaseId" data-release-reference="@release.Reference" data-release-available="@release.Count(ReleasedIdStatuses.Available)">Void unused…</button>
             }
         </div>
+        @if (release.IsDemo)
+        {
+            <p class="bp-help-text bp-release-next mb-0">Test IDs get no labels, and no QR code in the export: they are not for a real battery.</p>
+        }
         @if (Model.JustReleased)
         {
             <p class="bp-help-text bp-release-next mb-0">Next: export the IDs for the label printer, then create each battery from its serial number on <a href="/admin/batteries/new">Create battery</a>.</p>

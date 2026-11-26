@@ -98,7 +98,7 @@
                                     <td data-label="Actions" class="bp-release-row-actions">
                                         <a href="@open">Open</a>
                                         <a href="/admin/battery-ids/export?release=@Uri.EscapeDataString(release.ReleaseId)&voided=true"><svg class="bp-i" aria-hidden="true"><use href="#i-download" /></svg>Export to Excel</a>
-                                        @if (!release.AllVoided)
+                                        @if (!release.AllVoided && !release.IsDemo)
                                         {
                                             <a href="/admin/battery-ids/labels?release=@Uri.EscapeDataString(release.ReleaseId)&voided=true">Print labels</a>
                                         }
@@ -162,7 +162,8 @@
             <div class="bp-ids-list-head">
                 <p class="bp-help-text mb-0">@Words.Count(Model.Total, "ID")@(filtered ? " match" : null)@(Model.Items.Count < Model.Total ? $"; the first {Model.Items.Count} are shown" : null)@(Model.HiddenVoidedIds > 0 ? $"; {Words.Count(Model.HiddenVoidedIds, "voided ID")} {Words.Is(Model.HiddenVoidedIds)} hidden" : null).</p>
                 <div class="bp-release-filter-actions">
-                    @if (Model.Total > 0 && filter.Status != ReleasedIdStatuses.Voided)
+                    @* Offered when an ID of the list can have a label (decision 96); a longer list than shown may hold one. *@
+                    @if (filter.Status != ReleasedIdStatuses.Voided && (Model.Items.Count < Model.Total || Model.Items.Any(item => item.Status != ReleasedIdStatuses.Voided && !BatteryIdPool.IsForTests(item))))
                     {
                         <a class="bp-secondary-button bp-button-compact text-nowrap" href="/admin/battery-ids/labels@(exportQuery.Length > 0 ? "?" + exportQuery : null)">Print labels</a>
                     }
