@@ -179,7 +179,8 @@ public sealed class BatteryIdsController(BatteryIdPool pool, DppStore store) : C
     {
         var items = await pool.ListAsync(new ReleasedIdFilter(status, release, model, q, demo, voided), cancellationToken);
         var name = release is { Length: > 0 } && await pool.ReleaseAsync(release, cancellationToken) is { } summary ? FileWord(summary.Reference) : "all";
-        return File(BatteryIdPool.Export(items, await ModelsAsync(cancellationToken)), XlsxWriter.ContentType, $"battery-ids-{name}-{DateTime.UtcNow:yyyy-MM-dd}.xlsx");
+        var models = await store.ListAsync<BatteryModel>(cancellationToken);
+        return File(BatteryIdPool.Export(items, Names(models), models), XlsxWriter.ContentType, $"battery-ids-{name}-{DateTime.UtcNow:yyyy-MM-dd}.xlsx");
     }
 
     /// <summary>
@@ -209,11 +210,12 @@ public sealed class BatteryIdsController(BatteryIdPool pool, DppStore store) : C
         var printable = usable.Where(item => !BatteryIdPool.IsForTests(item)).ToArray();
         var parts = Math.Max(1, (printable.Length + LabelsPage.PerPart - 1) / LabelsPage.PerPart);
         var shown = Math.Clamp(part, 1, parts);
-        var models = await ModelsAsync(cancellationToken);
+        var models = await store.ListAsync<BatteryModel>(cancellationToken);
+        var names = Names(models);
         var labels = printable.Skip((shown - 1) * LabelsPage.PerPart).Take(LabelsPage.PerPart)
             .Select(item => new QrLabel(
                 item.SerialNumber,
-                item.ModelId is null ? null : models.GetValueOrDefault(item.ModelId, item.ModelId),
+                BatteryIdPool.ModelIdOf(item, models) is { } modelId ? names.GetValueOrDefault(modelId, modelId) : null,
                 item.Identifier,
                 qrCodes.GenerateLabelSvg(item.Identifier)))
             .ToArray();
@@ -250,7 +252,11 @@ public sealed class BatteryIdsController(BatteryIdPool pool, DppStore store) : C
     }
 
     private async Task<IReadOnlyDictionary<string, string>> ModelsAsync(CancellationToken cancellationToken) =>
-        (await store.ListAsync<BatteryModel>(cancellationToken)).OrderBy(model => model.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(model => model.Id, model => model.Name, StringComparer.Ordinal);
+        Names(await store.ListAsync<BatteryModel>(cancellationToken));
+
+    /// <summary>The models' names by their ID, in the names' order.</summary>
+    private static IReadOnlyDictionary<string, string> Names(IReadOnlyList<BatteryModel> models) =>
+        models.OrderBy(model => model.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(model => model.Id, model => model.Name, StringComparer.Ordinal);
 
     /// <summary>A reference as part of a file name: letters, digits and dashes.</summary>
     private static string FileWord(string reference) =>
