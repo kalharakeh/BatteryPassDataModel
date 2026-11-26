@@ -66,8 +66,8 @@ public sealed class PublicDataHttpTests(MongoFixture mongo)
 
         Assert.Equal("application/json", byAddress.Content.Headers.ContentType?.MediaType); // {id}.json, not {id} = "….json"
         var text = await byAddress.Content.ReadAsStringAsync();
-        Assert.Equal(text, await byAccept.Content.ReadAsStringAsync());
         Assert.NotNull(JsonNode.Parse(text)!["proof"]);
+        Assert.NotNull(JsonNode.Parse(await byAccept.Content.ReadAsStringAsync())!["contentSpecificationIds"]); // R2: the EU public view
         // The test passports have URN IDs, which have no version address, so these find nothing; the route still shows in
         // the answer: the data routes answer a JSON 404, the page route its HTML one.
         Assert.Equal("application/json", version.Content.Headers.ContentType?.MediaType);

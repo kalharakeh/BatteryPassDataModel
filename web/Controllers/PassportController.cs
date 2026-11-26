@@ -83,13 +83,13 @@ public sealed class PassportController(DppReaders readers, PassportPages pages) 
     [PrefersJson]
     [RegistryReadable]
     [EnableRateLimiting(SecurityRateLimitPolicyNames.PublicDataRead)]
-    public Task<IActionResult> SummaryData(string id, CancellationToken cancellationToken) => DataAsync(Uri.UnescapeDataString(id), cancellationToken);
+    public Task<IActionResult> SummaryData(string id, CancellationToken cancellationToken) => DataAsync(Uri.UnescapeDataString(id), euView: true, cancellationToken);
 
     /// <summary>The same data at the page's address with ".json": <c>/dpp/UN778474481-VBC-92921.json</c>.</summary>
     [HttpGet("{id}.json")]
     [RegistryReadable]
     [EnableRateLimiting(SecurityRateLimitPolicyNames.PublicDataRead)]
-    public Task<IActionResult> SummaryJson(string id, CancellationToken cancellationToken) => DataAsync(Uri.UnescapeDataString(id), cancellationToken);
+    public Task<IActionResult> SummaryJson(string id, CancellationToken cancellationToken) => DataAsync(Uri.UnescapeDataString(id), euView: false, cancellationToken);
 
     /// <summary>A version's public part as data, at its own address when the request asks for JSON.</summary>
     [HttpGet("{id}/v{version:int}")]
@@ -97,16 +97,69 @@ public sealed class PassportController(DppReaders readers, PassportPages pages) 
     [RegistryReadable]
     [EnableRateLimiting(SecurityRateLimitPolicyNames.PublicDataRead)]
     public Task<IActionResult> VersionData(string id, int version, [FromServices] Microsoft.Extensions.Options.IOptions<BatteryPassWeb.Configuration.BatteryPassOptions> options, CancellationToken cancellationToken) =>
-        DataAsync(BatteryPassWeb.Dpp.Identifiers.IdentifierForms.PassportAddress(options.Value.IdBaseUrl, Uri.UnescapeDataString(id), version), cancellationToken);
+        DataAsync(BatteryPassWeb.Dpp.Identifiers.IdentifierForms.PassportAddress(options.Value.IdBaseUrl, Uri.UnescapeDataString(id), version), euView: true, cancellationToken);
 
     /// <summary>A version's public part as data at its address with ".json": <c>/dpp/UN778474481-VBC-92921/v2.json</c>.</summary>
     [HttpGet("{id}/v{version:int}.json")]
     [RegistryReadable]
     [EnableRateLimiting(SecurityRateLimitPolicyNames.PublicDataRead)]
     public Task<IActionResult> VersionJson(string id, int version, [FromServices] Microsoft.Extensions.Options.IOptions<BatteryPassWeb.Configuration.BatteryPassOptions> options, CancellationToken cancellationToken) =>
-        VersionData(id, version, options, cancellationToken);
+        DataAsync(BatteryPassWeb.Dpp.Identifiers.IdentifierForms.PassportAddress(options.Value.IdBaseUrl, Uri.UnescapeDataString(id), version), euView: false, cancellationToken);
 
-    private async Task<IActionResult> DataAsync(string id, CancellationToken cancellationToken)
+    /// <summary>
+    /// The detached proof over the EU public view (package R2, item 5): <c>/dpp/UN778474481-VBC-92921.eu-proof.json</c> (decision 98), the
+    /// app's signature over that view without its status and last update, in the same shape as the BatteryPass-Ready
+    /// proof. 404 when the passport has none that holds for the view served now (a version published before R2).
+    /// </summary>
+    [HttpGet("{id}.eu-proof.json", Order = -1)] // before "{id}.json", which would read the ID as "….eu-proof"
+    [RegistryReadable]
+    [EnableRateLimiting(SecurityRateLimitPolicyNames.PublicDataRead)]
+    public Task<IActionResult> EuProofJson(string id, CancellationToken cancellationToken) => EuProofAsync(Uri.UnescapeDataString(id), cancellationToken);
+
+    /// <summary>A version's detached proof over its EU public view: <c>/dpp/UN778474481-VBC-92921/v2.eu-proof.json</c>.</summary>
+    [HttpGet("{id}/v{version:int}.eu-proof.json", Order = -1)]
+    [RegistryReadable]
+    [EnableRateLimiting(SecurityRateLimitPolicyNames.PublicDataRead)]
+    public Task<IActionResult> VersionEuProofJson(string id, int version, [FromServices] Microsoft.Extensions.Options.IOptions<BatteryPassWeb.Configuration.BatteryPassOptions> options, CancellationToken cancellationToken) =>
+        EuProofAsync(BatteryPassWeb.Dpp.Identifiers.IdentifierForms.PassportAddress(options.Value.IdBaseUrl, Uri.UnescapeDataString(id), version), cancellationToken);
+
+    private async Task<IActionResult> EuProofAsync(string id, CancellationToken cancellationToken)
+    {
+        Response.Headers[HeaderNames.Vary] = RegistryTokenRequest.Vary;
+        Response.Headers[HeaderNames.CacheControl] = "no-cache, no-store";
+        Response.Headers[HeaderNames.Pragma] = "no-cache";
+
+        // R2 round two, L1: R3's rule, as at the data addresses: a request with a credential is never anonymous. A valid
+        // registry token reads the proof as anyone does (it is public); anything else gets 401 or 403, never the proof.
+        if (RegistryTokenRequest.CarriesCredential(Request)
+            && (RegistryTokenRequest.Outcome(HttpContext) ?? RegistryTokenResult.Invalid("not-checked")) is { Authorised: false } refused)
+        {
+            return RegistryTokenAnswers.Refusal(HttpContext, refused);
+        }
+
+        if (await GoneAsync(this, id, json: true, cancellationToken) is { } gone)
+        {
+            return gone;
+        }
+
+        var page = await pages.SummaryAsync(await readers.ForAsync(User, cancellationToken), id, cancellationToken);
+        if (page is null)
+        {
+            return NotFound(new { error = "No published passport has this ID." });
+        }
+
+        return page.EuPublicProof is { } proof
+            ? Content(BatteryPassWeb.Dpp.Assembly.PublicPassport.ProofJson(proof).ToJsonString(), "application/json")
+            : NotFound(new { error = "This passport's EU view has no proof that holds for it." });
+    }
+
+    /// <summary>
+    /// The data at a passport's address (decision 94, package R2, item 3). Asked for data at the address itself, which the
+    /// battery's QR code and the EU registry resolve: the EU public view (battery format 1.0.0, IND), with a link to its
+    /// detached proof. At the ".json" addresses: the BatteryPass-Ready public part with its proof, as before. With the EU
+    /// registry's token, at any of them: the four EU views in one object.
+    /// </summary>
+    private async Task<IActionResult> DataAsync(string id, bool euView, CancellationToken cancellationToken)
     {
         Response.Headers[HeaderNames.Vary] = RegistryTokenRequest.Vary;
 
@@ -115,7 +168,7 @@ public sealed class PassportController(DppReaders readers, PassportPages pages) 
         Response.Headers[HeaderNames.Pragma] = "no-cache";
         if (RegistryTokenRequest.CarriesCredential(Request))
         {
-            return await RegistryDataAsync(id, cancellationToken); // never the public part (the guide's section 2.4)
+            return await RegistryDataAsync(id, euView, cancellationToken); // never the public part (the guide's section 2.4)
         }
 
         if (await GoneAsync(this, id, json: true, cancellationToken) is { } gone)
@@ -125,9 +178,15 @@ public sealed class PassportController(DppReaders readers, PassportPages pages) 
 
         var reader = await readers.ForAsync(User, cancellationToken);
         var page = await pages.SummaryAsync(reader, id, cancellationToken);
-        if (page?.PublicData is not { } data)
+        if ((euView ? page?.EuPublicData : page?.PublicData) is not { } data)
         {
             return NotFound(new { error = "No published passport has this ID." });
+        }
+
+        // R2 round two, L2: the link to the detached proof only when the version has one that holds, built from the ID.
+        if (euView && page!.EuPublicProof is not null)
+        {
+            Response.Headers[HeaderNames.Link] = $"<{Request.PathBase}{PassportPages.SummaryHref(id)}.eu-proof.json>; rel=\"describedby\"; type=\"application/json\"";
         }
 
         return Content(data.ToJsonString(), "application/json");
@@ -139,7 +198,7 @@ public sealed class PassportController(DppReaders readers, PassportPages pages) 
     /// access log. A refused token gets 401 or 403 without data. The check ran before the read limit
     /// (<see cref="RegistryTokenAuthentication.UseRegistryToken"/>); without its answer the token is refused.
     /// </summary>
-    private async Task<IActionResult> RegistryDataAsync(string id, CancellationToken cancellationToken)
+    private async Task<IActionResult> RegistryDataAsync(string id, bool euView, CancellationToken cancellationToken)
     {
         Response.Headers[HeaderNames.CacheControl] = "private, no-store";
         var result = RegistryTokenRequest.Outcome(HttpContext) ?? RegistryTokenResult.Invalid("not-checked");
@@ -185,7 +244,12 @@ public sealed class PassportController(DppReaders readers, PassportPages pages) 
         }
 
         log?.LogInformation("EU registry read of {Battery}: 200, organisation {Organisation}.", battery, result.OrganisationId);
-        return Content(passport.Passport.ToJsonString(), "application/json");
+
+        // Package R2 (decision 98): at the address itself the registry reads the EU format, the four views in one object
+        // (as the EU's batteries-ind.json); the ".json" addresses answer the app's own format, as v3.9 did (round two, M1).
+        return euView
+            ? Content(BatteryPassWeb.Dpp.EuView.EuServedViews.Served(passport.Version, passport.Passport, passport.Sources.Model.Answers()).Document.Combined().ToJsonString(), "application/json")
+            : Content(passport.Passport.ToJsonString(), "application/json");
     }
 
     /// <summary>Whether the passport holds a value at this attribute's path.</summary>

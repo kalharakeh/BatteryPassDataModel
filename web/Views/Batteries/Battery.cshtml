@@ -427,6 +427,10 @@
             <div data-section="versions" hidden="@Hidden("versions")">
                 @await Html.PartialAsync("_PassportChain", new ChainView(Model.Chain, ChainReader.Team))
                 @await Html.PartialAsync("~/Views/Batteries/_VersionsCard.cshtml", Model.Cards)
+                @if (Model.EuView is { } euView)
+                {
+                    @await Html.PartialAsync("~/Views/Batteries/_EuViewCard.cshtml", euView)
+                }
             </div>
             @if (Model.Registry is { } registry)
             {

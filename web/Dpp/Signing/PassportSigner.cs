@@ -41,6 +41,13 @@ public sealed class SignatureProof
     /// answer). Null for a version published before this existed.
     /// </summary>
     public SignatureProof? PublicView { get; init; }
+
+    /// <summary>
+    /// The proof over the version's EU public view (decision 94, package R2), made at publication with the same key and
+    /// served beside the view (<c>EuView.EuProof</c>), only while it holds for the view being served. Null for a version
+    /// published before it existed.
+    /// </summary>
+    public SignatureProof? EuPublicView { get; init; }
 }
 
 /// <summary>
@@ -121,15 +128,19 @@ public sealed class PassportSigner(DemoSigningKeyService keys)
     public const string ProofType = "DataIntegrityProof";
     public const string Cryptosuite = "ecdsa-p256-sha256-dpp-canonical-2026";
 
-    /// <summary>Signs a version's static core and, separately, its public part (<see cref="SignatureProof.PublicView"/>).</summary>
-    public SignatureProof Sign(JsonNode staticCore, DateTime createdUtc)
+    /// <summary>
+    /// Signs a version's static core and, separately, its public part (<see cref="SignatureProof.PublicView"/>) and, when
+    /// given, the signed part of its EU public view (<see cref="SignatureProof.EuPublicView"/>).
+    /// </summary>
+    public SignatureProof Sign(JsonNode staticCore, DateTime createdUtc, JsonObject? euPublicPart = null)
     {
         ArgumentNullException.ThrowIfNull(staticCore);
         var publicView = staticCore is JsonObject core ? SignPart(PublicPassport.SignedPart(PublicPassport.Cut(core)), createdUtc, null) : null;
-        return SignPart(staticCore, createdUtc, publicView);
+        var euPublicView = euPublicPart is null ? null : SignPart(euPublicPart, createdUtc, null);
+        return SignPart(staticCore, createdUtc, publicView, euPublicView);
     }
 
-    private SignatureProof SignPart(JsonNode staticCore, DateTime createdUtc, SignatureProof? publicView)
+    private SignatureProof SignPart(JsonNode staticCore, DateTime createdUtc, SignatureProof? publicView, SignatureProof? euPublicView = null)
     {
         var canonical = CanonicalJson.Serialize(staticCore);
         var signature = keys.SignData(Encoding.UTF8.GetBytes(canonical));
@@ -146,6 +157,7 @@ public sealed class PassportSigner(DemoSigningKeyService keys)
             PublicKeyX = Base64Url.Encode(publicKey.Q.X ?? throw new CryptographicException("The public key has no X coordinate.")),
             PublicKeyY = Base64Url.Encode(publicKey.Q.Y ?? throw new CryptographicException("The public key has no Y coordinate.")),
             PublicView = publicView,
+            EuPublicView = euPublicView,
         };
     }
 

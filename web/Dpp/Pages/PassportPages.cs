@@ -115,6 +115,15 @@ public sealed record PassportPage(
     /// </summary>
     public JsonObject? PublicData { get; init; }
 
+    /// <summary>
+    /// The public part in the EU's battery format 1.0.0, IND (decision 94, package R2): the EU public view made from the
+    /// same public values as <see cref="PublicData"/>, served at the page's own address to a request for data.
+    /// </summary>
+    public JsonObject? EuPublicData { get; init; }
+
+    /// <summary>The version's detached proof over <see cref="EuPublicData"/> when it holds for it; null otherwise (package R2, item 5).</summary>
+    public BatteryPassWeb.Dpp.Signing.SignatureProof? EuPublicProof { get; init; }
+
     /// <summary>The address of <see cref="PublicData"/>: this page's address with ".json".</summary>
     public string DataHref => $"{PassportPages.SummaryHref(Address)}.json";
 
@@ -313,6 +322,7 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
                 .ToArray()
             : [];
 
+        var euPublic = BatteryPassWeb.Dpp.EuView.EuServedViews.Served(version, everyone, BatteryPassWeb.Dpp.Editing.ModelAnswersOf.Answers(sources.Model)).Document.Pub;
         var carbon = Chart(everyone, CarbonStages, "kgCO2EquivalentPerKilowattHourValue", "kgCO2-eq/kWh");
         var recycled = Chart(everyone, RecycledShares, "percentageValue", "%");
         string? Words(int number) => sections.SelectMany(section => section.Values).FirstOrDefault(value => value.Attribute.Number == number)?.Lines.FirstOrDefault()?.Text;
@@ -336,6 +346,8 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
             AnotherCustomers = clusters.Count > 0 && who.ClusterIds.Count > 0 && !who.ClusterIds.Any(clusters.Contains),
             KeyFigures = KeyFigures.From(number => Find(everyone, AttributeCatalog.ByNumber(number)), Words, carbon, recycled),
             PublicData = PublicPassport.Data(everyone, reader.PublicProof(version, everyone)),
+            EuPublicData = euPublic,
+            EuPublicProof = reader.EuPublicProof(version, euPublic),
             Chain = detail && (who.Roles.Contains(ReaderRole.Team) || who.Roles.Contains(ReaderRole.MarketSurveillance))
                 ? await PassportChains.ForAsync(store, sources.Pack, cancellationToken)
                 : [],

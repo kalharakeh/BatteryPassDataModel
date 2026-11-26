@@ -71,6 +71,15 @@ public sealed class PassportVersion : IDppRecord
     public required SignatureProof Proof { get; init; }
 
     /// <summary>
+    /// The version's four EU views (decision 94, package R2), built once at publication and served as stored
+    /// (<c>EuView.EuServedViews</c>): <c>{"pub": …, "res1": …, "res2": …, "res3": …}</c>. Null for a version published
+    /// before they were stored; its views are built on read and carry no proof.
+    /// </summary>
+    [BsonSerializer(typeof(JsonNodeBsonSerializer))]
+    [BsonIgnoreIfNull]
+    public JsonNode? EuViews { get; init; }
+
+    /// <summary>
     /// This version as readers are served it with another status (round six, 2): an active version below the battery's
     /// highest active one is served as archived, so only one version is ever the battery's active passport.
     /// </summary>
@@ -86,6 +95,7 @@ public sealed class PassportVersion : IDppRecord
         PublishedBy = PublishedBy,
         StaticCore = StaticCore,
         Proof = Proof,
+        EuViews = EuViews,
     };
 
     /// <summary>
