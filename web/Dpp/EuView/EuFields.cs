@@ -58,8 +58,8 @@ public static class EuFields
         new("powerLimit", Pub, true, [70], "Maximum permitted battery power", PowerLimit),
         new("notInUseTemperatureRange", Pub, true, [IdleTest, 88, 89], "Temperature range when not in use", NotInUseTemperatureRange),
         new("commercialWarrantyPeriod", Pub, false, [19], "Commercial warranty (months)", Warranty),
-        new("internalCellResistance", Pub, true, [78], "Internal resistance of a cell", s => Fixed(s, 78, "ohmValueForBatteryCell", "ohm")),
-        new("internalPackResistance", Pub, true, [78], "Internal resistance of the pack", s => Fixed(s, 78, "ohmValueForBatteryPack", "ohm")),
+        new("internalCellResistance", Pub, true, [78], "Internal resistance of a cell", s => Resistance(s, "ohmValueForBatteryCell")),
+        new("internalPackResistance", Pub, true, [78], "Internal resistance of the pack", s => Resistance(s, "ohmValueForBatteryPack")),
         new("separateCollectionSymbol", Pub, true, [23], "Separate collection symbol", s => s.Value(23) is null ? null : JsonValue.Create(true)),
         new("chemicalSymbol", Pub, false, [Symbols], "Cadmium or lead symbol", ChemicalSymbol),
         new("euDeclarationOfConformity", Pub, true, [28], "EU declaration of conformity", s => Document(s, 28)),
@@ -277,6 +277,23 @@ public static class EuFields
 
         s.Lacks($"{EuSource.Named(number)} has no value");
         return null;
+    }
+
+    /// <summary>
+    /// #78 in ohms, as stored. R2 round two, L5: a value of 0 ohm or less is never sent: before R1 a milliohm value could
+    /// only be stored as a whole 0 ohm (D06), which the EU's checks would take as a real value.
+    /// </summary>
+    private static JsonNode? Resistance(EuSource s, string valueName)
+    {
+        if (Fixed(s, 78, valueName, "ohm") is not JsonObject value)
+        {
+            return null;
+        }
+
+        var ohms = Number(value, "value")!.Value;
+        return ohms > 0
+            ? value
+            : Lacking(s, $"{EuSource.Named(78)} is {ohms.ToString(System.Globalization.CultureInfo.InvariantCulture)} ohm: enter it in ohms with decimals");
     }
 
     private static JsonNode? WholeNumber(EuSource s, int number, JsonNode? stored, int minimum)

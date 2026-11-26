@@ -214,6 +214,26 @@ public sealed class EuViewMapperTests
         Assert.Equal(["Lithium hexafluorophosphate"], pub["hazardousSubstances"]!.AsArray().Select(name => name!.GetValue<string>()));
     }
 
+    /// <summary>R2 round two, L5: before R1 a milliohm value could only be stored as 0 ohm; the EU view never sends 0 ohm or less.</summary>
+    [Theory]
+    [InlineData(0, 0.06)]
+    [InlineData(0.0008, -1)]
+    public void AResistanceOfZeroOhmOrLess_ShouldBeAGap(double cell, double pack)
+    {
+        var document = Map(SeedPassport(sources => Set(sources.Model.Values, "initialInternalResistanceOfBatteryCellAndPackModuleRecommended", new JsonObject
+        {
+            ["ohmValueForBatteryPack"] = pack,
+            ["ohmValueForBatteryCell"] = cell,
+            ["ohmUnit"] = "Ohm",
+        })));
+
+        var (bad, good) = cell <= 0 ? ("internalCellResistance", "internalPackResistance") : ("internalPackResistance", "internalCellResistance");
+        Assert.Null(document.Pub[bad]);
+        Assert.NotNull(document.Pub[good]);
+        var gap = Assert.Single(document.Gaps, gap => gap.Field.Name == bad);
+        Assert.Equal($"#78 Initial internal resistance of battery cell and pack (module recommended) is {(cell <= 0 ? cell : pack).ToString(System.Globalization.CultureInfo.InvariantCulture)} ohm: enter it in ohms with decimals", gap.Why);
+    }
+
     /// <summary>
     /// R2 round two, L4: the EU's field is "hazardous substances other than mercury, cadmium or lead" (the cadmium or lead
     /// symbol, E9, carries those): they are left out, matched by CAS number first, then by name.
