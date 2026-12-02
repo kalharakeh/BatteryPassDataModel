@@ -1107,9 +1107,9 @@ public sealed class BatteryPages(
     }
 
     /// <summary>
-    /// The uploaded files the passport links to: the model's and batch's restricted documents (#45–48, #29) and the
-    /// battery's accident reports, each checked against the SHA-256 taken when it was uploaded (the old Conformance page
-    /// did the same for its evidence).
+    /// The uploaded files the passport links to: the model's and batch's restricted documents (#45–48, #29), their public
+    /// documents kept in the app (decision 101) and the battery's accident reports, each checked against the SHA-256
+    /// taken when it was uploaded (the old Conformance page did the same for its evidence).
     /// </summary>
     private async Task<IReadOnlyList<FileCheck>> FilesAsync(PassportSources sources, CancellationToken cancellationToken)
     {
@@ -1120,10 +1120,10 @@ public sealed class BatteryPages(
             (TargetKind.Batch, $"Batch {sources.Batch.Year} · {sources.Site.Name}", sources.Batch.Values),
         })
         {
-            foreach (var property in DppLinks.RestrictedDocumentProperties.Where(values.ContainsKey).Order(StringComparer.Ordinal))
+            foreach (var property in values.Keys.Where(DppLinks.IsUploadable).Order(StringComparer.Ordinal))
             {
-                var url = values[property].Value["url"]?.GetValue<string>() ?? string.Empty;
-                var id = url.Contains("/dpp/documents/", StringComparison.Ordinal) ? Uri.UnescapeDataString(url[(url.LastIndexOf('/') + 1)..]) : null;
+                // A public document may still be a web link elsewhere: only a file kept in the app is checked.
+                var id = DppLinks.DocumentIdOf(values[property].Value);
                 if (id is not null && await documents.GetAsync(id, cancellationToken) is { } document && document.OwnerKind == owner)
                 {
                     checks.Add(new FileCheck(document, label, await UnchangedAsync(document, cancellationToken)));
