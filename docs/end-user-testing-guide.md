@@ -29,8 +29,10 @@ Each step says what to do, then **Expected:** what should happen.
    **Expected:** the newest passport, with a line that it replaces an earlier passport of this battery. No battery status is named.
 7. Print the public page (Ctrl+P, A4).
    **Expected:** the QR code, the page's address and "Printed …" at the top, every tab open, and no menus or buttons.
-8. Open `/dpp/UN778474481-TEST-DEMO-C7M-0001.json` (or the battery's address with `Accept: application/json`), with no log-in.
-   **Expected:** the public part as data, with a `proof`, and no #13 (service provider) and no battery status. The same address with a browser's Accept gives the page. Select the Passport ID and Battery ID on the page and copy: each is the whole address, with no line break.
+8. Open `/dpp/UN778474481-TEST-DEMO-C7M-0001.json`, with no log-in.
+   **Expected:** the public part as data in the app's own format, with a `proof`, and no #13 (service provider) and no battery status. Select the Passport ID and Battery ID on the page and copy: each is the whole address, with no line break.
+   Then open the same address without `.json` in the browser, and ask for data with a tool (`Accept: application/json`).
+   **Expected:** the browser gets the page; the tool gets the passport in the EU's format (a document with `contentSpecificationIds`, no `dppHeader`) and a `Link` header to `/dpp/UN778474481-TEST-DEMO-C7M-0001.eu-proof.json`, which gives its signature.
 9. Open `/.well-known/did.json`.
    **Expected:** the site's public keys, no private part. The proof's key ID in the data is one of them.
 10. Open a passport address the team removed (section 4, step 25), also its `.json` and `/v1`.
@@ -161,10 +163,11 @@ Log in.
    **Expected:** the release's page opens with "Released 10 battery IDs. Export them to Excel for the labels.", and its ten IDs Available, each with its battery ID (`UN778474481-VPC-12221` …).
 12. The same, with VPC-12228 to VPC-12240 and quantity 12, and VPC-12401 twice and "VPC 12402" (with a space) in the list.
    **Expected:** nothing is released; the Release new IDs tab lists the reasons ("that is 13 IDs, not 12", "already released", "in this release twice", "only letters A–Z or a–z, digits 0–9 and single dashes") and keeps what you typed. A serial number with a small letter is allowed: VPC8C05s-00001 is released and shown as typed, its battery ID reads `UN778474481-VPC8C05s-00001`, VPC8C05S-00001 is then refused as the same serial number, and its pages open with the ID typed in capitals, in small letters or mixed. With "Serial number format" VPC8C05s-##### on a model's page, a release for that model, a new battery of it, "Change its battery ID…" and a corrected serial number on a draft refuse a serial number that doesn't fit, naming the format.
-13. The Releases tab, then Open on PO 4512, line 2, and Export to Excel.
+13. The Releases tab, then Open on PO 4512, line 2, then Export to Excel, and then Print labels.
    **Expected:**
    - Releases lists PO 4512, line 2 and the demo data's release, tagged Test; the counts at the top are the real IDs only;
-   - an Excel file with that release's ten IDs, one row per ID: serial number, battery ID, QR code address, model, reference, released by and when, status.
+   - an Excel file with that release's ten IDs, one row per ID: serial number, battery ID, QR code address (a link), model, reference, released by and when, status, and the QR code as a picture; scanning a picture gives its row's address;
+   - a sheet of labels (press "Print or save as PDF" and print at 100 %): A4, three to a row, each QR code 45 mm square with the serial number and model under it, the address in small print and dashed cut lines, and the addresses listed on the last page. Each code scans to the address under it. The demo data's release offers no "Print labels".
 14. Create battery: a Compact 7M batch, pick VPC-12221.
    **Expected:** the picker offers Compact 7M's IDs first, then any model's, then the test IDs (the demo's spares); the draft shows `UN778474481-VPC-12221` and its QR code; the ID is Used.
 15. On that draft, More: Change its battery ID…, VPC-12222.
@@ -297,6 +300,17 @@ The team's own account, on a site with `ENABLE_DEMO_DATA=false`. Trial batteries
     **Expected:** the check's block "Published passports change" says each published battery gets one new version, made after the whole load is saved. After the load the battery's passport has one new version (not one per change) with the new mass and the document. If a load ever stops part way, the battery stays on its version with "Saved changes are waiting" until you load the workbook again (every load also publishes the waiting changes of the batteries it reaches) or press "Publish the waiting changes" on its page.
 13. **Near matches.** On the home page, not logged in, type the first three or more characters of a real serial number, then a piece from its middle. Then log in as the team and type a piece of a battery ID.
     **Expected:** the first gives "Did you mean" with at most three serial numbers that start with it; the middle piece gives nothing; as the team, the piece of the battery ID gives the batteries the Registry lists, at most three.
+
+14. **Right after updating: the Core workbook.** Before any status change, open a published Core battery's page, then download the empty workbook (it has the EU's new rows), fill them for Core, **Check** and **Load**.
+    **Expected:** before the load the battery says "No status change can be made now" and names what is missing (the site's city and country, the batch label, the new values, the voltages' test temperatures); after the load it has one new version and "Change status" is offered again. If the check says "N published batteries of Core800 keep their version until these are filled in", it names what to fill in; the load still saves.
+15. **The batch label.** Make a batch for a model with a serial number format, at a site with a country.
+    **Expected:** the batch has a label such as VPC8C05-SWE-2026 (the format's start, the country in three letters, the year). Correct the country later: the label stays. Type your own: it is refused only if another batch of the model has it.
+16. **A save that would leave published passports short.** On a published battery's model, save a voltage without its test temperatures, or a critical raw material that isn't on the EU's list.
+    **Expected:** refused, naming what would be missing. Fill in the part too, or keep the value as it was. Internal resistance is typed in ohms with decimals (45 milliohm is 0.045) and shows as typed.
+17. **The EU format card.** On a battery's page, find "EU format".
+    **Expected:** it says whether the passport as the EU registry reads it passes the EU's checks, and what it lacks if not.
+18. **The EU registry's token** (only where the four `EU_REGISTRY_` settings are set, with a token from the project owner). Ask a battery's address for data with `Authorization: Bearer <token>`; then with an expired token, and with an API token.
+    **Expected:** the valid token gets the four EU views in one object; the expired one gets 401; the API token gets 401. Nobody gets the public part by mistake.
 
 ## Report
 
