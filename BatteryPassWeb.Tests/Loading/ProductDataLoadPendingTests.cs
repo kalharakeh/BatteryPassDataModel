@@ -84,8 +84,8 @@ public sealed class ProductDataLoadPendingTests(MongoFixture mongo)
 
         Assert.Empty(check.Texts());
         Assert.True(check.CanLoad);
-        Assert.Contains(new LoadPending("Batch Core800, batch 2026 · Plant South", "EU declaration of conformity", "no web link is written yet", "The passport of a real battery can't be published until it is there."), check.Pending);
-        Assert.Contains(new LoadPending("Battery model Core800", "Due diligence report", "no web link is written yet", "No passport waits for it."), check.Pending);
+        Assert.Contains(new LoadPending("Batch Core800, batch 2026 · Plant South", "EU declaration of conformity", "no web link or file is named yet", "The passport of a real battery can't be published until it is there."), check.Pending);
+        Assert.Contains(new LoadPending("Battery model Core800", "Due diligence report", "no web link or file is named yet", "No passport waits for it."), check.Pending);
     }
 
     [Fact]

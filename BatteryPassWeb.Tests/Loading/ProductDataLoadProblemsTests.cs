@@ -120,7 +120,7 @@ public sealed class ProductDataLoadProblemsTests(MongoFixture mongo)
             .ToArray();
         var problems = await ProblemsAsync(
             Core()
-                .Document("Core800", "model", "separateCollectionSymbol", "separate-collection.svg, no link yet", "Separate collection symbol", "en-GB")
+                .Document("Core800", "model", "separateCollectionSymbol", "www.sib-scania-eubp.eu/symbols/separate-collection.svg", "Separate collection symbol", "en-GB") // a public row may name a file now (decision 101), but not a mistyped address
                 .Document("Core800", "model", "dismantlingInformation", $"{Web}/core/dismantling.pdf", "Dismantling manual", "en-GB")
                 .Document("Core800", "model", "safetyMeasures", "safety-measures.pdf", "Safety measures", "Swedish")
                 .Document("Core800", "batch", "euDeclarationOfConformity", null, "EU declaration of conformity", "en-GB")
@@ -132,7 +132,7 @@ public sealed class ProductDataLoadProblemsTests(MongoFixture mongo)
                 "Documents and links, Dismantling information: manuals for removal and disassembly (Core800), File name or web link: this document is a file you send, not a web link: only the people it is for may open it. Write the file's name and send the file with the workbook",
                 "Documents and links, Part numbers for components (Core800), File name or web link: part-numbers.pdf: only PDF, PNG and JPEG files are accepted, recognised by their content",
                 "Documents and links, Safety measures (Core800), Language: Swedish must be one of the listed choices",
-                "Documents and links, Separate collection symbol (Core800), File name or web link: separate-collection.svg, no link yet is not a web link. The passport keeps only the address, so the document must be on a public page that starts with https://",
+                "Documents and links, Separate collection symbol (Core800), File name or web link: www.sib-scania-eubp.eu/symbols/separate-collection.svg is neither a web link nor a file's name. Write the whole address, starting with https://, or the name of a file you send with this Excel",
                 "Models, Picture of the model, Core800: core-model.pdf: the picture must be a PNG or JPEG file",
                 "the file core-model.png was sent, but the workbook doesn't name it anywhere. Write its name in the cell it belongs to, or leave it out",
                 "the file dismantling-manual.pdf was sent, but the workbook doesn't name it anywhere. Write its name in the cell it belongs to, or leave it out",
