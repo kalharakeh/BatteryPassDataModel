@@ -1,23 +1,27 @@
+using BatteryPassWeb.Configuration;
 using BatteryPassWeb.Dpp.Access;
 using BatteryPassWeb.Dpp.Documents;
 using BatteryPassWeb.Dpp.Pages;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Net.Http.Headers;
 
 namespace BatteryPassWeb.Controllers;
 
 /// <summary>
 /// The addresses passports link to (design 9): uploaded documents and the accident page, each served only to the
-/// attribute's audience. Not signed in: the sign-in page comes first. Signed in without access: "Not available", which
+/// attribute's audience (a public document's file to anyone once a published passport uses it, decision 101). Not signed in: the sign-in page comes first. Signed in without access: "Not available", which
 /// doesn't say whether the battery or the file exists.
 /// </summary>
 [AllowAnonymous]
 [Route("dpp")]
 public sealed class DppController(DppReaders readers, DocumentService documents, ReaderPages pages) : Controller
 {
+    // Public documents are downloaded by anyone (decision 101), so the address counts like the passport's public data.
     [HttpGet("documents/{documentId}")]
+    [EnableRateLimiting(SecurityRateLimitPolicyNames.PublicDataRead)]
     public async Task<IActionResult> Document(
         string documentId,
         CancellationToken cancellationToken,

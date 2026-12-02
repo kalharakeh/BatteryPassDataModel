@@ -74,7 +74,7 @@ public sealed class DocumentServiceTests(MongoFixture mongo)
 
     [Theory]
     [InlineData("cluster-admin", TargetKind.Model, ModelId, "dismantlingInformation", "only the team")]
-    [InlineData("team", TargetKind.Batch, "batch-test-2026", "euDeclarationOfConformity", "public documents are links")]
+    [InlineData("team", TargetKind.Batch, "batch-test-2026", "batteryCarbonFootprintPerFunctionalUnit", "isn't a document")] // public documents may be files too (decision 101)
     [InlineData("team", TargetKind.Pack, "pack-VPC8C05-6788", "informationOnAccidents", "AddAccidentReportAsync")]
     [InlineData("team", TargetKind.Model, "no-such-model", "dismantlingInformation", "not found")]
     public async Task WrongUpload_ShouldBeRefused(string sender, TargetKind owner, string ownerId, string property, string expected)

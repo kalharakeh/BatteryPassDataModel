@@ -23,6 +23,27 @@ public sealed class DppLinks(IOptions<BatteryPassOptions> options)
         "informationOnAccidents",
     };
 
+    /// <summary>
+    /// The public documents of a model or batch (#23, #24, #25, #28, #38, #54–56): a web link, or a file uploaded to the
+    /// app that anyone may download once a published passport uses it (decision 101). A test keeps the list equal to the
+    /// link forms of the catalogue.
+    /// </summary>
+    public static IReadOnlySet<string> PublicDocumentProperties { get; } = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "separateCollectionSymbol",
+        "symbolsForCadmiumAndLead",
+        "carbonFootprintLabel",
+        "euDeclarationOfConformity",
+        "informationOfDueDiligenceReport",
+        "informationOnTheRoleOfEndUsersInContributingToWastePrevention",
+        "informationOnTheRoleOfEndUsersInContributingToTheSeparateCollectionOfWasteBatteries",
+        "informationOnBatteryCollectionPreparationForSecondLifeAndOnTreatmentAtEndOfLife",
+    };
+
+    /// <summary>The document attributes of a model or batch whose value may be a file uploaded to the app.</summary>
+    public static bool IsUploadable(string property) =>
+        RestrictedDocumentProperties.Contains(property) || PublicDocumentProperties.Contains(property);
+
     public bool IsConfigured => BaseOrNull is not null;
 
     /// <summary>

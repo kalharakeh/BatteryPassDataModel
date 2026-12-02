@@ -19,9 +19,10 @@ public sealed record DocumentUploadResult(DppDocument? Document, string? Problem
 public sealed record DocumentFile(DppDocument Document, byte[] Content);
 
 /// <summary>
-/// Restricted documents (design 9): uploads for #29 (batch) and #45–48 (model) by the team, accident reports for #92
-/// by the team or the battery's cluster admins, and downloads only for the attribute's audience. Public documents
-/// are plain links saved through the pipeline and need nothing here.
+/// Uploaded documents (design 9): restricted ones for #29 (batch) and #45–48 (model) by the team, accident reports for
+/// #92 by the team or the battery's cluster admins, and downloads only for the attribute's audience. A public document
+/// (#23, #24, #25, #28, #38, #54–56) is a web link saved through the pipeline, or a file uploaded here by the team that
+/// anyone may download once a published passport uses it (decision 101).
 /// </summary>
 public sealed class DocumentService(
     DocumentStore documents,
@@ -47,7 +48,10 @@ public sealed class DocumentService(
     /// <summary>#92: a pack's accident reports.</summary>
     public const string Accidents = "informationOnAccidents";
 
-    /// <summary>Uploads the file for a restricted document of a model or batch and links the attribute to it.</summary>
+    /// <summary>
+    /// Uploads the file for a document of a model or batch, restricted or public, and links the attribute to it. A new
+    /// file never replaces a stored one: the old file stays for the passport versions that link it.
+    /// </summary>
     public async Task<DocumentUploadResult> UploadAsync(ChangeSender sender, TargetKind owner, string ownerId, string property, DocumentUpload upload, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(sender);
@@ -57,9 +61,9 @@ public sealed class DocumentService(
             return Failed("accident reports are added with AddAccidentReportAsync");
         }
 
-        if (!DppLinks.RestrictedDocumentProperties.Contains(property))
+        if (!DppLinks.IsUploadable(property))
         {
-            return Failed($"{property} isn't an uploaded document; public documents are links");
+            return Failed($"{property} isn't a document of a model or batch");
         }
 
         if (sender.Kind != SenderKind.Team)
@@ -336,11 +340,20 @@ public sealed class DocumentService(
         return link;
     }
 
+    /// <summary>
+    /// The file's own name without its folder, with control characters and the characters a file name or a download's
+    /// header can't carry (quotes, colons, ...) made underscores; "document" when nothing is left.
+    /// </summary>
     private static string SafeFileName(string fileName)
     {
-        var name = Path.GetFileName(fileName ?? string.Empty).Trim();
-        return name.Length == 0 ? "document" : name;
+        // A browser on Windows may send the whole path; on a Linux server Path.GetFileName keeps its backslashes.
+        var last = fileName?.LastIndexOfAny(['/', '\\']) ?? -1;
+        var own = (fileName ?? string.Empty)[(last + 1)..];
+        var name = new string(own.Select(c => char.IsControl(c) || UnsafeInName.Contains(c, StringComparison.Ordinal) ? '_' : c).ToArray()).Trim();
+        return name.Trim('_').Length == 0 ? "document" : name;
     }
+
+    private const string UnsafeInName = "\":*?<>|";
 
     private static DocumentUploadResult Failed(string problem) => new(null, problem);
 }
