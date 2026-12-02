@@ -1,6 +1,72 @@
 # Changelog
 All notable changes to the battery passport data model will be documented in this file.
 
+## new-app-v3.10: the EU view at the battery's address, QR labels and print (2 Dec 2026)
+
+Tag `new-app-v3.10`, on top of `new-app-v3.9`: the EU view of each passport (package R2, decisions 98 and 99) and the QR labels (package Q1, decision 96), landed by decision 100. Read "Before you update" first.
+
+### Before you update
+
+- **No new setting, no new collection and no new index** (checked in the diff from `new-app-v3.8`). Nothing has to be run.
+- **Take the usual back-up, and update the PC's app and the live site together** (every instance on one database runs the same version). From this version, a passport version that is published stores its four EU views in a new field (`EuViews`). The app has no setting that ignores stored fields it doesn't know (the same thing that stopped `new-app-v3.4` after `new-app-v3.5`), so don't count on an earlier version reading a version published by this one: the back-up is the way back.
+- **A passport's address answers differently.** `/dpp/<battery ID>`, asked for data, now gives the passport in the EU's battery format, not the app's own. A program that reads the app's own format must use `/dpp/<battery ID>.json` (or `/dpp/<battery ID>/v<n>.json`, or the API). A browser gets the page as before. The Help's public data part has the details.
+- **Passports published before this update** have no EU proof (their proof address answers 404 and there is no `Link` header); their EU view is made when it is read. It may lack the EU's new values from `new-app-v3.9` until the battery's next version: load the filled Core workbook right after updating, as `new-app-v3.9` says.
+- **Before you print real labels:** check that `DPP_ID_BASE_URL` is the live site's address (a label's code holds the ID's address as it was released), and set each model's serial number format on its page: a release for "Any model" names the model whose format fits.
+
+### For the team
+
+- **The EU view.** Each version published from now on stores four views in the EU's battery format 1.0.0, industrial batteries: the public one and three restricted ones. They are served as stored, apart from the fields that change without a new version (the status, "last update", the cycle counts and the accident text). A later change to how values map, or to a model's cadmium or lead answer, changes only versions published after it [decision 98, 99].
+- **The "EU format" card** on a battery's page says whether the passport, as the EU registry reads it, passes the EU's checks, and if not, what it lacks. For a draft it says what the published passport would lack. "It lacks" lists only required values the view doesn't carry; "Sent in part" and "Left out" are allowed by the EU's checks.
+- **What the EU view leaves out or sends in part:** lead, cadmium and mercury are not listed as hazardous substances (cadmium and lead have their own symbol value); an internal resistance of 0 ohm or less is a gap; each text goes in the passport's language only (en-GB), a text without it is a gap that names the languages it has, and other languages are named as left out.
+- **A detached proof** for the EU public view is made at publication and served at `/dpp/<battery ID>.eu-proof.json` (and `/v<n>.eu-proof.json`), with a `Link` header on the passport's data. It covers the view without `dppStatus` and `lastUpdate`. Both proofs use the app's own canonical form, which is not JCS (RFC 8785); the Help writes it down, and it is a question for the EU's helpdesk.
+- **QR codes from the Battery IDs page** [decision 96]. "Export to Excel" has a "QR code" picture in each row and the address as a link; an ID released for any model names the one model whose serial number format fits it. "Print labels", on a release and on All IDs (for the IDs the filters show), makes a sheet to print or save as PDF: A4, three to a row, 45 mm codes with the serial number and model under them, the address in small print and dashed cut lines. Print at 100 %. More than 600 labels come in parts of 600. A test ID gets no label and a voided ID gets no picture. The page is the team's only.
+
+### For customers
+
+- Nothing changed on their pages. The Battery IDs pages, with the labels, are the team's.
+
+### For readers
+
+- **One address, two documents.** A browser gets the page at a battery's address. A program asking for data gets the EU's format there; the app's own format, with the signature inside, is at the address with `.json` added, and in the API. This also holds for a version's address.
+- **The EU's DPP Registry**, with its own token, reads the four EU views in one object at the battery's address, and the restricted values of the app's own format at the `.json` addresses. Nobody else gets restricted values.
+
+## new-app-v3.9: the EU's values and the EU registry's token (26 Nov 2026)
+
+Tag `new-app-v3.9`, on top of `new-app-v3.8` (documents only): the EU's data fields (package R1, decision 95) and the EU registry's token at a passport's address (package R3), landed by decision 97. Read "Before you update" first.
+
+### Before you update
+
+- **Load the filled Core workbook right after updating, before any status change.** The EU's format needs values the app didn't hold, and a published battery keeps its version until its records have them (the owner accepted this, decision 95). It also gets no status change meanwhile ("No status change can be made now"). The values are the site's city and country, the batch label (the app makes it once the model has a serial number format and the site a country), the new values the workbook's new rows carry, the test temperatures of each voltage, every critical raw material on the EU's list of 34, and the cadmium or lead symbol if the model answers yes. "Download the empty workbook" gives the new rows; a workbook without them still loads. The load check names each model's batteries that would still keep their version and what they lack; the load still saves the changes.
+- **Published passports stay as they are.** Old names such as "Graphite" and whole ohms stay valid and show as they were signed. Live values keep working.
+- **The EU registry's token check is off until you set four settings:** `EU_REGISTRY_ISSUER`, `EU_REGISTRY_JWKS_URL`, `EU_REGISTRY_AUDIENCE` and `EU_REGISTRY_ORG_ID`. All four or none: Production doesn't start with only some of them, with an address that isn't https, or with a key set that isn't on the issuer's site. The cut-over runbook (section 3, section 2.13 and check 19) has the test and production values and the check. A site that doesn't set them runs as before.
+- **Two callers change at a passport's address.** A request with `*/*` or no `Accept` header now gets data, where it got the page (only a request that names `text/html` or `text/*` at least as high as JSON gets the page). A request with an API token (`Authorization: Basic …`) now gets 401, where it got the public part; use no token at a `/dpp/…` address. The Help's API workbench sends the token typed in its field, so leave the field empty there.
+- **New package:** `Microsoft.IdentityModel.JsonWebTokens` 8.23.0 (it checks the EU's tokens). No new collection and no new index.
+- **Keep `Logging:LogLevel:Microsoft.AspNetCore` at `Warning`** (it is). At Information the framework would write each request's address, and a token sent in the address, into the log.
+
+### For the team
+
+- **The EU's values** [decision 94, 95]:
+  - a manufacturing site has a city, an optional region and a country, chosen from the list;
+  - a batch has a label, made by the app from the model's serial number format, the site's country and the year (VPC8C05-SWE-2026), or typed (no other batch of the model may have it); once there, the app never changes it;
+  - critical raw materials are ticked from the EU's list of 34, kept as the EU's codes; a name typed before that is shown "not on the EU's list" until you choose from the list; a name with a comma stays one name (the workbook sets names apart with ";");
+  - each voltage needs the temperatures it was measured at, or it counts as missing ("#64 Minimum voltage is missing (the test temperatures)");
+  - internal resistance is in ohms with decimals (45 milliohm is 0.045), a local change to the schema copy recorded in its `NOTICE.md`;
+  - the model has the ten end-of-life texts the EU requires (a text may hold a link), the test its idle temperature range comes from, and, if its cadmium or lead is above the limit, the symbol the label shows;
+  - texts are kept as language maps, and a text saved on a page goes into the passport's language (en-GB).
+- **The load check names who is held back** and what they lack, and a form save that would leave published passports lacking a value they didn't lack is refused, as a removal is: fill the part in too. A value that already lacked it can still be saved.
+- **The empty workbook has new rows** (Site, Batches and Models sheets). Loading the same workbook as before changes nothing there.
+- **The EU registry's reads** are logged once a day per battery in the team's audit log ("opened the restricted data of battery …", role "EU registry"), never with the token; every read is a line in the app's log. A refused token (401) is logged once a minute per address.
+
+### For customers
+
+- A customer admin's status change on a published battery waits for the team to fill in the new values: the Status section says "No status change can be made now" and names what is missing. Live values, accident reports and hand-overs are not affected.
+
+### For readers
+
+- **The EU's new values go in the passport's data** as E1 to E4 did, and from the first real publish they are part of signed passports [decision 95]. Pages show critical raw materials exactly as the version was signed.
+- **A new reader, "EU registry".** The EU's DPP Registry, with its own token, reads a passport's public, shared, authorities' and purchaser values at the passport's data addresses, never stored by a shared cache (`Cache-Control: private, no-store`). A request with any other token, or a token in the address or a cookie, gets 401, never the public part. A token for another organisation, or with the wrong scope, gets 403. Its valid reads don't count against the public read limit.
+- **A request asking for data at a passport's address** (`*/*`, no `Accept`, `application/json`, `application/ld+json`) gets data; a browser gets the page. A key set that can't be reached never stalls a read whose key the site already holds.
+
 ## new-app-v3.7: one version per Excel load, a limit per person, plainer upload messages (23 Nov 2026)
 
 Tag `new-app-v3.7`, on top of `new-app-v3.6`: the small follow-ups package (decision 90, landed by decision 92). Read "Before you update" first.
