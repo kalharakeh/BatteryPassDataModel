@@ -35,6 +35,19 @@ public sealed class PublicDocumentEditorTests(MongoFixture mongo)
         Assert.All(fields.Where(field => field.TakesAFile && field.Form.Kind == FormKind.Link), field => Assert.Null(field.Document)); // the seed's values are web links
     }
 
+    /// <summary>The section notes no longer say public documents are only links.</summary>
+    [Fact]
+    public async Task TheSectionNotes_ShouldSayAPublicDocumentMayBeALinkOrAFile()
+    {
+        var rig = await PublicationTesting.RigAsync(mongo);
+        var stored = (await rig.Store.GetAsync<BatteryModel>(ModelId))!.Values;
+
+        var notes = (await PageTesting.Editor(rig).SectionsAsync(TargetKind.Model, ModelId, stored, DppTestSeed.Answers)).ToDictionary(section => section.Id, section => section.Note);
+
+        Assert.Equal("Public documents are a link to your website or a file you upload here; test reports are uploaded and shown only to authorities.", notes["section-symbolsLabelsAndDocumentationOfConformity"]);
+        Assert.StartsWith("A link to your supply chain due diligence report, or the report as a file.", notes["section-supplyChainDueDiligence"], StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task APublicFieldWithAnUploadedFile_ShouldShowThatFile_AndAWebLinkNone()
     {

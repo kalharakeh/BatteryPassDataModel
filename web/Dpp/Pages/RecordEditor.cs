@@ -214,9 +214,9 @@ public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, Dp
     {
         [AttributeDefinition.HeaderSection] = ("Identifiers", "The operator's unique identifier, as registered."),
         ["identifiersAndProductData"] = ("Identifiers and product data", "What the battery is and who makes it."),
-        ["symbolsLabelsAndDocumentationOfConformity"] = ("Symbols, labels and conformity", "Public documents are links to your website; test reports are uploaded and shown only to authorities."),
+        ["symbolsLabelsAndDocumentationOfConformity"] = ("Symbols, labels and conformity", "Public documents are a link to your website or a file you upload here; test reports are uploaded and shown only to authorities."),
         ["batteryCarbonFootprint"] = ("Carbon footprint", "Per functional unit and per life-cycle stage. Not needed until after February 2027."),
-        ["supplyChainDueDiligence"] = ("Due diligence", "A link to your supply chain due diligence report. Not needed until after February 2027."),
+        ["supplyChainDueDiligence"] = ("Due diligence", "A link to your supply chain due diligence report, or the report as a file. Not needed until after February 2027."),
         ["batteryMaterialsAndComposition"] = ("Materials and composition", "Chemistry, critical raw materials and hazardous substances."),
         ["circularityAndResourceEfficiency"] = ("Circularity", "Recycled and renewable content, and what repairers, recyclers and end users need to know."),
         ["performanceAndDurability"] = ("Performance and durability", "Fades and expected lifetime are starting values; each battery re-states them when its status changes."),
