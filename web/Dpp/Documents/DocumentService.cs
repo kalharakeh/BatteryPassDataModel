@@ -247,23 +247,29 @@ public sealed class DocumentService(
             return Failed(outcome.Message);
         }
 
-        var document = new DppDocument
-        {
-            Id = documentId,
-            OwnerKind = owner,
-            OwnerId = ownerId,
-            Property = property,
-            FileName = SafeFileName(upload.FileName),
-            ContentType = contentType!,
-            Length = upload.Content.LongLength,
-            Sha256 = Convert.ToHexStringLower(SHA256.HashData(upload.Content)),
-            FileId = await documents.UploadFileAsync(SafeFileName(upload.FileName), upload.Content, cancellationToken),
-            Title = title,
-            Language = upload.Language,
-            UploadedAtUtc = clock.GetUtcNow().UtcDateTime,
-            UploadedBy = sender.Who,
-        };
-        await documents.InsertAsync(document, cancellationToken);
+        // A record of its own, with its own id, owner, title and upload time; the same bytes already stored are shared (DD).
+        var sha256 = Convert.ToHexStringLower(SHA256.HashData(upload.Content));
+        var uploadedAtUtc = clock.GetUtcNow().UtcDateTime;
+        var document = await documents.InsertWithFileAsync(
+            fileId => new DppDocument
+            {
+                Id = documentId,
+                OwnerKind = owner,
+                OwnerId = ownerId,
+                Property = property,
+                FileName = SafeFileName(upload.FileName),
+                ContentType = contentType!,
+                Length = upload.Content.LongLength,
+                Sha256 = sha256,
+                FileId = fileId,
+                Title = title,
+                Language = upload.Language,
+                UploadedAtUtc = uploadedAtUtc,
+                UploadedBy = sender.Who,
+            },
+            SafeFileName(upload.FileName),
+            upload.Content,
+            cancellationToken);
         await pipeline.SaveAsync(sender, change, cancellationToken: cancellationToken);
         await audit.AppendApplicationAuditEventAsync(
             UploadedEvent,

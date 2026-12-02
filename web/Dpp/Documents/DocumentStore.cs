@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using BatteryPassWeb.Dpp.Editing;
 using BatteryPassWeb.Services;
 using MongoDB.Bson;
@@ -47,11 +48,23 @@ public sealed class DppDocument
     public bool IsExample { get; init; }
 }
 
-/// <summary>Keeps uploaded files in GridFS and their records in a collection.</summary>
+/// <summary>
+/// Keeps uploaded files in GridFS and their records in a collection. A document's bytes are stored once (package DD):
+/// records with the same file (same SHA-256 and length) share one stored file, and a stored file is deleted only when
+/// no record points to it any more. Pictures have no record and keep a file of their own.
+/// </summary>
 public sealed class DocumentStore
 {
     public const string Records = "dpp_documents";
     public const string Bucket = "dpp_files";
+
+    /// <summary>
+    /// One at a time in this process: storing a document with a shared file, and deleting a record with a file that may
+    /// be shared, so that a delete never removes a file another record has just started to use. The gate holds within
+    /// one app; the runbook has one app write to a database. Two loads at the same moment may still store the same file
+    /// twice; that only costs space.
+    /// </summary>
+    private static readonly SemaphoreSlim FileGate = new(1, 1);
 
     private readonly IMongoDatabase? _database;
 
@@ -73,13 +86,77 @@ public sealed class DocumentStore
                 Builders<DppDocument>.IndexKeys.Ascending(d => d.OwnerKind).Ascending(d => d.OwnerId).Ascending(d => d.Property),
                 new CreateIndexOptions { Name = "owner_property" }),
             cancellationToken: cancellationToken);
+
+        // Finding a stored file with the same bytes (package DD). Not unique: old records keep a file each.
+        await Collection().Indexes.CreateOneAsync(
+            new CreateIndexModel<DppDocument>(
+                Builders<DppDocument>.IndexKeys.Ascending(d => d.Sha256).Ascending(d => d.Length),
+                new CreateIndexOptions { Name = "sha256_length" }),
+            cancellationToken: cancellationToken);
     }
 
-    /// <summary>Stores the file's bytes and returns the GridFS id for its record.</summary>
+    /// <summary>
+    /// Stores the bytes as a new file of their own and returns its GridFS id: for a picture, which has no record. A
+    /// document is stored with <see cref="InsertWithFileAsync"/>, which shares the bytes.
+    /// </summary>
     public async Task<string> UploadFileAsync(string fileName, byte[] content, CancellationToken cancellationToken = default)
     {
         var id = await Files().UploadFromBytesAsync(fileName, content, cancellationToken: cancellationToken);
         return id.ToString();
+    }
+
+    /// <summary>
+    /// Stores a document's record with its file (package DD). When another record already has the same bytes (same
+    /// SHA-256 and length) and its stored file is still there, the new record uses that file; otherwise the bytes are
+    /// uploaded. <paramref name="recordFor"/> makes the record for a GridFS file id, with the content's SHA-256 and length.
+    /// </summary>
+    public async Task<DppDocument> InsertWithFileAsync(Func<string, DppDocument> recordFor, string fileName, byte[] content, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(recordFor);
+        ArgumentNullException.ThrowIfNull(content);
+        var sha256 = Convert.ToHexStringLower(SHA256.HashData(content));
+        var length = content.LongLength;
+        await FileGate.WaitAsync(cancellationToken);
+        try
+        {
+            var fileId = await SharedFileAsync(sha256, length, cancellationToken) ?? await UploadFileAsync(fileName, content, cancellationToken);
+            var document = recordFor(fileId);
+            if (document.FileId != fileId || document.Sha256 != sha256 || document.Length != length)
+            {
+                throw new InvalidOperationException("A document's record must carry its file's id, SHA-256 and length.");
+            }
+
+            await InsertAsync(document, cancellationToken);
+            return document;
+        }
+        finally
+        {
+            FileGate.Release();
+        }
+    }
+
+    /// <summary>The stored file of a record with these bytes, when it is still there with this length; null otherwise.</summary>
+    private async Task<string?> SharedFileAsync(string sha256, long length, CancellationToken cancellationToken)
+    {
+        var fileIds = await Collection()
+            .Find(d => d.Sha256 == sha256 && d.Length == length)
+            .Project(d => d.FileId)
+            .ToListAsync(cancellationToken);
+        foreach (var fileId in fileIds.Distinct(StringComparer.Ordinal))
+        {
+            if (!ObjectId.TryParse(fileId, out var id))
+            {
+                continue;
+            }
+
+            using var found = await Files().FindAsync(Builders<GridFSFileInfo>.Filter.Eq("_id", id), cancellationToken: cancellationToken);
+            if ((await found.FirstOrDefaultAsync(cancellationToken))?.Length == length)
+            {
+                return fileId;
+            }
+        }
+
+        return null;
     }
 
     public Task InsertAsync(DppDocument document, CancellationToken cancellationToken = default) =>
@@ -120,7 +197,9 @@ public sealed class DocumentStore
         return await Collection().Find(d => d.OwnerKind == ownerKind && d.OwnerId == ownerId).SortBy(d => d.UploadedAtUtc).ToListAsync(cancellationToken);
     }
 
-    /// <summary>Deletes these documents with their stored files; those already gone are fine (a removal's finish).</summary>
+    /// <summary>
+    /// Deletes these documents, and each stored file no other record uses; those already gone are fine (a removal's finish).
+    /// </summary>
     public async Task DeleteManyAsync(IEnumerable<string> documentIds, CancellationToken cancellationToken = default)
     {
         if (_database is null)
@@ -129,14 +208,10 @@ public sealed class DocumentStore
         }
 
         var ids = documentIds.ToArray();
-        foreach (var document in await Collection().Find(d => ids.Contains(d.Id)).ToListAsync(cancellationToken))
-        {
-            await DeleteFileAsync(document.FileId, cancellationToken);
-            await Collection().DeleteOneAsync(d => d.Id == document.Id, cancellationToken);
-        }
+        await DeleteRecordsAsync(await Collection().Find(d => ids.Contains(d.Id)).ToListAsync(cancellationToken), cancellationToken);
     }
 
-    /// <summary>Deletes every document of a removed record, with its stored file.</summary>
+    /// <summary>Deletes every document of a removed record, and each stored file no other record uses.</summary>
     public async Task DeleteOwnedAsync(TargetKind ownerKind, string ownerId, CancellationToken cancellationToken = default)
     {
         if (_database is null)
@@ -144,14 +219,13 @@ public sealed class DocumentStore
             return;
         }
 
-        foreach (var document in await Collection().Find(d => d.OwnerKind == ownerKind && d.OwnerId == ownerId).ToListAsync(cancellationToken))
-        {
-            await DeleteFileAsync(document.FileId, cancellationToken);
-            await Collection().DeleteOneAsync(d => d.Id == document.Id, cancellationToken);
-        }
+        await DeleteRecordsAsync(await Collection().Find(d => d.OwnerKind == ownerKind && d.OwnerId == ownerId).ToListAsync(cancellationToken), cancellationToken);
     }
 
-    /// <summary>Deletes one document: its stored file first, then its record, so no address opens it any more.</summary>
+    /// <summary>
+    /// Deletes one document: its record first, so no address opens it any more, then its stored file unless another
+    /// record still uses it.
+    /// </summary>
     public async Task DeleteAsync(DppDocument document, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -160,13 +234,51 @@ public sealed class DocumentStore
             return;
         }
 
-        await DeleteFileAsync(document.FileId, cancellationToken);
-        await Collection().DeleteOneAsync(d => d.Id == document.Id, cancellationToken);
+        await DeleteRecordsAsync([document], cancellationToken);
     }
 
-    /// <summary>Deletes a stored file; a file that is already gone is fine.</summary>
+    /// <summary>
+    /// Deletes a stored file that no document record uses (a picture's, or one a copy made); a file a record still uses
+    /// stays, and a file that is already gone is fine.
+    /// </summary>
     public async Task DeleteFileAsync(string fileId, CancellationToken cancellationToken = default)
     {
+        await FileGate.WaitAsync(cancellationToken);
+        try
+        {
+            await DeleteFileUnlessUsedAsync(fileId, cancellationToken);
+        }
+        finally
+        {
+            FileGate.Release();
+        }
+    }
+
+    private async Task DeleteRecordsAsync(IReadOnlyList<DppDocument> documents, CancellationToken cancellationToken)
+    {
+        await FileGate.WaitAsync(cancellationToken);
+        try
+        {
+            foreach (var document in documents)
+            {
+                await Collection().DeleteOneAsync(d => d.Id == document.Id, cancellationToken);
+                await DeleteFileUnlessUsedAsync(document.FileId, cancellationToken);
+            }
+        }
+        finally
+        {
+            FileGate.Release();
+        }
+    }
+
+    /// <summary>Inside the gate: deletes the stored file only when no document record points to it.</summary>
+    private async Task DeleteFileUnlessUsedAsync(string fileId, CancellationToken cancellationToken)
+    {
+        if (await Collection().Find(d => d.FileId == fileId).AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
         try
         {
             await Files().DeleteAsync(ObjectId.Parse(fileId), cancellationToken);

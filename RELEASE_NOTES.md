@@ -1,6 +1,31 @@
 # Changelog
 All notable changes to the battery passport data model will be documented in this file.
 
+## new-app-v3.12: each file stored once (Dec 2026)
+
+Tag `new-app-v3.12`, on top of `new-app-v3.11`: the same file named on several rows is stored once (package DD). Nothing else changes; the Excel load checks, loads and publishes as at `new-app-v3.11`. Read "Before you update" first.
+
+### Before you update
+
+- **One new index, no new setting.** The app makes the index `sha256_length` on `dpp_documents` when it starts; nothing has to be run. No new collection. **Take the back-up first, as always** (an earlier version must not run on the database afterwards; see below).
+- **Don't run an earlier version on the database afterwards.** An earlier version deletes a stored file without looking at the other records that use it. Update the PC's app and the live site together; the back-up is the way back.
+- **Files stored before stay as they are.** Each keeps its own stored file; nothing is moved. A new upload with the same bytes may use one of them.
+
+### For the team
+
+- **The same file is stored once.** A file named on several rows of the Excel (a declaration for every model and batch, for example) is stored once, where `new-app-v3.11` stored one copy per row. A second load, or "Upload a new file" on a page, with the same bytes (same SHA-256 and length) uses the file already stored.
+- **Each row keeps its own document:** its own address, title, language, upload time and who may open it. A restricted test report and a public declaration with the same bytes keep their own rules.
+- **A stored file is deleted only with the last record that uses it.** Withdrawing an accident report, removing a model or batch, a passport's removal or clearing the demo data never takes a file another record still uses.
+- **Two loads at the same moment may still store a file twice.** That only costs space.
+
+### For customers
+
+- Nothing changed on their pages.
+
+### For readers
+
+- Nothing changed. Every document opens at its own address, as before.
+
 ## new-app-v3.11: public documents as files, and the proxy's upload limit in the bundle (2 Dec 2026)
 
 Tag `new-app-v3.11`, on top of `new-app-v3.10`: public documents kept in the app (package D5, decision 101), the nginx upload limit in the AWS bundle (package PX), and the documents of `new-app-v3.9` to `new-app-v3.11` (package D6), landed by decision 103 for the go-live on AWS. Read "Before you update" first.
