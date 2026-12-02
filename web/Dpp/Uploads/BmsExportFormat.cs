@@ -27,6 +27,17 @@ public sealed partial class BmsExportFormat : IUploadAdapter
     /// <summary>Why the export's production date isn't taken as #17 (decision 63).</summary>
     public static string ProductionDateCantBeRight(string produced) => $"the export's production date {produced} can't be right, so #17 is left as it is; type it";
 
+    /// <summary>
+    /// The owner's decision of 2 Dec 2026 (package ME): #17 taken from the export's own month, as the export has no
+    /// production date that can be used.
+    /// </summary>
+    public static string ManufacturingDateFromExport(string month) => $"{TakenFromTheExport}{month}, as the export has no production date that can be used; correct it on the battery's page before publishing if it's wrong";
+
+    /// <summary>True for the note <see cref="ManufacturingDateFromExport"/> gives.</summary>
+    public static bool TookTheExportsMonth(string note) => note.StartsWith(TakenFromTheExport, StringComparison.Ordinal);
+
+    private const string TakenFromTheExport = "the manufacturing date was taken from the export's date, ";
+
     public const string ChargingAboveZero = "the export's time spent charging in extreme temperatures is above zero and can't be split into above and below the boundary, so E3 and E4 are left as they are";
 
     public bool Reads(JsonObject file) => file["metadata"] is JsonObject metadata && metadata["mappingName"] is JsonValue;
@@ -120,19 +131,36 @@ public sealed partial class BmsExportFormat : IUploadAdapter
         // (a new draft): once set, the team corrects it on the battery's page (decision 35, Q15). Taken only when it can
         // be true: not before 2015-01 and not after the export's own month; a real core's export carried the placeholder
         // 2000-01 (decision 63, round three 6).
+        var thisMonth = DateTime.UtcNow.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        string? cantBeRight = null;
         if (Formatted(exportValues, "productionDate") is { } produced && YearMonth().IsMatch(produced))
         {
             // The upper limit is the earlier of the export's month and this month: an exportedAt in 2099 lifts nothing (round four, 7).
             var now = DateTime.UtcNow;
             var latest = (measuredAt is { } exportMonth && exportMonth < now ? exportMonth : now).ToString("yyyy-MM", CultureInfo.InvariantCulture);
-            if (string.CompareOrdinal(produced, EarliestProductionMonth) >= 0 && string.CompareOrdinal(produced, latest) <= 0)
+            if (Believable(produced, latest))
             {
                 values["manufacturingDate"] = produced;
             }
             else
             {
-                notes.Add(ProductionDateCantBeRight(produced));
+                cantBeRight = ProductionDateCantBeRight(produced);
             }
+        }
+
+        // Package ME (the owner's decision of 2 Dec 2026): without a production date that can be used (the real exports
+        // carry the all-zeros array), #17 takes the month of the export's own date, in UTC, when that month can be true
+        // itself. It fills the same drafts only; the note says so when it does, and nothing new is said when it doesn't.
+        Dictionary<string, DerivedFill>? derived = null;
+        if (!values.ContainsKey("manufacturingDate") && measuredAt is { } exportedAt
+            && exportedAt.ToString("yyyy-MM", CultureInfo.InvariantCulture) is var month && Believable(month, thisMonth))
+        {
+            values["manufacturingDate"] = month;
+            derived = new Dictionary<string, DerivedFill>(StringComparer.Ordinal) { ["manufacturingDate"] = new DerivedFill(ManufacturingDateFromExport(month), cantBeRight) };
+        }
+        else if (cantBeRight is not null)
+        {
+            notes.Add(cantBeRight);
         }
 
         // The remaining capacity isn't passport data; it is kept to suggest the capacity fade (J-11, Q16).
@@ -154,8 +182,11 @@ public sealed partial class BmsExportFormat : IUploadAdapter
             notes.Add($"the module list wasn't read: {problem}");
         }
 
-        return new UploadDocument(format, [new UploadEntry(1, serial, measuredAt, values, Modules: modules, Notes: notes, FillOnly: ["manufacturingDate"], RemainingCapacityAh: remaining)]);
+        return new UploadDocument(format, [new UploadEntry(1, serial, measuredAt, values, Modules: modules, Notes: notes, FillOnly: ["manufacturingDate"], RemainingCapacityAh: remaining, Derived: derived)]);
     }
+
+    private static bool Believable(string month, string latest) =>
+        string.CompareOrdinal(month, EarliestProductionMonth) >= 0 && string.CompareOrdinal(month, latest) <= 0;
 
     private static int Minutes(double seconds) => (int)Math.Floor(seconds / 60);
 

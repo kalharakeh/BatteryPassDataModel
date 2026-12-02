@@ -48,7 +48,7 @@ public sealed class BmsExportUploadTests(MongoFixture mongo)
     }
 
     [Fact]
-    public void AnExportWithEmptyValues_ShouldGiveNoValuesButItsModules()
+    public void AnExportWithEmptyValues_ShouldGiveNoValuesButItsModulesAndItsMonth()
     {
         var export = Export("VPC9-0002");
         foreach (var (_, value) in (JsonObject)export["values"]!)
@@ -59,7 +59,8 @@ public sealed class BmsExportUploadTests(MongoFixture mongo)
 
         var entry = Assert.Single(Read(export).Entries);
 
-        Assert.Empty(entry.Values);
+        Assert.Equal(["manufacturingDate"], entry.Values.Keys); // package ME: the export's own month, as #17 for a draft without one
+        Assert.Equal("2026-10", entry.Values["manufacturingDate"]!.GetValue<string>());
         Assert.Equal(2, entry.Modules!.Count);
     }
 
@@ -85,7 +86,8 @@ public sealed class BmsExportUploadTests(MongoFixture mongo)
 
         var entry = Assert.Single(Read(export).Entries);
 
-        Assert.DoesNotContain("manufacturingDate", entry.Values.Keys);
+        Assert.Equal("2026-10", entry.Values["manufacturingDate"]!.GetValue<string>()); // package ME: the export's own month instead
+        Assert.True(entry.Derived!.ContainsKey("manufacturingDate"));
         Assert.DoesNotContain("stateOfChargeSoC", entry.Values.Keys);
         Assert.Contains("the export's state of charge \"17323\" isn't a percentage, so #63 is left as it is", entry.Notes!);
     }

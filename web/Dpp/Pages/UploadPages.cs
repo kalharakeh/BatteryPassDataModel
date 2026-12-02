@@ -173,8 +173,20 @@ public sealed class UploadPages(UploadService uploads, AttributeForms forms, Att
             return (null, problem);
         }
 
-        var (done, _, saveProblem) = await SaveAsync(sender, packId, checkId, cancellationToken);
-        return (done, saveProblem);
+        if (await uploads.SaveCheckedAsync(sender, packId, checkId, cancellationToken) is not { } report)
+        {
+            return (null, UploadService.CheckExpired);
+        }
+
+        // Package ME: the message says when #17 was taken from the export's month, so it is checked before publishing.
+        var done = SavedWords(report);
+        if (report.Batteries.FirstOrDefault() is { Outcome: UploadService.Saved } battery
+            && battery.Notes?.FirstOrDefault(BmsExportFormat.TookTheExportsMonth) is { } taken)
+        {
+            done += $" {Capitalise(taken)}";
+        }
+
+        return (done, null);
     }
 
     /// <summary>"Save" (mock-up B3): what was saved and the upload's ID, or why nothing was.</summary>

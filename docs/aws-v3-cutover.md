@@ -2,7 +2,7 @@
 
 **What this does:** the one Elastic Beanstalk environment behind `https://www.sib-scania-eubp.eu/` (`battery-pass-env`, `eu-north-1`) changes from the old app to the new one.
 - **Old app:** branch `security/demo-api-hardening`, database `battery_pass_demo`.
-- **New app:** the tag `new-app-v3.12` (the go-live version `new-app-v3.5`, then `new-app-v3.6` to `new-app-v3.12`, on top of `new-app-v3.4`), database `battery_pass_v3`.
+- **New app:** the tag `new-app-v3.13` (the go-live version `new-app-v3.5`, then `new-app-v3.6` to `new-app-v3.13`, on top of `new-app-v3.4`), database `battery_pass_v3`.
 
 The old app stays restorable (section 7). Nothing runs side by side.
 
@@ -10,7 +10,7 @@ The old app stays restorable (section 7). Nothing runs side by side.
 
 **Cost:** none added. It is the same environment, load balancer, NAT gateway, instance, certificate and domain (design, "Where it runs": the no-extra-cost path, confirmed by the owner on 4 Nov 2026, "Kept is enough"). The one possible cost is a larger instance, if the new app needs more memory (section 6, check 8). That would be the owner's choice, and nothing here changes it.
 
-**This runbook is for the go-live version, brought up to `new-app-v3.12`** (wave 2, the platform package, the hardening package, the serial number package and the Excel loader on top of `new-app-v3.4`, then the EU's values, the EU registry's token, the EU view of each passport, the QR labels, public documents kept in the app and each file stored once). Where it says "the live database", that is `battery_pass_v3`, the database the owner enters real data into. It holds real product data and no demo data (decision 82).
+**This runbook is for the go-live version, brought up to `new-app-v3.13`** (wave 2, the platform package, the hardening package, the serial number package and the Excel loader on top of `new-app-v3.4`, then the EU's values, the EU registry's token, the EU view of each passport, the QR labels, public documents kept in the app, each file stored once, and the export's month as a battery's manufacturing date). Where it says "the live database", that is `battery_pass_v3`, the database the owner enters real data into. It holds real product data and no demo data (decision 82).
 
 **Old addresses stop working, by choice.** The old app's pages and links (its `/dpp/…` passports, QR codes and API) go away at the cut-over. No old QR code or link was ever shared (the owner: "No, demo only"), so there are no redirects.
 
@@ -45,10 +45,10 @@ DNS, HTTPS and the www redirect need no change.
    - Never put it in Git, a chat or a file in the repository.
 4. **The restore points** (section 7):
    - the tag `old-app-final` at 8c8bfe7 (the old app; the tag `app-v1.2-before-dpp-v3` already marks the same commit);
-   - the tag `new-app-v3.12` on the go-live commit, pushed to `origin`.
-5. **The bundle:** check out `new-app-v3.12` and run `powershell -ExecutionPolicy Bypass -File .\scripts\publish-elastic-beanstalk.ps1`. Keep the zip it prints (`artifacts\releases\BatteryPassWeb-elastic-beanstalk-<time>.zip`). The script leaves out `.env*` files.
+   - the tag `new-app-v3.13` on the go-live commit, pushed to `origin`.
+5. **The bundle:** check out `new-app-v3.13` and run `powershell -ExecutionPolicy Bypass -File .\scripts\publish-elastic-beanstalk.ps1`. Keep the zip it prints (`artifacts\releases\BatteryPassWeb-elastic-beanstalk-<time>.zip`). The script leaves out `.env*` files.
 6. **Upload it as a new application version, without deploying:**
-   - Beanstalk, Application `battery-pass`, Application versions, Upload, label `new-app-v3.12`.
+   - Beanstalk, Application `battery-pass`, Application versions, Upload, label `new-app-v3.13`.
    - Check that the application's version lifecycle setting won't delete the old app's version. Note the old version's label (Environment, Running version).
 7. **The settings file** for the switch: `cutover-settings.json` (section 4). Keep it outside the repository, and delete it after the switch.
 8. **No demo data on the live site** (decision 82):
@@ -166,14 +166,14 @@ The file is a JSON list: whichever lines you leave out, **the last line you keep
 ## 5. The day (the owner, in a quiet hour)
 
 1. **Save the old configuration:** Beanstalk, `battery-pass-env`, Actions, Save configuration, name `old-app-final`.
-2. **The PC:** close the PC's app. From now on the live site writes to `battery_pass_v3`, and only one app should write there. **Every instance on one database runs the same version:** the PC's app and the live site share `battery_pass_v3`, so update both to `new-app-v3.12` before the PC's app is started again. `new-app-v3.5` stores a battery ID key on each battery the first time it starts on a database; after that `new-app-v3.4` can't use that database (its battery list comes up empty with "Element 'ItemKey' does not match any field"). A back-up taken before the update is the only way back. To keep trying things on the PC afterwards, give the launcher a database of its own (a copy of `battery_pass_v3` under another name, in `MONGODB_DB`); don't start the PC's app against `battery_pass_v3` again. If it ever has to run against it, the launcher must set `ENABLE_DEMO_DATA=false` (decision 82), so that "Reset demo data" can't bring the demo families back into the real database.
+2. **The PC:** close the PC's app. From now on the live site writes to `battery_pass_v3`, and only one app should write there. **Every instance on one database runs the same version:** the PC's app and the live site share `battery_pass_v3`, so update both to `new-app-v3.13` before the PC's app is started again. `new-app-v3.5` stores a battery ID key on each battery the first time it starts on a database; after that `new-app-v3.4` can't use that database (its battery list comes up empty with "Element 'ItemKey' does not match any field"). A back-up taken before the update is the only way back. To keep trying things on the PC afterwards, give the launcher a database of its own (a copy of `battery_pass_v3` under another name, in `MONGODB_DB`); don't start the PC's app against `battery_pass_v3` again. If it ever has to run against it, the launcher must set `ENABLE_DEMO_DATA=false` (decision 82), so that "Reset demo data" can't bring the demo families back into the real database.
 3. **The switch** (AWS CLI, signed in to the account that holds the environment):
 
    ```powershell
-   aws elasticbeanstalk update-environment --region eu-north-1 --environment-name battery-pass-env --version-label new-app-v3.12 --option-settings file://cutover-settings.json
+   aws elasticbeanstalk update-environment --region eu-north-1 --environment-name battery-pass-env --version-label new-app-v3.13 --option-settings file://cutover-settings.json
    ```
 
-4. Wait until the environment's health is Green and its running version is `new-app-v3.12` (a few minutes; the site is down meanwhile).
+4. Wait until the environment's health is Green and its running version is `new-app-v3.13` (a few minutes; the site is down meanwhile).
 5. **Delete `cutover-settings.json`.**
 6. Run the checks (section 6).
 7. **Right after updating, before any status change or correction: load the filled Core workbook** (the one with the rows the EU's values added; section 8, step 4). A published Core battery keeps its version, and can't get a status change, until its records hold the EU's new required values. The load check lists any battery that would still keep its version, and what it lacks.
@@ -238,7 +238,7 @@ The file is a JSON list: whichever lines you leave out, **the last line you keep
 - the saved configuration `old-app-final`;
 - the database `battery_pass_demo`, untouched;
 - **a back-up of `battery_pass_v3`**: take one before every later update of the new app. An earlier version of the app can't open a database a later one has written to once a model is answered, a passport is published or a copy of product data is made (it answers 500). Only the back-up goes back;
-- the new app: the tag `new-app-v3.12` on `origin` (and the tag `new-app-v3.4`, the last version before the go-live version), its application version and the database `battery_pass_v3`.
+- the new app: the tag `new-app-v3.13` on `origin` (and the tag `new-app-v3.4`, the last version before the go-live version), its application version and the database `battery_pass_v3`.
 
 **Roll back** (one command again, for the same reason as section 4):
 
@@ -267,7 +267,7 @@ After the switch and the checks of section 6. The team does these, signed in as 
 6. **Tick each customer's written authorisation** (Clusters tab, each cluster's row, with the date), if there are customers yet: until then their admins and tokens only read.
 7. **Release IDs** (Battery IDs): a serial number may hold small letters (`VPC8C05s-00001`) and must fit the model's format. The same serial in other capitals is the same serial.
 8. **One test battery** (check 10 of section 6): a test ID on a real family, readings uploaded, published, opened as a visitor. This is the dress rehearsal; "Clear demo data" removes it afterwards.
-9. **One real battery:** a real ID, a real battery of a real model (its model, site and batch hold the EU's values from the workbook of step 4, or it can't be published), its values typed by the team or loaded from the battery system's export; #13 (third party service provider) is typed for each battery, and without it the battery can't publish. Publish it, scan its QR code with a phone, and check the detail page's signature says Verified.
+9. **One real battery:** a real ID, a real battery of a real model (its model, site and batch hold the EU's values from the workbook of step 4, or it can't be published), its values typed by the team or loaded from the battery system's export (an export without a production date gives #17 the export's month, which the message names; correct it before publishing if the battery was made in another month); #13 (third party service provider) is typed for each battery, and without it the battery can't publish. Publish it, scan its QR code with a phone, and check the detail page's signature says Verified.
 
 If something goes wrong after the first real battery, section 7 says what can be rolled back: only the back-up of step 1 undoes what the new version has written.
 

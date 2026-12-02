@@ -27,8 +27,10 @@ public sealed class ExportProductionDateTests(MongoFixture mongo)
     {
         var entry = Assert.Single(Adapter.Read(RealShape("VPC9-0200", produced)).Entries);
 
-        Assert.Equal(taken, entry.Values.ContainsKey("manufacturingDate"));
-        Assert.Equal(!taken, entry.Notes!.Contains($"the export's production date {produced} can't be right, so #17 is left as it is; type it"));
+        // Package ME: when it isn't taken, the export's own month (2026-11) is, and the note is kept for a battery that can't take it.
+        Assert.Equal(taken ? produced : "2026-11", entry.Values["manufacturingDate"]!.GetValue<string>());
+        Assert.Equal(taken ? null : $"the export's production date {produced} can't be right, so #17 is left as it is; type it", entry.Derived?["manufacturingDate"].Unused);
+        Assert.DoesNotContain(entry.Notes!, note => note.Contains("can't be right", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -54,7 +56,7 @@ public sealed class ExportProductionDateTests(MongoFixture mongo)
         Assert.Equal(0, entry.Values["timeSpentInExtremeTemperaturesAboveBoundary"]!.GetValue<int>());
         Assert.Equal(0, entry.Values["timeSpentInExtremeTemperaturesBelowBoundary"]!.GetValue<int>());
         Assert.Equal(0, entry.Values["timeSpentChargingDuringExtremeTemperaturesAboveBoundary"]!.GetValue<int>());
-        Assert.False(entry.Values.ContainsKey("manufacturingDate"));
+        Assert.Equal("2026-11", entry.Values["manufacturingDate"]!.GetValue<string>()); // package ME: the export's own month
         Assert.Contains(BmsExportFormat.NoTemperature, entry.Notes!);
     }
 

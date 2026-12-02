@@ -1,6 +1,30 @@
 # Changelog
 All notable changes to the battery passport data model will be documented in this file.
 
+## new-app-v3.13: the export's month as the manufacturing date (Dec 2026)
+
+Tag `new-app-v3.13`, on top of `new-app-v3.12`: a battery made from a battery system's export without a production date takes the export's month as its manufacturing date (#17), as the owner decided on 2 Dec 2026 (package ME). Nothing else changes. Read "Before you update" first.
+
+### Before you update
+
+- **Nothing to configure.** No new setting, no new collection and no new index. **Take the back-up first, as always** (an earlier version must not run on the database afterwards; see `new-app-v3.12`).
+- **Batteries made before stay as they are.** Nothing is filled in on its own: a battery without #17 keeps it empty until it is typed or an export is uploaded on its page while it is a draft.
+
+### For the team
+
+- **The export's month as the manufacturing date.** The real exports carry no production date (all zeros), so a battery made from one couldn't publish until #17 was typed. Now, when the export has no production date that can be true (none, unreadable, before 2015-01 or after the export), #17 takes the month of the export's own date (`exportedAt`, in UTC), if that month isn't before 2015-01 or after this month. The export's date may be later than the month the battery was made.
+- **It says so.** "Create battery" says "The manufacturing date was taken from the export's date, 2026-11, …", and the upload's notes on the battery's page say the same. It can be corrected on the battery's page before publishing.
+- **What wins.** A production date in the export that can be true still wins over the export's month, and a date typed on "Create battery" is kept whatever the export says.
+- **Only a draft without #17 is filled,** as before: an upload to a battery that has #17, or to a published battery, never changes it, and no new note is added. Where the export's production date can't be right and nothing fills #17, the note says so as before.
+
+### For customers
+
+- Nothing changed on their pages.
+
+### For readers
+
+- Nothing changed.
+
 ## new-app-v3.12: each file stored once (2 Dec 2026)
 
 Tag `new-app-v3.12`, on top of `new-app-v3.11`: the same file named on several rows is stored once (package DD). Nothing else changes; the Excel load checks, loads and publishes as at `new-app-v3.11`. Read "Before you update" first.
