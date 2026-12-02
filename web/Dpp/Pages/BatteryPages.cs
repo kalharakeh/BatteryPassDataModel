@@ -327,6 +327,9 @@ public sealed class BatteryPages(
     PassportRemoval? removal = null,
     TimeProvider? clock = null)
 {
+    /// <summary>The files found unchanged, by document, file and hash (see <see cref="UnchangedAsync"/>).</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _unchangedFiles = new(StringComparer.Ordinal);
+
     /// <summary>The app's clock (finding R02, round two): the registry record's day and time.</summary>
     private DateTime Now => (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime;
 
@@ -1107,24 +1110,27 @@ public sealed class BatteryPages(
     }
 
     /// <summary>
-    /// The uploaded files the passport links to: the model's and batch's restricted documents (#45–48, #29) and the
-    /// battery's accident reports, each checked against the SHA-256 taken when it was uploaded (the old Conformance page
-    /// did the same for its evidence).
+    /// The uploaded files the passport links to: the model's and batch's restricted documents (#45–48, #29), their public
+    /// documents kept in the app (decision 101) and the battery's accident reports, each checked against the SHA-256
+    /// taken when it was uploaded (the old Conformance page did the same for its evidence).
     /// </summary>
     private async Task<IReadOnlyList<FileCheck>> FilesAsync(PassportSources sources, CancellationToken cancellationToken)
     {
         var checks = new List<FileCheck>();
-        foreach (var (owner, label, values) in new (TargetKind, string, IReadOnlyDictionary<string, AttributeValue>)[]
+        foreach (var (owner, ownerId, label, values) in new (TargetKind, string, string, IReadOnlyDictionary<string, AttributeValue>)[]
         {
-            (TargetKind.Model, $"Model {sources.Model.Name}", sources.Model.Values),
-            (TargetKind.Batch, $"Batch {sources.Batch.Year} · {sources.Site.Name}", sources.Batch.Values),
+            (TargetKind.Model, sources.Model.Id, $"Model {sources.Model.Name}", sources.Model.Values),
+            (TargetKind.Batch, sources.Batch.Id, $"Batch {sources.Batch.Year} · {sources.Site.Name}", sources.Batch.Values),
         })
         {
-            foreach (var property in DppLinks.RestrictedDocumentProperties.Where(values.ContainsKey).Order(StringComparer.Ordinal))
+            foreach (var property in values.Keys.Where(DppLinks.IsUploadable).Order(StringComparer.Ordinal))
             {
-                var url = values[property].Value["url"]?.GetValue<string>() ?? string.Empty;
-                var id = url.Contains("/dpp/documents/", StringComparison.Ordinal) ? Uri.UnescapeDataString(url[(url.LastIndexOf('/') + 1)..]) : null;
-                if (id is not null && await documents.GetAsync(id, cancellationToken) is { } document && document.OwnerKind == owner)
+                // A public document may still be a web link elsewhere: only the record's own file at the app's address is
+                // checked, not a link typed to another host or to another record's or attribute's file (D5 review, F7).
+                var value = values[property].Value;
+                var id = value?["url"] is JsonValue url && url.TryGetValue<string>(out var address) && links.IsAppUrl(address) ? DppLinks.DocumentIdOf(value) : null;
+                if (id is not null && await documents.GetAsync(id, cancellationToken) is { } document
+                    && document.OwnerKind == owner && document.OwnerId == ownerId && document.Property == property)
                 {
                     checks.Add(new FileCheck(document, label, await UnchangedAsync(document, cancellationToken)));
                 }
@@ -1139,14 +1145,31 @@ public sealed class BatteryPages(
         return checks;
     }
 
-    /// <summary>True when the stored bytes still have the SHA-256 recorded at upload; a missing file counts as changed.</summary>
+    /// <summary>
+    /// True when the stored bytes still have the SHA-256 recorded at upload; a missing file counts as changed. A stored file
+    /// never changes (a new upload is a new document and a new file), so a file found unchanged is remembered by document,
+    /// file and hash, and later views don't pull it from the database again (D5 review, F1). A file found changed or
+    /// missing is checked again each time.
+    /// </summary>
     public async Task<bool> UnchangedAsync(DppDocument document, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(document);
+        var key = $"{document.Id}|{document.FileId}|{document.Sha256}";
+        if (_unchangedFiles.ContainsKey(key))
+        {
+            return true;
+        }
+
         try
         {
             var bytes = await documents.DownloadAsync(document, cancellationToken);
-            return string.Equals(Convert.ToHexStringLower(SHA256.HashData(bytes)), document.Sha256, StringComparison.Ordinal);
+            var unchanged = string.Equals(Convert.ToHexStringLower(SHA256.HashData(bytes)), document.Sha256, StringComparison.Ordinal);
+            if (unchanged)
+            {
+                _unchangedFiles.TryAdd(key, 0);
+            }
+
+            return unchanged;
         }
         catch (Exception exception) when (exception is MongoDB.Driver.GridFS.GridFSFileNotFoundException or FormatException)
         {

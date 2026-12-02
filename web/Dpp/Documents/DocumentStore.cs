@@ -183,6 +183,13 @@ public sealed class DocumentStore
         return DownloadFileAsync(document.FileId, cancellationToken);
     }
 
+    /// <summary>A document's stored file as a seekable stream, read from the database as it is sent; the caller disposes it.</summary>
+    public async Task<Stream> OpenDownloadStreamAsync(DppDocument document, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return await Files().OpenDownloadStreamAsync(ObjectId.Parse(document.FileId), new GridFSDownloadOptions { Seekable = true }, cancellationToken);
+    }
+
     /// <summary>The bytes of a stored file by its id: a document's FileId, or a family picture.</summary>
     public Task<byte[]> DownloadFileAsync(string fileId, CancellationToken cancellationToken = default) =>
         Files().DownloadAsBytesAsync(ObjectId.Parse(fileId), cancellationToken: cancellationToken);

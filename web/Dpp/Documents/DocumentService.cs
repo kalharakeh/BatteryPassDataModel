@@ -19,9 +19,16 @@ public sealed record DocumentUploadResult(DppDocument? Document, string? Problem
 public sealed record DocumentFile(DppDocument Document, byte[] Content);
 
 /// <summary>
-/// Restricted documents (design 9): uploads for #29 (batch) and #45–48 (model) by the team, accident reports for #92
-/// by the team or the battery's cluster admins, and downloads only for the attribute's audience. Public documents
-/// are plain links saved through the pipeline and need nothing here.
+/// A document opened for download as a stream from the database (D5 review, F2). <see cref="OpenToAnyone"/> is true for
+/// a public file that a visitor without an account may download too, so it may be kept by the browser.
+/// </summary>
+public sealed record DocumentStream(DppDocument Document, Stream Content, bool OpenToAnyone);
+
+/// <summary>
+/// Uploaded documents (design 9): restricted ones for #29 (batch) and #45–48 (model) by the team, accident reports for
+/// #92 by the team or the battery's cluster admins, and downloads only for the attribute's audience. A public document
+/// (#23, #24, #25, #28, #38, #54–56) is a web link saved through the pipeline, or a file uploaded here by the team that
+/// anyone may download once a published passport uses it (decision 101).
 /// </summary>
 public sealed class DocumentService(
     DocumentStore documents,
@@ -47,7 +54,10 @@ public sealed class DocumentService(
     /// <summary>#92: a pack's accident reports.</summary>
     public const string Accidents = "informationOnAccidents";
 
-    /// <summary>Uploads the file for a restricted document of a model or batch and links the attribute to it.</summary>
+    /// <summary>
+    /// Uploads the file for a document of a model or batch, restricted or public, and links the attribute to it. A new
+    /// file never replaces a stored one: the old file stays for the passport versions that link it.
+    /// </summary>
     public async Task<DocumentUploadResult> UploadAsync(ChangeSender sender, TargetKind owner, string ownerId, string property, DocumentUpload upload, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(sender);
@@ -57,9 +67,9 @@ public sealed class DocumentService(
             return Failed("accident reports are added with AddAccidentReportAsync");
         }
 
-        if (!DppLinks.RestrictedDocumentProperties.Contains(property))
+        if (!DppLinks.IsUploadable(property))
         {
-            return Failed($"{property} isn't an uploaded document; public documents are links");
+            return Failed($"{property} isn't a document of a model or batch");
         }
 
         if (sender.Kind != SenderKind.Team)
@@ -140,7 +150,28 @@ public sealed class DocumentService(
     }
 
     /// <summary>The file, when the reader may see its attribute; otherwise null, and the refusal is logged.</summary>
-    public async Task<DocumentFile?> ReadAsync(Reader reader, string documentId, CancellationToken cancellationToken = default)
+    public async Task<DocumentFile?> ReadAsync(Reader reader, string documentId, CancellationToken cancellationToken = default) =>
+        await ReadableAsync(reader, documentId, cancellationToken) is { } document
+            ? new DocumentFile(document, await documents.DownloadAsync(document, cancellationToken))
+            : null;
+
+    /// <summary>
+    /// The file opened as a stream, when the reader may see its attribute; otherwise null, and the refusal is logged. The
+    /// caller disposes the stream (D5 review, F2: a download isn't read whole into memory).
+    /// </summary>
+    public async Task<DocumentStream?> OpenAsync(Reader reader, string documentId, CancellationToken cancellationToken = default)
+    {
+        if (await ReadableAsync(reader, documentId, cancellationToken) is not { } document)
+        {
+            return null;
+        }
+
+        var openToAnyone = AttributeCatalog.FindByProperty(document.Property) is { Audience: Audience.Public }
+            && await MaySeeAsync(Reader.Anonymous, document.OwnerKind, document.OwnerId, document.Property, cancellationToken);
+        return new DocumentStream(document, await documents.OpenDownloadStreamAsync(document, cancellationToken), openToAnyone);
+    }
+
+    private async Task<DppDocument?> ReadableAsync(Reader reader, string documentId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(reader);
         var document = await documents.GetAsync(documentId, cancellationToken);
@@ -163,7 +194,7 @@ public sealed class DocumentService(
             return null;
         }
 
-        return new DocumentFile(document, await documents.DownloadAsync(document, cancellationToken));
+        return document;
     }
 
     /// <summary>A pack's accident reports, newest first, when the reader may see #92; otherwise null.</summary>
@@ -273,8 +304,9 @@ public sealed class DocumentService(
                     && (await store.GetAsync<BatteryModel>(batch.ModelId, cancellationToken))?.IsDemo == true);
 
         // Nothing unpublished leaves the team (J-6): until a published passport uses the record, its documents are the team's.
+        // A replaced (inactive) passport is still read by anyone, so it keeps its public files open (D5 review, F5).
         if (!reader.Roles.Contains(ReaderRole.Team)
-            && !await store.HasPublishedPackUsingAsync(modelId, batchId, packId, cancellationToken))
+            && !await store.HasPublishedPackUsingAsync(modelId, batchId, packId, cancellationToken, countReplaced: attribute.Audience == Audience.Public))
         {
             return false;
         }
@@ -336,11 +368,20 @@ public sealed class DocumentService(
         return link;
     }
 
+    /// <summary>
+    /// The file's own name without its folder, with control characters and the characters a file name or a download's
+    /// header can't carry (quotes, colons, ...) made underscores; "document" when nothing is left.
+    /// </summary>
     private static string SafeFileName(string fileName)
     {
-        var name = Path.GetFileName(fileName ?? string.Empty).Trim();
-        return name.Length == 0 ? "document" : name;
+        // A browser on Windows may send the whole path; on a Linux server Path.GetFileName keeps its backslashes.
+        var last = fileName?.LastIndexOfAny(['/', '\\']) ?? -1;
+        var own = (fileName ?? string.Empty)[(last + 1)..];
+        var name = new string(own.Select(c => char.IsControl(c) || UnsafeInName.Contains(c, StringComparison.Ordinal) ? '_' : c).ToArray()).Trim();
+        return name.Trim('_').Length == 0 ? "document" : name;
     }
+
+    private const string UnsafeInName = "\":*?<>|";
 
     private static DocumentUploadResult Failed(string problem) => new(null, problem);
 }

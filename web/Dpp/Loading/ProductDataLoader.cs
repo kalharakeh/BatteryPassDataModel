@@ -859,7 +859,8 @@ public sealed partial class ProductDataLoader(
                 plan.Problems.Add(cell!.Place.Problem($"{Clip(cell.Text)} is still the demo's example. Type your own"));
             }
 
-            if (field.IsFile)
+            // A public row may name a file sent with the workbook instead of a web link (decision 101).
+            if (TakesASentFile(field.Attribute.Property, field.IsFile, link))
             {
                 await PlanFileAsync(record, field, line, link, title, language, plan, sent, exampleDocumentIds, cancellationToken);
             }
@@ -870,7 +871,37 @@ public sealed partial class ProductDataLoader(
         }
     }
 
-    /// <summary>A public document: a web link with its title, language and a content type taken from the link's ending.</summary>
+    /// <summary>
+    /// True for a public row's cell that names a file: neither empty, nor "none", nor an address. A text with a slash or
+    /// starting with "www." is a mistyped address, never a file's name (the files are matched by their own name), so
+    /// <see cref="PlanLink"/> says so.
+    /// </summary>
+    /// <summary>
+    /// Whether a document row is read as a file sent with the workbook rather than as a web link: a file's row, or a
+    /// public document's row naming a file. Only the documents the app may keep take a file (D5 review, F6).
+    /// </summary>
+    public static bool TakesASentFile(string property, bool isFile, FilledCell? link) =>
+        isFile || (DppLinks.PublicDocumentProperties.Contains(property) && IsPublicFile(link));
+
+    /// <summary>
+    /// A public row names a file only when the cell ends as a document does (.pdf, .png, .jpg or .jpeg, in any case) and
+    /// isn't an address. Other text ("TBD", "scania.com") is a problem, as before files were allowed (D5 review, F4).
+    /// </summary>
+    private static bool IsPublicFile(FilledCell? link) =>
+        link is { IsNone: false } && !WebAddress.IsWebAddress(link.Text) && !LooksLikeAnAddress(link.Text) && EndsAsADocument(link.Text);
+
+    private static bool EndsAsADocument(string text) =>
+        DocumentEndings.Any(ending => text.TrimEnd().EndsWith(ending, StringComparison.OrdinalIgnoreCase));
+
+    private static readonly string[] DocumentEndings = [".pdf", ".png", ".jpg", ".jpeg"];
+
+    private static bool LooksLikeAnAddress(string text) =>
+        text.Contains('/', StringComparison.Ordinal) || text.TrimStart().StartsWith("www.", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// A public document as a web link (a file sent instead goes to <see cref="PlanFileAsync"/>): the link with its title,
+    /// language and a content type taken from the link's ending.
+    /// </summary>
     private static void PlanLink(RecordPlan record, DocumentField field, DocumentLine line, FilledCell? link, FilledCell? title, FilledCell? language, LoadPlan plan)
     {
         var form = field.Form;
@@ -893,7 +924,7 @@ public sealed partial class ProductDataLoader(
         {
             if (!WebAddress.IsWebAddress(link.Text))
             {
-                plan.Problems.Add(link.Place.Problem($"{Clip(link.Text)} is not a web link. The passport keeps only the address, so the document must be on a public page that starts with https://"));
+                plan.Problems.Add(link.Place.Problem($"{Clip(link.Text)} is neither a web link nor a file's name. Write the whole address, starting with https://, or the name of a PDF, PNG or JPEG file you send with this Excel"));
                 return;
             }
 
@@ -906,7 +937,7 @@ public sealed partial class ProductDataLoader(
         }
         else if (stored is null)
         {
-            Pending(plan, record, field, line, "no web link is written yet", hasOne: false);
+            Pending(plan, record, field, line, "no web link or file is named yet", hasOne: false);
             return;
         }
 
@@ -976,12 +1007,16 @@ public sealed partial class ProductDataLoader(
 
     /// <summary>
     /// A document uploaded to the app: the file is sent with the workbook and named in its cell. A file that is already
-    /// the record's document, with the same title and language, is left alone, so a second load uploads nothing.
+    /// the record's document, with the same title and language, is left alone, so a second load uploads nothing. A
+    /// restricted document is always a file; a public one is a file when its cell names one (decision 101), and the same
+    /// file named on several rows is stored once for each row.
     /// </summary>
     private async Task PlanFileAsync(RecordPlan record, DocumentField field, DocumentLine line, FilledCell? link, FilledCell? title, FilledCell? language, LoadPlan plan, SentFiles sent, IReadOnlyCollection<string>? exampleDocumentIds, CancellationToken cancellationToken)
     {
         var property = field.Attribute.Property;
         var current = record.ExistingId is null ? null : await LinkedDocumentAsync(record, property, cancellationToken);
+        // A public document may hold a web link now: replacing it with a file changes it.
+        var hasOne = current is not null || (!field.IsFile && record.Stored.ContainsKey(property));
         if (link is null)
         {
             Pending(plan, record, field, line, "no file is named yet", current is not null);
@@ -1029,7 +1064,8 @@ public sealed partial class ProductDataLoader(
                     current is not null && string.Equals(current.FileName, upload.FileName, StringComparison.OrdinalIgnoreCase)
                         ? $"the file {upload.FileName} wasn't sent, so its new title or language isn't saved yet"
                         : $"the file {upload.FileName} wasn't sent",
-                    current is not null);
+                    hasOne,
+                    keptIsAWebLink: current is null && hasOne);
             }
 
             return;
@@ -1056,13 +1092,14 @@ public sealed partial class ProductDataLoader(
         }
 
         record.Uploads.Add(new UploadPlan(field, file, wantedTitle, wantedLanguage));
-        record.Documents.Add(new LoadDocumentView(line.DocumentName, detail, current is null ? LoadStates.New : LoadStates.Changed));
+        record.Documents.Add(new LoadDocumentView(line.DocumentName, detail, hasOne ? LoadStates.Changed : LoadStates.New));
     }
 
     /// <summary>Notes a document that is still to come, with what that means for a passport (<see cref="PassportNeeds"/>).</summary>
-    private static void Pending(LoadPlan plan, RecordPlan record, DocumentField field, DocumentLine line, string missing, bool hasOne)
+    private static void Pending(LoadPlan plan, RecordPlan record, DocumentField field, DocumentLine line, string missing, bool hasOne, bool keptIsAWebLink = false)
     {
-        var meaning = hasOne ? "The document that is in the app stays until then."
+        var meaning = keptIsAWebLink ? "The web link that is there now stays until then."
+            : hasOne ? "The document that is in the app stays until then."
             : PassportNeeds.NeedOf(field.Attribute, record.AnswersAfter) switch
             {
                 Need.Required => "The passport of a real battery can't be published until it is there.",
@@ -1072,13 +1109,21 @@ public sealed partial class ProductDataLoader(
         plan.Pending.Add(new LoadPending(record.Words, line.DocumentName, missing, meaning));
     }
 
-    /// <summary>The uploaded document a record's value links now; null when it links none.</summary>
+    /// <summary>
+    /// The uploaded document a record's value links now: the app's own address of a document of this record and
+    /// attribute. Null when it links none, such as a public document's web link elsewhere.
+    /// </summary>
     private async Task<DppDocument?> LinkedDocumentAsync(RecordPlan record, string property, CancellationToken cancellationToken)
     {
         var url = record.Stored.GetValueOrDefault(property)?.Value is JsonObject link && link["url"] is JsonValue address && address.TryGetValue<string>(out var text) ? text : null;
         const string marker = "/dpp/documents/";
-        var at = url?.LastIndexOf(marker, StringComparison.Ordinal) ?? -1;
-        return at < 0 ? null : await documents.GetAsync(Uri.UnescapeDataString(url![(at + marker.Length)..]), cancellationToken);
+        if (url is null || !links.IsAppUrl(url) || url.LastIndexOf(marker, StringComparison.Ordinal) is var at && at < 0)
+        {
+            return null;
+        }
+
+        var document = await documents.GetAsync(Uri.UnescapeDataString(url[(at + marker.Length)..]), cancellationToken);
+        return document is not null && document.OwnerKind == LoadFields.KindOf(record.Record) && document.OwnerId == record.ExistingId && document.Property == property ? document : null;
     }
 
     /// <summary>A family's or a model's picture, named in its cell and sent with the workbook.</summary>

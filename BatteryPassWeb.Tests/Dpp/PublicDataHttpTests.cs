@@ -162,9 +162,11 @@ public sealed class PublicDataHttpTests(MongoFixture mongo)
         await Site.StopAsync(app); // ...and this throws nothing
     }
 
-    private async Task<Site> SiteAsync(int readLimit = 1000)
+    private async Task<Site> SiteAsync(int readLimit = 1000) => await SiteForAsync(await PublicationTesting.PublishedRigAsync(mongo), readLimit);
+
+    /// <summary>The app on a free port for this rig (also used by <see cref="PublicDocumentDownloadTests"/>).</summary>
+    internal static async Task<Site> SiteForAsync(PublicationRig rig, int readLimit = 1000)
     {
-        var rig = await PublicationTesting.PublishedRigAsync(mongo);
         var app = Build(rig, readLimit);
         try
         {
@@ -237,11 +239,13 @@ public sealed class PublicDataHttpTests(MongoFixture mongo)
         return app;
     }
 
-    private sealed class Site(WebApplication app, PublicationRig rig, HttpClient http) : IAsyncDisposable
+    internal sealed class Site(WebApplication app, PublicationRig rig, HttpClient http) : IAsyncDisposable
     {
         public PublicationRig Rig => rig;
 
         public string Id { get; } = Uri.EscapeDataString(PassportPagesTests.Identifier(rig));
+
+        public Task<HttpResponseMessage> SendAsync(HttpRequestMessage request) => http.SendAsync(request);
 
         public Task<HttpResponseMessage> GetAsync(string path, string accept, string? authorization = null)
         {

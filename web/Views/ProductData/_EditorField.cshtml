@@ -23,6 +23,7 @@
     var required = definition.Requirement != Requirement.Conditional;
     var hint = definition.Number is 7 or 12 ? IdentifierForms.ActorIdHint : form.Kind switch
     {
+        FormKind.Link when field.TakesAFile => "A link to the document on your website, or a file you upload here.",
         FormKind.Link => "A link to the document on your website.",
         FormKind.Rows => "One row per substance. Phrases go one per line.",
         FormKind.Fixed => "Set automatically: the only value allowed.",
@@ -124,6 +125,57 @@
         </div>
     }
 
+    // The file of a document, uploaded on its own form: a restricted document's only value, and beside a public
+    // document's web link (decision 101), where the current file is shown only when the value is one.
+    async Task FileUpload(bool besideALink)
+    {
+        var formId = $"upload-{definition.Property}";
+        var document = field.Document;
+        var limit = Options.Value.MaxUploadBytes;
+        if (!besideALink || document is not null)
+        {
+            var current = document is not null
+                ? $"{document.FileName} · {Size(document.Length)} · uploaded {document.UploadedAtUtc:d MMM yyyy} by {document.UploadedBy}"
+                : field.StoredLink is { } link ? $"Linked: {link}" : "No file uploaded yet";
+            <input type="text" readonly value="@current" aria-label="Current file" data-upload-name />
+        }
+        @if (document is not null)
+        {
+            <small class="bp-field-help"><a href="@ReaderPages.DocumentHref(document.Id)" target="_blank" rel="noreferrer">Open the file</a> · SHA-256 <code>@document.Sha256</code></small>
+        }
+        <fieldset class="bp-attr-upload">
+            <legend>@(document is null ? "Upload a file" : "Upload a new file")</legend>
+            <div class="bp-attr-file">
+                <label class="bp-secondary-button bp-button-compact bp-document-smart-upload position-relative text-nowrap mb-0">
+                    Choose file
+                    <input type="file" name="file" class="bp-document-hidden-file" accept="application/pdf,image/png,image/jpeg" form="@formId" data-kind-words="a PDF, PNG or JPEG" data-max-bytes="@Options.Value.MaxUploadBytes" data-upload-file />
+                </label>
+                <span class="bp-help-text" data-upload-chosen>No file chosen</span>
+                <button type="submit" class="bp-secondary-button bp-button-compact text-nowrap" form="@formId" data-upload-button>Upload</button>
+            </div>
+            <div class="bp-attr-parts">
+                <label>
+                    <span>Title (optional)</span>
+                    <input type="text" name="title" form="@formId" value="@document?.Title" />
+                </label>
+                <label>
+                    <span>Language (optional)</span>
+                    @{ await Input(new FormInput("language", "Language", InputKind.Select, false, Model.Editor.Languages), "language", document?.Language ?? string.Empty, formId); }
+                </label>
+            </div>
+            <small class="bp-field-help">
+                PDF, PNG or JPEG@(limit > 0 ? $", up to {(limit / 1048576.0).ToString("0.#", CultureInfo.InvariantCulture)} MB" : string.Empty), checked by its content. Uploaded on its own, not with Save.@(besideALink ? " Anyone may download it from the passport." : string.Empty)
+            </small>
+            @if (Model.Editor.PublishedPassports > 0)
+            {
+                <label class="bp-attr-confirm">
+                    <input type="checkbox" name="confirmed" value="true" form="@formId" required />
+                    <span>Publish new versions of the @Words.Count(Model.Editor.PublishedPassports, "passport") that use this file</span>
+                </label>
+            }
+        </fieldset>
+    }
+
     // A row's title: its first filled-in text, so a list of substances reads as one.
     string RowTitle(int row) =>
         form.Inputs.Select(input => field.Text(form.FieldName(input, row)).Trim()).FirstOrDefault(text => text.Length > 0) is { } first
@@ -188,6 +240,11 @@
             case FormKind.Group:
             case FormKind.Link:
                 await Parts(form.Inputs);
+                if (field.TakesAFile)
+                {
+                    await FileUpload(besideALink: true);
+                }
+
                 break;
 
             case FormKind.Rows:
@@ -210,48 +267,7 @@
                 break;
 
             case FormKind.Upload:
-                var formId = $"upload-{definition.Property}";
-                var document = field.Document;
-                var limit = Options.Value.MaxUploadBytes;
-                var current = document is not null
-                    ? $"{document.FileName} · {Size(document.Length)} · uploaded {document.UploadedAtUtc:d MMM yyyy} by {document.UploadedBy}"
-                    : field.StoredLink is { } link ? $"Linked: {link}" : "No file uploaded yet";
-                <input type="text" readonly value="@current" aria-label="Current file" data-upload-name />
-                @if (document is not null)
-                {
-                    <small class="bp-field-help"><a href="@ReaderPages.DocumentHref(document.Id)" target="_blank" rel="noreferrer">Open the file</a> · SHA-256 <code>@document.Sha256</code></small>
-                }
-                <fieldset class="bp-attr-upload">
-                    <legend>@(document is null ? "Upload a file" : "Upload a new file")</legend>
-                    <div class="bp-attr-file">
-                        <label class="bp-secondary-button bp-button-compact bp-document-smart-upload position-relative text-nowrap mb-0">
-                            Choose file
-                            <input type="file" name="file" class="bp-document-hidden-file" accept="application/pdf,image/png,image/jpeg" form="@formId" data-kind-words="a PDF, PNG or JPEG" data-max-bytes="@Options.Value.MaxUploadBytes" data-upload-file />
-                        </label>
-                        <span class="bp-help-text" data-upload-chosen>No file chosen</span>
-                        <button type="submit" class="bp-secondary-button bp-button-compact text-nowrap" form="@formId" data-upload-button>Upload</button>
-                    </div>
-                    <div class="bp-attr-parts">
-                        <label>
-                            <span>Title (optional)</span>
-                            <input type="text" name="title" form="@formId" value="@document?.Title" />
-                        </label>
-                        <label>
-                            <span>Language (optional)</span>
-                            @{ await Input(new FormInput("language", "Language", InputKind.Select, false, Model.Editor.Languages), "language", document?.Language ?? string.Empty, formId); }
-                        </label>
-                    </div>
-                    <small class="bp-field-help">
-                        PDF, PNG or JPEG@(limit > 0 ? $", up to {(limit / 1048576.0).ToString("0.#", CultureInfo.InvariantCulture)} MB" : string.Empty), checked by its content. Uploaded on its own, not with Save.
-                    </small>
-                    @if (Model.Editor.PublishedPassports > 0)
-                    {
-                        <label class="bp-attr-confirm">
-                            <input type="checkbox" name="confirmed" value="true" form="@formId" required />
-                            <span>Publish new versions of the @Words.Count(Model.Editor.PublishedPassports, "passport") that use this file</span>
-                        </label>
-                    }
-                </fieldset>
+                await FileUpload(besideALink: false);
                 break;
         }
 

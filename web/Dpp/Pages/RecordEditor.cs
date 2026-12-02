@@ -102,6 +102,12 @@ public sealed record EditorField(
     /// <summary>For a document field without an uploaded file in the app: the link its stored value points to.</summary>
     public string? StoredLink { get; init; }
 
+    /// <summary>
+    /// A document of a model or batch whose file may be uploaded here: a restricted one always, a public one beside its
+    /// web link (decision 101).
+    /// </summary>
+    public bool TakesAFile { get; init; }
+
     /// <summary>The model's answers to its three questions (R01), which decide whether a conditional value is needed.</summary>
     public ModelAnswers Answers { get; init; } = ModelAnswers.NotAnswered;
 
@@ -201,16 +207,16 @@ public sealed record EditorSection(string Id, string Title, string Note, IReadOn
 /// grouped by schema section, reads what was typed, keeps only the values that changed, asks before a change publishes
 /// new versions, and saves through the save pipeline.
 /// </summary>
-public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, DppStore store, DocumentStore documents, PublicationService? publication = null)
+public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, DppStore store, DocumentStore documents, PublicationService? publication = null, DppLinks? links = null)
 {
     /// <summary>The title and intro line of each schema section.</summary>
     private static readonly Dictionary<string, (string Title, string Note)> SectionTexts = new(StringComparer.Ordinal)
     {
         [AttributeDefinition.HeaderSection] = ("Identifiers", "The operator's unique identifier, as registered."),
         ["identifiersAndProductData"] = ("Identifiers and product data", "What the battery is and who makes it."),
-        ["symbolsLabelsAndDocumentationOfConformity"] = ("Symbols, labels and conformity", "Public documents are links to your website; test reports are uploaded and shown only to authorities."),
+        ["symbolsLabelsAndDocumentationOfConformity"] = ("Symbols, labels and conformity", "Public documents are a link to your website or a file you upload here; test reports are uploaded and shown only to authorities."),
         ["batteryCarbonFootprint"] = ("Carbon footprint", "Per functional unit and per life-cycle stage. Not needed until after February 2027."),
-        ["supplyChainDueDiligence"] = ("Due diligence", "A link to your supply chain due diligence report. Not needed until after February 2027."),
+        ["supplyChainDueDiligence"] = ("Due diligence", "A link to your supply chain due diligence report, or the report as a file. Not needed until after February 2027."),
         ["batteryMaterialsAndComposition"] = ("Materials and composition", "Chemistry, critical raw materials and hazardous substances."),
         ["circularityAndResourceEfficiency"] = ("Circularity", "Recycled and renewable content, and what repairers, recyclers and end users need to know."),
         ["performanceAndDurability"] = ("Performance and durability", "Fades and expected lifetime are starting values; each battery re-states them when its status changes."),
@@ -485,9 +491,11 @@ public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, Dp
 
             // Rows show the stored ones plus one blank row to add another; as typed, exactly the rows that were posted.
             var rows = typed ? post!.Rows.GetValueOrDefault(attribute.Property) : FormValues.RowCount(value) + 1;
+            var takesAFile = form.Kind == FormKind.Upload
+                || (kind is TargetKind.Model or TargetKind.Batch && DppLinks.PublicDocumentProperties.Contains(attribute.Property));
             var document = form.Kind == FormKind.Upload
                 ? (await documents.ListAsync(kind, id, attribute.Property, cancellationToken)).FirstOrDefault()
-                : null;
+                : takesAFile ? await LinkedFileAsync(kind, id, attribute.Property, value, cancellationToken) : null;
             var refusal = refusals?.GetValueOrDefault(attribute.Property);
             fields.Add(new EditorField(form, texts, rows, refusal?.Text, document, value is not null)
             {
@@ -496,6 +504,7 @@ public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, Dp
                 OnABattery = kind == TargetKind.Pack,
                 Lacking = PassportNeeds.Lacking(attribute, value),
                 StoredLink = form.Kind == FormKind.Upload && value?["url"] is JsonValue url && url.TryGetValue<string>(out var link) ? link : null,
+                TakesAFile = takesAFile,
             });
         }
 
@@ -609,6 +618,19 @@ public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, Dp
             .OrderBy(passport => passport.SerialNumber, StringComparer.Ordinal)
             .ToArray();
     }
+
+    /// <summary>
+    /// The uploaded file a public document's value links (decision 101): a document of this record and attribute. Null
+    /// for a web link elsewhere, or an address of another record's file.
+    /// </summary>
+    /// <summary>The record's own file that a public document's value links, at the app's address (D5 review, F7); otherwise null.</summary>
+    private async Task<DppDocument?> LinkedFileAsync(TargetKind kind, string id, string property, JsonNode? value, CancellationToken cancellationToken) =>
+        value?["url"] is JsonValue url && url.TryGetValue<string>(out var address) && (links?.IsAppUrl(address) ?? true)
+        && DppLinks.DocumentIdOf(value) is { } documentId
+        && await documents.GetAsync(documentId, cancellationToken) is { } document
+        && document.OwnerKind == kind && document.OwnerId == id && document.Property == property
+            ? document
+            : null;
 
     private static IEnumerable<string> FieldNames(AttributeForm form, int rows) => form.Kind switch
     {
