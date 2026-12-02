@@ -50,10 +50,10 @@ public sealed class DppControllerTests(MongoFixture mongo)
         var uploaded = await UploadDismantlingAsync(rig);
         var controller = Controller(rig, OwnClusterUser);
 
-        var result = Assert.IsType<FileContentResult>(await controller.Document(uploaded.Id, CancellationToken.None));
+        var result = Assert.IsType<FileStreamResult>(await controller.Document(uploaded.Id, CancellationToken.None)); // streamed (D5 review, F2)
 
         Assert.Equal("application/pdf", result.ContentType);
-        Assert.Equal(DocumentTesting.Pdf("manual"), result.FileContents);
+        Assert.Equal(DocumentTesting.Pdf("manual"), await PublicDocumentUploadTests.BytesAsync(result));
         var headers = controller.Response.Headers;
         Assert.Equal("inline; filename=dismantling.pdf; filename*=UTF-8''dismantling.pdf", headers.ContentDisposition.ToString());
         Assert.Equal("nosniff", headers.XContentTypeOptions.ToString());

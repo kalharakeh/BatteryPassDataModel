@@ -19,6 +19,12 @@ public sealed record DocumentUploadResult(DppDocument? Document, string? Problem
 public sealed record DocumentFile(DppDocument Document, byte[] Content);
 
 /// <summary>
+/// A document opened for download as a stream from the database (D5 review, F2). <see cref="OpenToAnyone"/> is true for
+/// a public file that a visitor without an account may download too, so it may be kept by the browser.
+/// </summary>
+public sealed record DocumentStream(DppDocument Document, Stream Content, bool OpenToAnyone);
+
+/// <summary>
 /// Uploaded documents (design 9): restricted ones for #29 (batch) and #45–48 (model) by the team, accident reports for
 /// #92 by the team or the battery's cluster admins, and downloads only for the attribute's audience. A public document
 /// (#23, #24, #25, #28, #38, #54–56) is a web link saved through the pipeline, or a file uploaded here by the team that
@@ -144,7 +150,28 @@ public sealed class DocumentService(
     }
 
     /// <summary>The file, when the reader may see its attribute; otherwise null, and the refusal is logged.</summary>
-    public async Task<DocumentFile?> ReadAsync(Reader reader, string documentId, CancellationToken cancellationToken = default)
+    public async Task<DocumentFile?> ReadAsync(Reader reader, string documentId, CancellationToken cancellationToken = default) =>
+        await ReadableAsync(reader, documentId, cancellationToken) is { } document
+            ? new DocumentFile(document, await documents.DownloadAsync(document, cancellationToken))
+            : null;
+
+    /// <summary>
+    /// The file opened as a stream, when the reader may see its attribute; otherwise null, and the refusal is logged. The
+    /// caller disposes the stream (D5 review, F2: a download isn't read whole into memory).
+    /// </summary>
+    public async Task<DocumentStream?> OpenAsync(Reader reader, string documentId, CancellationToken cancellationToken = default)
+    {
+        if (await ReadableAsync(reader, documentId, cancellationToken) is not { } document)
+        {
+            return null;
+        }
+
+        var openToAnyone = AttributeCatalog.FindByProperty(document.Property) is { Audience: Audience.Public }
+            && await MaySeeAsync(Reader.Anonymous, document.OwnerKind, document.OwnerId, document.Property, cancellationToken);
+        return new DocumentStream(document, await documents.OpenDownloadStreamAsync(document, cancellationToken), openToAnyone);
+    }
+
+    private async Task<DppDocument?> ReadableAsync(Reader reader, string documentId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(reader);
         var document = await documents.GetAsync(documentId, cancellationToken);
@@ -167,7 +194,7 @@ public sealed class DocumentService(
             return null;
         }
 
-        return new DocumentFile(document, await documents.DownloadAsync(document, cancellationToken));
+        return document;
     }
 
     /// <summary>A pack's accident reports, newest first, when the reader may see #92; otherwise null.</summary>

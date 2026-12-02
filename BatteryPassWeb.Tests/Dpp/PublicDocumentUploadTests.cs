@@ -98,10 +98,10 @@ public sealed class PublicDocumentUploadTests(MongoFixture mongo)
         var uploaded = await UploadDeclarationAsync(rig, "Declaration \"final\"\r\nX-Bad: 1.pdf");
         var controller = Controller(rig, null);
 
-        var result = Assert.IsType<FileContentResult>(await controller.Document(uploaded.Id, CancellationToken.None));
+        var result = Assert.IsType<FileStreamResult>(await controller.Document(uploaded.Id, CancellationToken.None));
 
         Assert.Equal("application/pdf", result.ContentType);
-        Assert.Equal(DocumentTesting.Pdf("declaration"), result.FileContents);
+        Assert.Equal(DocumentTesting.Pdf("declaration"), await BytesAsync(result));
         var headers = controller.Response.Headers;
         Assert.Equal("nosniff", headers.XContentTypeOptions.ToString());
         var disposition = headers.ContentDisposition.ToString();
@@ -120,7 +120,7 @@ public sealed class PublicDocumentUploadTests(MongoFixture mongo)
         var uploaded = await UploadDeclarationAsync(rig);
 
         Assert.IsType<ChallengeResult>(await Controller(rig, null).Document(uploaded.Id, CancellationToken.None));
-        Assert.IsType<FileContentResult>(await Controller(rig, "team@example.com", AccessControlService.RoleAdmin).Document(uploaded.Id, CancellationToken.None));
+        await BytesAsync(Assert.IsType<FileStreamResult>(await Controller(rig, "team@example.com", AccessControlService.RoleAdmin).Document(uploaded.Id, CancellationToken.None)));
     }
 
     [Fact]
@@ -148,9 +148,9 @@ public sealed class PublicDocumentUploadTests(MongoFixture mongo)
         Assert.Equal(firstVersion + 1, (await rig.Store.GetActiveVersionAsync(rig.PackId))!.Number);
         Assert.NotEqual(first.Id, second.Id);
         Assert.Equal(DocumentTesting.Links.DocumentUrl(second.Id), (await rig.Store.GetAsync<ProductionBatch>(BatchId))!.Values["euDeclarationOfConformity"].Value["url"]!.GetValue<string>());
-        var old = Assert.IsType<FileContentResult>(await Controller(rig, null).Document(first.Id, CancellationToken.None));
-        Assert.Equal(DocumentTesting.Pdf("declaration"), old.FileContents);
-        Assert.Equal(DocumentTesting.Pdf("second"), Assert.IsType<FileContentResult>(await Controller(rig, null).Document(second.Id, CancellationToken.None)).FileContents);
+        var old = Assert.IsType<FileStreamResult>(await Controller(rig, null).Document(first.Id, CancellationToken.None));
+        Assert.Equal(DocumentTesting.Pdf("declaration"), await BytesAsync(old));
+        Assert.Equal(DocumentTesting.Pdf("second"), await BytesAsync(Assert.IsType<FileStreamResult>(await Controller(rig, null).Document(second.Id, CancellationToken.None))));
     }
 
     [Fact]
@@ -161,14 +161,26 @@ public sealed class PublicDocumentUploadTests(MongoFixture mongo)
         Assert.Equal(SecurityRateLimitPolicyNames.PublicDataRead, method.GetCustomAttribute<EnableRateLimitingAttribute>()?.PolicyName);
     }
 
-    private static async Task<DppDocument> UploadDeclarationAsync(PublicationRig rig, string fileName = "declaration.pdf")
+    /// <summary>The bytes a streamed download sends; the stream is disposed.</summary>
+    internal static async Task<byte[]> BytesAsync(FileStreamResult result)
+    {
+        using var copy = new MemoryStream();
+        await using (result.FileStream)
+        {
+            await result.FileStream.CopyToAsync(copy);
+        }
+
+        return copy.ToArray();
+    }
+
+    internal static async Task<DppDocument> UploadDeclarationAsync(PublicationRig rig, string fileName = "declaration.pdf")
     {
         var result = await PageTesting.Documents(rig).UploadAsync(PublicationTesting.Team, TargetKind.Batch, BatchId, "euDeclarationOfConformity", new DocumentUpload(fileName, DocumentTesting.Pdf("declaration"), "EU declaration of conformity", "en-GB"));
         Assert.Null(result.Problem);
         return result.Document!;
     }
 
-    private static DppController Controller(PublicationRig rig, string? email, string role = "member")
+    internal static DppController Controller(PublicationRig rig, string? email, string role = "member")
     {
         var http = new DefaultHttpContext
         {

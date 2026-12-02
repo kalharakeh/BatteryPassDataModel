@@ -29,7 +29,7 @@ public sealed class DppController(DppReaders readers, DocumentService documents,
         [FromServices] BatteryPassWeb.Dpp.Store.DppStore? store = null)
     {
         var reader = await readers.ForAsync(User, cancellationToken);
-        var file = await documents.ReadAsync(reader, documentId, cancellationToken);
+        var file = await documents.OpenAsync(reader, documentId, cancellationToken);
         if (file is null)
         {
             return Refused("document");
@@ -57,8 +57,18 @@ public sealed class DppController(DppReaders readers, DocumentService documents,
         disposition.SetHttpFileName(file.Document.FileName);
         Response.Headers[HeaderNames.ContentDisposition] = disposition.ToString();
         Response.Headers[HeaderNames.XContentTypeOptions] = "nosniff";
+
+        // D5 review, F2: streamed from the database. The bytes under a document's id never change, so a public file that
+        // anyone may download can be kept by the browser, checked by its SHA-256 (304 when it already has it). Restricted
+        // files, and the team's reads of a file not yet open to anyone, are never kept.
+        if (file.OpenToAnyone)
+        {
+            Response.Headers[HeaderNames.CacheControl] = "public, max-age=3600";
+            return File(file.Content, file.Document.ContentType, lastModified: null, entityTag: new EntityTagHeaderValue($"\"{file.Document.Sha256}\""), enableRangeProcessing: true);
+        }
+
         Response.Headers[HeaderNames.CacheControl] = "private, no-store";
-        return File(file.Content, file.Document.ContentType);
+        return File(file.Content, file.Document.ContentType, enableRangeProcessing: true);
     }
 
     [HttpGet("packs/{packId}/accidents")]
