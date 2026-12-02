@@ -26,7 +26,7 @@ Upload the zip printed by the script, for example:
 artifacts\releases\BatteryPassWeb-elastic-beanstalk-YYYYMMDD-HHMMSS.zip
 ```
 
-The script adds the Elastic Beanstalk `Procfile` and removes `.env*` files from the package.
+The script adds the Elastic Beanstalk `Procfile` and nginx's upload limit (`.platform/nginx/conf.d/upload-limits.conf`), and removes `.env*` files from the package.
 
 ## 2. Create the AWS network first
 
@@ -138,7 +138,7 @@ There is no fallback admin in Production: the app doesn't start if `ENABLE_DEMO_
 
 Demo data, demo accounts and demo tokens are off in Production unless `ENABLE_DEMO_DATA=true` is set; set `ENABLE_DEMO_DATA=false` on the live site anyway (decision 82: the live database holds real product data only). `HEALTH_DIAGNOSTICS=true` stops the start in Production. File uploads (including the team's and cluster admins' file actions) are limited by `FILE_UPLOAD_RATE_LIMIT_PER_WINDOW` (10 per window by default) while rate limiting is on; the limit counts per signed-in person, and per address for a caller who isn't signed in. The public reads (a passport's public data, the home search and the home page with a search text) share `EXTERNAL_API_READ_RATE_LIMIT_PER_WINDOW` (120 per window by default) per address; the window is `RATE_LIMIT_WINDOW_SECONDS` (60). Over a limit a page shows a short sentence, and the API, the `.json` addresses and a passport address asked for data answer `{"error": "Too many requests."}` with 429. The largest file is `MAX_UPLOAD_BYTES` (10 MB). An unknown address shows the "not found" page with 404, except under `/api` and for files; an error in an `/api` call answers `{"error": …}` with 500. The cut-over runbook, section 3 and check 18, has the detail.
 
-A proxy in front of the app must allow bodies of 100 MB for `/admin/product-data-load` (the Excel load); elsewhere the upload limit is enough. For nginx: `location /admin/product-data-load { client_max_body_size 100m; }`.
+The bundle sets nginx's upload limit itself: 105 MB, for the whole site (nginx on Amazon Linux 2023 allows only 1 MB by default, and the Excel load at `/admin/product-data-load` sends up to 100 MB). The app enforces the real limits behind it. There is nothing to configure. Only a proxy you add in front of the site (a CloudFront or WAF rule) would need its own limit.
 
 The EU registry's token check (from `new-app-v3.9`) has four settings, all four or none: `EU_REGISTRY_ISSUER`, `EU_REGISTRY_JWKS_URL`, `EU_REGISTRY_AUDIENCE` and `EU_REGISTRY_ORG_ID`. Each environment has its own values: the EU's test registry for a staging site, the production registry for the live site. Production doesn't start with only some of them, with an address that isn't https, or with a key set that isn't on the issuer's site. The audience is the site's origin with no closing slash (`https://www.sib-scania-eubp.eu`); the organisation ID is copied exactly as the registry shows it. The site must reach the key set over https (outbound 443 to `auth.product-passport.ec.europa.eu`). Keep `Logging:LogLevel:Microsoft.AspNetCore` at `Warning`. The cut-over runbook, section 3 and check 19, has the values and the checks.
 
