@@ -860,7 +860,7 @@ public sealed partial class ProductDataLoader(
             }
 
             // A public row may name a file sent with the workbook instead of a web link (decision 101).
-            if (field.IsFile || IsPublicFile(link))
+            if (TakesASentFile(field.Attribute.Property, field.IsFile, link))
             {
                 await PlanFileAsync(record, field, line, link, title, language, plan, sent, exampleDocumentIds, cancellationToken);
             }
@@ -876,6 +876,13 @@ public sealed partial class ProductDataLoader(
     /// starting with "www." is a mistyped address, never a file's name (the files are matched by their own name), so
     /// <see cref="PlanLink"/> says so.
     /// </summary>
+    /// <summary>
+    /// Whether a document row is read as a file sent with the workbook rather than as a web link: a file's row, or a
+    /// public document's row naming a file. Only the documents the app may keep take a file (D5 review, F6).
+    /// </summary>
+    public static bool TakesASentFile(string property, bool isFile, FilledCell? link) =>
+        isFile || (DppLinks.PublicDocumentProperties.Contains(property) && IsPublicFile(link));
+
     /// <summary>
     /// A public row names a file only when the cell ends as a document does (.pdf, .png, .jpg or .jpeg, in any case) and
     /// isn't an address. Other text ("TBD", "scania.com") is a problem, as before files were allowed (D5 review, F4).

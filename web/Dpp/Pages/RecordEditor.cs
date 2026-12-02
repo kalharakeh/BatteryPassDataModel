@@ -207,7 +207,7 @@ public sealed record EditorSection(string Id, string Title, string Note, IReadOn
 /// grouped by schema section, reads what was typed, keeps only the values that changed, asks before a change publishes
 /// new versions, and saves through the save pipeline.
 /// </summary>
-public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, DppStore store, DocumentStore documents, PublicationService? publication = null)
+public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, DppStore store, DocumentStore documents, PublicationService? publication = null, DppLinks? links = null)
 {
     /// <summary>The title and intro line of each schema section.</summary>
     private static readonly Dictionary<string, (string Title, string Note)> SectionTexts = new(StringComparer.Ordinal)
@@ -623,8 +623,10 @@ public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, Dp
     /// The uploaded file a public document's value links (decision 101): a document of this record and attribute. Null
     /// for a web link elsewhere, or an address of another record's file.
     /// </summary>
+    /// <summary>The record's own file that a public document's value links, at the app's address (D5 review, F7); otherwise null.</summary>
     private async Task<DppDocument?> LinkedFileAsync(TargetKind kind, string id, string property, JsonNode? value, CancellationToken cancellationToken) =>
-        DppLinks.DocumentIdOf(value) is { } documentId
+        value?["url"] is JsonValue url && url.TryGetValue<string>(out var address) && (links?.IsAppUrl(address) ?? true)
+        && DppLinks.DocumentIdOf(value) is { } documentId
         && await documents.GetAsync(documentId, cancellationToken) is { } document
         && document.OwnerKind == kind && document.OwnerId == id && document.Property == property
             ? document

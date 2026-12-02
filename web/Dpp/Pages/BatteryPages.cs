@@ -1117,17 +1117,20 @@ public sealed class BatteryPages(
     private async Task<IReadOnlyList<FileCheck>> FilesAsync(PassportSources sources, CancellationToken cancellationToken)
     {
         var checks = new List<FileCheck>();
-        foreach (var (owner, label, values) in new (TargetKind, string, IReadOnlyDictionary<string, AttributeValue>)[]
+        foreach (var (owner, ownerId, label, values) in new (TargetKind, string, string, IReadOnlyDictionary<string, AttributeValue>)[]
         {
-            (TargetKind.Model, $"Model {sources.Model.Name}", sources.Model.Values),
-            (TargetKind.Batch, $"Batch {sources.Batch.Year} · {sources.Site.Name}", sources.Batch.Values),
+            (TargetKind.Model, sources.Model.Id, $"Model {sources.Model.Name}", sources.Model.Values),
+            (TargetKind.Batch, sources.Batch.Id, $"Batch {sources.Batch.Year} · {sources.Site.Name}", sources.Batch.Values),
         })
         {
             foreach (var property in values.Keys.Where(DppLinks.IsUploadable).Order(StringComparer.Ordinal))
             {
-                // A public document may still be a web link elsewhere: only a file kept in the app is checked.
-                var id = DppLinks.DocumentIdOf(values[property].Value);
-                if (id is not null && await documents.GetAsync(id, cancellationToken) is { } document && document.OwnerKind == owner)
+                // A public document may still be a web link elsewhere: only the record's own file at the app's address is
+                // checked, not a link typed to another host or to another record's or attribute's file (D5 review, F7).
+                var value = values[property].Value;
+                var id = value?["url"] is JsonValue url && url.TryGetValue<string>(out var address) && links.IsAppUrl(address) ? DppLinks.DocumentIdOf(value) : null;
+                if (id is not null && await documents.GetAsync(id, cancellationToken) is { } document
+                    && document.OwnerKind == owner && document.OwnerId == ownerId && document.Property == property)
                 {
                     checks.Add(new FileCheck(document, label, await UnchangedAsync(document, cancellationToken)));
                 }
