@@ -1,6 +1,8 @@
 using BatteryPassWeb.Dpp.Documents;
 using BatteryPassWeb.Dpp.Editing;
 using BatteryPassWeb.Dpp.Pages;
+using MongoDB.Bson;
+using MongoDB.Driver.GridFS;
 
 namespace BatteryPassWeb.Tests.Dpp;
 
@@ -21,7 +23,7 @@ public sealed class BatteryFileCheckCacheTests(MongoFixture mongo)
         Assert.True(Check(await pages.BatteryAsync(rig.PackId), uploaded).Unchanged);
 
         // The bytes go: a page that read them again would say the file changed.
-        await new DocumentStore(rig.Context).DeleteFileAsync(uploaded.FileId);
+        await RemoveBytesAsync(rig, uploaded);
 
         Assert.True(Check(await pages.BatteryAsync(rig.PackId), uploaded).Unchanged);
         Assert.False(Check(await BatteryTesting.Pages(rig).BatteryAsync(rig.PackId), uploaded).Unchanged); // a fresh start reads them
@@ -31,15 +33,20 @@ public sealed class BatteryFileCheckCacheTests(MongoFixture mongo)
     public async Task AFileFoundChanged_ShouldBeCheckedAgain_NotRemembered()
     {
         var rig = await PublicationTesting.PublishedRigAsync(mongo);
-        var store = new DocumentStore(rig.Context);
         var uploaded = (await PageTesting.Documents(rig).UploadAsync(PublicationTesting.Team, TargetKind.Batch, "batch-test-2026", "euDeclarationOfConformity", new DocumentUpload("declaration.pdf", DocumentTesting.Pdf("declaration")))).Document!;
         var pages = BatteryTesting.Pages(rig);
 
         Assert.False(await pages.UnchangedAsync(OtherHash(uploaded)));
         Assert.True(await pages.UnchangedAsync(uploaded));
-        await store.DeleteFileAsync(uploaded.FileId);
+        await RemoveBytesAsync(rig, uploaded);
         Assert.False(await pages.UnchangedAsync(OtherHash(uploaded)));
     }
+
+    /// <summary>
+    /// The stored bytes go while the record stays (DeleteFileAsync keeps a file a record uses, package DD).
+    /// </summary>
+    private static Task RemoveBytesAsync(PublicationRig rig, DppDocument document) =>
+        new GridFSBucket(rig.Context.Database!, new GridFSBucketOptions { BucketName = DocumentStore.Bucket }).DeleteAsync(ObjectId.Parse(document.FileId));
 
     /// <summary>The same document as if a different hash had been recorded: the file doesn't match it.</summary>
     private static DppDocument OtherHash(DppDocument d) => new()
