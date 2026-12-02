@@ -213,7 +213,7 @@
                         <dt>A change that would leave published passports short</dt>
                         <dd>A save that would leave published passports without part of a value is refused, naming what would be missing: a voltage without its test temperatures, or a raw material not on the EU's list, for example. Fill the part in too, or keep the value as it was. A value that already lacked the part can still be saved with other changes.</dd>
                         <dt>Published batteries and the new values</dt>
-                        <dd>A published battery keeps its version until its records hold the values the EU's format now requires, and no status change can be made on it meanwhile ("No status change can be made now"). Its page and the Excel check say what is missing. Live values keep working.</dd>
+                        <dd>A published battery keeps its version until its records hold the values the EU's format now requires, and no status change can be made on it meanwhile ("No status change can be made now"). Its page and the Excel check say what is missing. Live values keep working. A new battery can't be published until its model, site and batch hold these values either.</dd>
                     </dl>
                     <p class="mt-3 mb-0">Other systems get <a href="/admin/clusters?tab=api-token-management">API tokens</a>: a cluster token reads that cluster's batteries and, with "Read + write", sends their live values; only a token for all batteries creates and publishes them. A cluster token can only be "Read" or "Read + write". Tokens made earlier with more rights stay, listed with what they can still do; the team can "Replace" one: it gets a new token and the old one is switched off.</p>
                 </section>
