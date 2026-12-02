@@ -20,20 +20,7 @@ public sealed class DocumentsForV311Tests
         return text[from..to];
     }
 
-    [Fact]
-    public void TheRunbook_ShouldNameNewAppV311_EverywhereItNamesTheVersionToDeploy()
-    {
-        var runbook = Read("docs", "aws-v3-cutover.md");
-
-        Assert.Contains("brought up to `new-app-v3.11`", runbook, StringComparison.Ordinal);
-        Assert.Contains("**New app:** the tag `new-app-v3.11`", runbook, StringComparison.Ordinal);
-        Assert.Contains("--version-label new-app-v3.11", runbook, StringComparison.Ordinal);
-        Assert.Contains("running version is `new-app-v3.11`", runbook, StringComparison.Ordinal);
-        Assert.Contains("update both to `new-app-v3.11`", runbook, StringComparison.Ordinal);
-        Assert.Contains("the new app: the tag `new-app-v3.11` on `origin`", runbook, StringComparison.Ordinal);
-        Assert.DoesNotContain("brought up to `new-app-v3.10`", runbook, StringComparison.Ordinal);
-        Assert.DoesNotContain("running version is `new-app-v3.10`", runbook, StringComparison.Ordinal);
-    }
+    // The version to deploy moved on to new-app-v3.12 (package DD): DocumentsForV312Tests pins it.
 
     [Fact]
     public void TheRunbook_ShouldKeepBothTheBundlesLimitAndTheRegistrysSettings_InSectionTwo()
