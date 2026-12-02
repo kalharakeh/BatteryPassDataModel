@@ -1,6 +1,34 @@
 # Changelog
 All notable changes to the battery passport data model will be documented in this file.
 
+## new-app-v3.11: public documents as files, and the proxy's upload limit in the bundle (2 Dec 2026)
+
+Tag `new-app-v3.11`, on top of `new-app-v3.10`: public documents kept in the app (package D5, decision 101), the nginx upload limit in the AWS bundle (package PX), and the documents of `new-app-v3.9` to `new-app-v3.11` (package D6), landed by decision 103 for the go-live on AWS. Read "Before you update" first.
+
+### Before you update
+
+- **Nothing to configure.** No new setting, no new collection and no new index. Public files go into the same bucket as the restricted documents (`dpp_files`), so the usual back-up holds them. **Take the back-up first, as always** (an earlier version can't open a database this one has written to).
+- **The bundle sets the proxy's upload limit.** `scripts/publish-elastic-beanstalk.ps1` puts `.platform/nginx/conf.d/upload-limits.conf` into the zip (`client_max_body_size 105M;`). Elastic Beanstalk's nginx allowed only 1 MB, and the Excel load sends up to 100 MB. Make the bundle with this version's script; the runbook's check 16 is the proof on the live site. A rule added in front of the site later (CloudFront, WAF) needs its own limit.
+- **Everything of `new-app-v3.9` and `new-app-v3.10` still applies** (the Core workbook with the EU's values loaded right after updating; the four `EU_REGISTRY_` settings all or none; the EU view at a passport's address). The runbook is brought up to this version.
+- **Old workbooks: one difference.** On a public document row, text that isn't a web address and was refused before (for example `TBD` or `to follow`) now counts as the name of a file still to come: the load goes ahead and lists it under "Documents still to come". Every web link in an old workbook loads as before.
+
+### For the team
+
+- **A public document may be a web link or a file** [decision 101]: the symbols, the carbon footprint label, the EU declaration of conformity, the due diligence report and the end-user information. On the model's or batch's page, "Upload a new file" keeps the file in the app and puts its download address in the link. In the Excel, write the file's name on the row and send the file with the workbook.
+- **Which files:** a PDF, PNG or JPEG of up to 10 MB. A symbol drawn as SVG stays a web link or is converted to PNG. One load takes at most 40 files; the rest are listed under "Documents still to come" for a second load (a family with every public document as a file can need 41).
+- **The load check** shows "File …" for a file and "Web link …" for a link; a changed file marks the row "Changed" and gives each published battery that uses it a new version. A file that is unchanged (same SHA-256) is not stored again.
+- **Until a published passport uses a public file, it is the team's** (as for restricted files). The battery page's document check now covers the public files kept in the app too.
+- **The document address has the public read limit** (`EXTERNAL_API_READ_RATE_LIMIT_PER_WINDOW`, counted per client address), where it had none.
+- **A stored file name keeps only its own name** (what follows the last `/` or `\`); control characters, quotes and `* ? < > | :` become underscores. This also applies to new restricted uploads.
+
+### For customers
+
+- Nothing changed on their pages. The public document fields on the model's and batch's pages are the team's.
+
+### For readers
+
+- **They download the documents from the passport.** A public document kept in the app opens at the app's document address, without signing in, with the file's own type; the passport's data (both formats) carries that address, and the proofs hold. An earlier version of the passport still opens the file it was published with.
+
 ## new-app-v3.10: the EU view at the battery's address, QR labels and print (2 Dec 2026)
 
 Tag `new-app-v3.10`, on top of `new-app-v3.9`: the EU view of each passport (package R2, decisions 98 and 99) and the QR labels (package Q1, decision 96), landed by decision 100. Read "Before you update" first.
