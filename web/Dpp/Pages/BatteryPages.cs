@@ -327,6 +327,9 @@ public sealed class BatteryPages(
     PassportRemoval? removal = null,
     TimeProvider? clock = null)
 {
+    /// <summary>The files found unchanged, by document, file and hash (see <see cref="UnchangedAsync"/>).</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _unchangedFiles = new(StringComparer.Ordinal);
+
     /// <summary>The app's clock (finding R02, round two): the registry record's day and time.</summary>
     private DateTime Now => (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime;
 
@@ -1139,14 +1142,31 @@ public sealed class BatteryPages(
         return checks;
     }
 
-    /// <summary>True when the stored bytes still have the SHA-256 recorded at upload; a missing file counts as changed.</summary>
+    /// <summary>
+    /// True when the stored bytes still have the SHA-256 recorded at upload; a missing file counts as changed. A stored file
+    /// never changes (a new upload is a new document and a new file), so a file found unchanged is remembered by document,
+    /// file and hash, and later views don't pull it from the database again (D5 review, F1). A file found changed or
+    /// missing is checked again each time.
+    /// </summary>
     public async Task<bool> UnchangedAsync(DppDocument document, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(document);
+        var key = $"{document.Id}|{document.FileId}|{document.Sha256}";
+        if (_unchangedFiles.ContainsKey(key))
+        {
+            return true;
+        }
+
         try
         {
             var bytes = await documents.DownloadAsync(document, cancellationToken);
-            return string.Equals(Convert.ToHexStringLower(SHA256.HashData(bytes)), document.Sha256, StringComparison.Ordinal);
+            var unchanged = string.Equals(Convert.ToHexStringLower(SHA256.HashData(bytes)), document.Sha256, StringComparison.Ordinal);
+            if (unchanged)
+            {
+                _unchangedFiles.TryAdd(key, 0);
+            }
+
+            return unchanged;
         }
         catch (Exception exception) when (exception is MongoDB.Driver.GridFS.GridFSFileNotFoundException or FormatException)
         {
