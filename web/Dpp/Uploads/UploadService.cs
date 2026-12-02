@@ -146,15 +146,17 @@ public sealed class UploadService(
         {
             var pack = target?.Pack;
             var notes = entry.Notes ?? [];
+            // Package ME: refused before the save, a value the adapter worked out isn't used; what was said before is said.
+            IReadOnlyList<string> refusedNotes = [.. notes, .. (entry.Derived?.Values ?? []).Select(derived => derived.Unused).OfType<string>()];
             if (problem is not null || pack is null || twice.Contains(pack.Id))
             {
-                reports.Add(new UploadedBatteryReport(entry.Number, entry.NamedAs, target?.Identifier, pack?.Id, Refused, problem ?? NamedTwice, [], Notes: notes, ClusterId: Cluster(pack)));
+                reports.Add(new UploadedBatteryReport(entry.Number, entry.NamedAs, target?.Identifier, pack?.Id, Refused, problem ?? NamedTwice, [], Notes: refusedNotes, ClusterId: Cluster(pack)));
                 continue;
             }
 
             if (await store.PassportStatusAsync(pack.Id, cancellationToken) is { } status && DppStatuses.IsNoLongerActive(status))
             {
-                reports.Add(new UploadedBatteryReport(entry.Number, entry.NamedAs, target!.Identifier, pack.Id, Refused, SavePipeline.NoLongerChanges(status), [], Notes: notes, ClusterId: Cluster(pack)));
+                reports.Add(new UploadedBatteryReport(entry.Number, entry.NamedAs, target!.Identifier, pack.Id, Refused, SavePipeline.NoLongerChanges(status), [], Notes: refusedNotes, ClusterId: Cluster(pack)));
                 continue;
             }
 
@@ -168,7 +170,7 @@ public sealed class UploadService(
             {
                 if (channel != "page")
                 {
-                    reports.Add(new UploadedBatteryReport(entry.Number, entry.NamedAs, target!.Identifier, pack.Id, Refused, StatusOnThePage, [], Notes: notes, ClusterId: Cluster(pack)));
+                    reports.Add(new UploadedBatteryReport(entry.Number, entry.NamedAs, target!.Identifier, pack.Id, Refused, StatusOnThePage, [], Notes: refusedNotes, ClusterId: Cluster(pack)));
                     continue;
                 }
 
@@ -182,7 +184,7 @@ public sealed class UploadService(
 
                 if (changed.Problem is { } refused)
                 {
-                    reports.Add(new UploadedBatteryReport(entry.Number, entry.NamedAs, target!.Identifier, pack.Id, Refused, refused, statusKeys, Notes: notes, ClusterId: Cluster(pack), Sent: restatedSent, Kept: kept));
+                    reports.Add(new UploadedBatteryReport(entry.Number, entry.NamedAs, target!.Identifier, pack.Id, Refused, refused, statusKeys, Notes: refusedNotes, ClusterId: Cluster(pack), Sent: restatedSent, Kept: kept));
                     continue;
                 }
 
@@ -197,6 +199,7 @@ public sealed class UploadService(
             var result = values.Count == 0
                 ? new SaveResult(true, false, [])
                 : await pipeline.SaveAsync(sender, new ChangeSet(TargetKind.Pack, pack.Id, values, source, entry.MeasuredAtUtc), preview, cancellationToken);
+            notes = [.. notes, .. DerivedNotes(current, values, result)];
             var modules = await ModulesAsync(sender, pack, entry.Modules, preview, cancellationToken);
             if (!preview && entry.RemainingCapacityAh is { } remaining)
             {
@@ -227,6 +230,30 @@ public sealed class UploadService(
     }
 
     /// <summary>
+    /// Package ME: what to say about a fill-only value the adapter worked out (the export's month as #17), once the save
+    /// shows whether it was taken: the words for "used" when it was saved (or would be, in a check), else those for "not used".
+    /// </summary>
+    private static IEnumerable<string> DerivedNotes(UploadEntry entry, IReadOnlyDictionary<string, JsonNode?> values, SaveResult result)
+    {
+        foreach (var (key, derived) in entry.Derived ?? new Dictionary<string, DerivedFill>())
+        {
+            if (!values.ContainsKey(key))
+            {
+                continue; // FillOnlyAsync has said what there was to say
+            }
+
+            if (result.Keys.Any(saved => saved.Key == key && saved.Outcome == KeyOutcome.Saved))
+            {
+                yield return derived.Used;
+            }
+            else if (derived.Unused is { } words)
+            {
+                yield return words;
+            }
+        }
+    }
+
+    /// <summary>
     /// The entry's values without the fill-only ones it may not use (decision 35, Q15): such a value (the export's #17)
     /// fills a draft without one, from a sender who may set it. Otherwise it is left out with a note, not refused, so
     /// the pipeline's rules aren't bent and a battery system's report isn't one refusal longer each time.
@@ -248,7 +275,18 @@ public sealed class UploadService(
             if (!draft || pack.Values.ContainsKey(key) || !EditRights.MayEdit(sender, attribute, pack.ClusterId))
             {
                 values.Remove(key);
-                unused.Add($"the {char.ToLowerInvariant(attribute.Name[0])}{attribute.Name[1..]} in the file isn't used");
+                if (entry.Derived?.GetValueOrDefault(key) is { } derived)
+                {
+                    // Package ME: the file doesn't state it, so it isn't "in the file"; only what was said before is said.
+                    if (derived.Unused is { } words)
+                    {
+                        unused.Add(words);
+                    }
+                }
+                else
+                {
+                    unused.Add($"the {char.ToLowerInvariant(attribute.Name[0])}{attribute.Name[1..]} in the file isn't used");
+                }
             }
         }
 

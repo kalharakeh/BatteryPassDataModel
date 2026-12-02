@@ -106,6 +106,7 @@ public sealed class NewBatteryFromExportTests(MongoFixture mongo)
         var export = BmsExportUploadTests.Export(Serial);
         export["values"] = new JsonObject { ["stateOfCharge"] = new JsonObject { ["raw"] = 1, ["formatted"] = "999 %" } };
         export["metadata"]!["identifiers"]!["deviceIdentifiers"]!.AsObject().Remove("childrenIdentifiers");
+        export["metadata"]!.AsObject().Remove("exportedAt"); // package ME: else its month would fill #17
         var bytes = Bytes(export);
         var form = new Dictionary<string, string> { [BatteryTesting.Field("batterySerialNumber")] = Serial };
         var controller = BatteriesControllerTests.Controller(rig, form);
