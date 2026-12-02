@@ -1,7 +1,7 @@
 # Changelog
 All notable changes to the battery passport data model will be documented in this file.
 
-## new-app-v3.13: the export's month as the manufacturing date (Dec 2026)
+## new-app-v3.13: the export's month as the manufacturing date (3 Dec 2026)
 
 Tag `new-app-v3.13`, on top of `new-app-v3.12`: a battery made from a battery system's export without a production date takes the export's month as its manufacturing date (#17), as the owner decided on 2 Dec 2026 (package ME). Nothing else changes. Read "Before you update" first.
 
