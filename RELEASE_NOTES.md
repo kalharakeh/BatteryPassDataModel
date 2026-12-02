@@ -1,7 +1,7 @@
 # Changelog
 All notable changes to the battery passport data model will be documented in this file.
 
-## new-app-v3.12: each file stored once (Dec 2026)
+## new-app-v3.12: each file stored once (2 Dec 2026)
 
 Tag `new-app-v3.12`, on top of `new-app-v3.11`: the same file named on several rows is stored once (package DD). Nothing else changes; the Excel load checks, loads and publishes as at `new-app-v3.11`. Read "Before you update" first.
 
