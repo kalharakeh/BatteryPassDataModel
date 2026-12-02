@@ -74,7 +74,13 @@ public sealed class DocumentsForV311Tests
         var step4 = Section(runbook, "\n4. **Load the product data from the Excel.**", "\n5. ");
         Assert.Contains("a PDF, PNG or JPEG of up to 10 MB each, at most 40 files in one load", step4, StringComparison.Ordinal);
         Assert.Contains("`TBD`", step4, StringComparison.Ordinal);
+        Assert.Contains("is a problem that stops the load, naming the cell", step4, StringComparison.Ordinal);
+        Assert.Contains("the name of a PDF, PNG or JPEG file (ending in .pdf, .png, .jpg or .jpeg)", step4, StringComparison.Ordinal);
+        Assert.DoesNotContain("counts as the name of a file still to come", step4, StringComparison.Ordinal);
         Assert.Contains("Documents still to come", step4, StringComparison.Ordinal);
+        Assert.Contains("`Cache-Control: public, max-age=3600`", check, StringComparison.Ordinal);
+        Assert.Contains("`private, no-store`", check, StringComparison.Ordinal);
+        Assert.Contains("A replaced passport", check, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -90,6 +96,9 @@ public sealed class DocumentsForV311Tests
         Assert.Contains("a PDF, PNG or JPEG of up to 10 MB", guide, StringComparison.Ordinal);
         Assert.Contains("an SVG symbol stays a link or is converted to PNG", guide, StringComparison.Ordinal);
         Assert.Contains("<code>TBD</code>", guide, StringComparison.Ordinal);
+        Assert.Contains("the name of a PDF, PNG or JPEG file (ending in .pdf, .png, .jpg or .jpeg)", guide, StringComparison.Ordinal);
+        Assert.Contains("is a problem that stops the load and names the cell", guide, StringComparison.Ordinal);
+        Assert.DoesNotContain("counts as a file still to come", guide, StringComparison.Ordinal);
         Assert.Contains("(a public document may be one of them, as a file)", guide, StringComparison.Ordinal);
     }
 
@@ -103,11 +112,17 @@ public sealed class DocumentsForV311Tests
         }
 
         Assert.Contains("G8a to G8d", pack, StringComparison.Ordinal);
+        Assert.Contains("`Cache-Control: public, max-age=3600` and an ETag", pack, StringComparison.Ordinal);
+        Assert.Contains("still downloads its public file for a visitor", pack, StringComparison.Ordinal);
+        Assert.Contains("`TBD` and `scania.com` are each a problem line naming the cell", pack, StringComparison.Ordinal);
+        Assert.DoesNotContain("`TBD` is listed under", pack, StringComparison.Ordinal);
         Assert.Contains("still opens the first file", pack, StringComparison.Ordinal);
 
         var guide = Read("docs", "end-user-testing-guide.md");
         Assert.Contains("**A public document as a file.**", guide, StringComparison.Ordinal);
         Assert.Contains("**A public document uploaded on a page.**", guide, StringComparison.Ordinal);
+        Assert.Contains("is a problem that stops the load, naming the cell", guide, StringComparison.Ordinal);
+        Assert.DoesNotContain("`TBD` in a public row is listed", guide, StringComparison.Ordinal);
         Assert.Contains("- a public document kept in the app downloads for anyone once the battery is published; before that, only for the team.", guide, StringComparison.Ordinal);
     }
 
@@ -131,6 +146,11 @@ public sealed class DocumentsForV311Tests
         Assert.Contains("`dpp_files`", before, StringComparison.Ordinal);
         Assert.Contains("`client_max_body_size 105M;`", before, StringComparison.Ordinal);
         Assert.Contains("`TBD`", before, StringComparison.Ordinal);
+        Assert.Contains("the name of a PDF, PNG or JPEG file (ending in .pdf, .png, .jpg or .jpeg)", before, StringComparison.Ordinal);
+        Assert.Contains("still a problem that stops the load, naming the cell", before, StringComparison.Ordinal);
+        Assert.DoesNotContain("file still to come: the load goes ahead", before, StringComparison.Ordinal);
+        Assert.Contains("`Cache-Control: public, max-age=3600`", section, StringComparison.Ordinal);
+        Assert.Contains("`private, no-store`", section, StringComparison.Ordinal);
         Assert.Contains("public document may be a web link or a file", section, StringComparison.Ordinal);
         Assert.Contains("They download the documents from the passport.", section[section.IndexOf("### For readers", StringComparison.Ordinal)..], StringComparison.Ordinal);
     }

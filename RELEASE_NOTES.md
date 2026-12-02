@@ -10,7 +10,7 @@ Tag `new-app-v3.11`, on top of `new-app-v3.10`: public documents kept in the app
 - **Nothing to configure.** No new setting, no new collection and no new index. Public files go into the same bucket as the restricted documents (`dpp_files`), so the usual back-up holds them. **Take the back-up first, as always** (an earlier version can't open a database this one has written to).
 - **The bundle sets the proxy's upload limit.** `scripts/publish-elastic-beanstalk.ps1` puts `.platform/nginx/conf.d/upload-limits.conf` into the zip (`client_max_body_size 105M;`). Elastic Beanstalk's nginx allowed only 1 MB, and the Excel load sends up to 100 MB. Make the bundle with this version's script; the runbook's check 16 is the proof on the live site. A rule added in front of the site later (CloudFront, WAF) needs its own limit.
 - **Everything of `new-app-v3.9` and `new-app-v3.10` still applies** (the Core workbook with the EU's values loaded right after updating; the four `EU_REGISTRY_` settings all or none; the EU view at a passport's address). The runbook is brought up to this version.
-- **Old workbooks: one difference.** On a public document row, text that isn't a web address and was refused before (for example `TBD` or `to follow`) now counts as the name of a file still to come: the load goes ahead and lists it under "Documents still to come". Every web link in an old workbook loads as before.
+- **Old workbooks load as before.** On a public document row, a cell is a whole web address (https://) or the name of a PDF, PNG or JPEG file (ending in .pdf, .png, .jpg or .jpeg). Any other text (`TBD`, `to follow`, `scania.com`) is still a problem that stops the load, naming the cell, as at `new-app-v3.10`. Every web link in an old workbook loads as before.
 
 ### For the team
 
@@ -18,6 +18,7 @@ Tag `new-app-v3.11`, on top of `new-app-v3.10`: public documents kept in the app
 - **Which files:** a PDF, PNG or JPEG of up to 10 MB. A symbol drawn as SVG stays a web link or is converted to PNG. One load takes at most 40 files; the rest are listed under "Documents still to come" for a second load (a family with every public document as a file can need 41).
 - **The load check** shows "File …" for a file and "Web link …" for a link; a changed file marks the row "Changed" and gives each published battery that uses it a new version. A file that is unchanged (same SHA-256) is not stored again.
 - **Until a published passport uses a public file, it is the team's** (as for restricted files). The battery page's document check now covers the public files kept in the app too.
+- **Downloads are cached for visitors.** A public file a visitor may download is sent with `Cache-Control: public, max-age=3600`, an ETag (the file's SHA-256), 304 for a repeat request and range requests. Restricted files, and the team's reads of a public file that no published passport uses yet, stay `private, no-store`.
 - **The document address has the public read limit** (`EXTERNAL_API_READ_RATE_LIMIT_PER_WINDOW`, counted per client address), where it had none.
 - **A stored file name keeps only its own name** (what follows the last `/` or `\`); control characters, quotes and `* ? < > | :` become underscores. This also applies to new restricted uploads.
 
@@ -27,7 +28,7 @@ Tag `new-app-v3.11`, on top of `new-app-v3.10`: public documents kept in the app
 
 ### For readers
 
-- **They download the documents from the passport.** A public document kept in the app opens at the app's document address, without signing in, with the file's own type; the passport's data (both formats) carries that address, and the proofs hold. An earlier version of the passport still opens the file it was published with.
+- **They download the documents from the passport.** A public document kept in the app opens at the app's document address, without signing in, with the file's own type; the passport's data (both formats) carries that address, and the proofs hold. An earlier version of the passport still opens the file it was published with, and so does a passport that a newer one replaced.
 
 ## new-app-v3.10: the EU view at the battery's address, QR labels and print (2 Dec 2026)
 
