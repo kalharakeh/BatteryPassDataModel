@@ -876,8 +876,17 @@ public sealed partial class ProductDataLoader(
     /// starting with "www." is a mistyped address, never a file's name (the files are matched by their own name), so
     /// <see cref="PlanLink"/> says so.
     /// </summary>
+    /// <summary>
+    /// A public row names a file only when the cell ends as a document does (.pdf, .png, .jpg or .jpeg, in any case) and
+    /// isn't an address. Other text ("TBD", "scania.com") is a problem, as before files were allowed (D5 review, F4).
+    /// </summary>
     private static bool IsPublicFile(FilledCell? link) =>
-        link is { IsNone: false } && !WebAddress.IsWebAddress(link.Text) && !LooksLikeAnAddress(link.Text);
+        link is { IsNone: false } && !WebAddress.IsWebAddress(link.Text) && !LooksLikeAnAddress(link.Text) && EndsAsADocument(link.Text);
+
+    private static bool EndsAsADocument(string text) =>
+        DocumentEndings.Any(ending => text.TrimEnd().EndsWith(ending, StringComparison.OrdinalIgnoreCase));
+
+    private static readonly string[] DocumentEndings = [".pdf", ".png", ".jpg", ".jpeg"];
 
     private static bool LooksLikeAnAddress(string text) =>
         text.Contains('/', StringComparison.Ordinal) || text.TrimStart().StartsWith("www.", StringComparison.OrdinalIgnoreCase);
@@ -908,7 +917,7 @@ public sealed partial class ProductDataLoader(
         {
             if (!WebAddress.IsWebAddress(link.Text))
             {
-                plan.Problems.Add(link.Place.Problem($"{Clip(link.Text)} is neither a web link nor a file's name. Write the whole address, starting with https://, or the name of a file you send with this Excel"));
+                plan.Problems.Add(link.Place.Problem($"{Clip(link.Text)} is neither a web link nor a file's name. Write the whole address, starting with https://, or the name of a PDF, PNG or JPEG file you send with this Excel"));
                 return;
             }
 
@@ -1048,7 +1057,8 @@ public sealed partial class ProductDataLoader(
                     current is not null && string.Equals(current.FileName, upload.FileName, StringComparison.OrdinalIgnoreCase)
                         ? $"the file {upload.FileName} wasn't sent, so its new title or language isn't saved yet"
                         : $"the file {upload.FileName} wasn't sent",
-                    hasOne);
+                    hasOne,
+                    keptIsAWebLink: current is null && hasOne);
             }
 
             return;
@@ -1079,9 +1089,10 @@ public sealed partial class ProductDataLoader(
     }
 
     /// <summary>Notes a document that is still to come, with what that means for a passport (<see cref="PassportNeeds"/>).</summary>
-    private static void Pending(LoadPlan plan, RecordPlan record, DocumentField field, DocumentLine line, string missing, bool hasOne)
+    private static void Pending(LoadPlan plan, RecordPlan record, DocumentField field, DocumentLine line, string missing, bool hasOne, bool keptIsAWebLink = false)
     {
-        var meaning = hasOne ? "The document that is in the app stays until then."
+        var meaning = keptIsAWebLink ? "The web link that is there now stays until then."
+            : hasOne ? "The document that is in the app stays until then."
             : PassportNeeds.NeedOf(field.Attribute, record.AnswersAfter) switch
             {
                 Need.Required => "The passport of a real battery can't be published until it is there.",

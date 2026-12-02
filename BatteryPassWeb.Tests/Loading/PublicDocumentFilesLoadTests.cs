@@ -138,9 +138,15 @@ public sealed class PublicDocumentFilesLoadTests(MongoFixture mongo)
         Assert.Contains(check.Pending, pending => pending.Document == "EU declaration of conformity" && pending.Missing == "the file declaration.pdf wasn't sent");
     }
 
+    // D5 review, F4: only a name ending in .pdf, .png, .jpg or .jpeg is a file's name; other text is a problem, as at v3.10.
     [Theory]
-    [InlineData("www.sib-scania-eubp.eu/declaration.pdf", "www.sib-scania-eubp.eu/declaration.pdf is neither a web link nor a file's name. Write the whole address, starting with https://, or the name of a file you send with this Excel")]
-    [InlineData("declaration.txt", "declaration.txt: only PDF, PNG and JPEG files are accepted, recognised by their content")]
+    [InlineData("www.sib-scania-eubp.eu/declaration.pdf", "www.sib-scania-eubp.eu/declaration.pdf" + NeitherLinkNorFile)]
+    [InlineData("declaration.txt", "declaration.txt" + NeitherLinkNorFile)]
+    [InlineData("TBD", "TBD" + NeitherLinkNorFile)]
+    [InlineData("to follow", "to follow" + NeitherLinkNorFile)]
+    [InlineData("scania.com", "scania.com" + NeitherLinkNorFile)]
+    [InlineData("N.A.", "N.A." + NeitherLinkNorFile)]
+    [InlineData("declaration.PDF.zip", "declaration.PDF.zip" + NeitherLinkNorFile)]
     public async Task AWrongPublicRow_ShouldBeAProblem(string cell, string expected)
     {
         var rig = await EmptyAsync(mongo);
@@ -148,6 +154,41 @@ public sealed class PublicDocumentFilesLoadTests(MongoFixture mongo)
         var check = await rig.CheckAsync(WithDeclarationFile(cell), FilesWith(new SentFile("declaration.txt", "just words"u8.ToArray())));
 
         Assert.Contains($"Documents and links, EU declaration of conformity (Core800), File name or web link: {expected}", check.Texts());
+    }
+
+    /// <summary>D5 review, F4: a file still to come on a row that holds a web link says the link stays, not "the document in the app".</summary>
+    [Fact]
+    public async Task AFileStillToCome_ShouldSayWhatStays_TheWebLinkOrTheFile()
+    {
+        var rig = await EmptyAsync(mongo);
+        Assert.True((await rig.LoadAsync(WithDeclarationFile($"{Web}/core/declaration.pdf"))).Loaded);
+
+        var check = await rig.CheckAsync(WithDeclarationFile());
+
+        Assert.Contains(check.Pending, pending => pending.Document == "EU declaration of conformity" && pending.Meaning == "The web link that is there now stays until then.");
+
+        Assert.True((await rig.LoadAsync(WithDeclarationFile(), FilesWith(new SentFile("declaration.pdf", DocumentTesting.Pdf("first"))))).Loaded);
+        var later = await rig.CheckAsync(WithDeclarationFile("declaration-2.pdf"));
+
+        Assert.Contains(later.Pending, pending => pending.Document == "EU declaration of conformity" && pending.Meaning == "The document that is in the app stays until then.");
+    }
+
+    private const string NeitherLinkNorFile = " is neither a web link nor a file's name. Write the whole address, starting with https://, or the name of a PDF, PNG or JPEG file you send with this Excel";
+
+    /// <summary>A name with the right ending, in any case, is a file's name; a file of another type under it is refused by its content.</summary>
+    [Theory]
+    [InlineData("Declaration.PDF")]
+    [InlineData("symbol.Png")]
+    [InlineData("label.JPEG")]
+    [InlineData("photo.jpg")]
+    public async Task ANameEndingAsADocument_ShouldBeReadAsAFile(string cell)
+    {
+        var rig = await EmptyAsync(mongo);
+
+        var check = await rig.CheckAsync(WithDeclarationFile(cell));
+
+        Assert.Empty(check.Texts());
+        Assert.Contains(check.Pending, pending => pending.Document == "EU declaration of conformity" && pending.Missing == $"the file {cell} wasn't sent");
     }
 
     [Fact]
