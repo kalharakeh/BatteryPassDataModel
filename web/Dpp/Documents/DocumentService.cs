@@ -304,8 +304,9 @@ public sealed class DocumentService(
                     && (await store.GetAsync<BatteryModel>(batch.ModelId, cancellationToken))?.IsDemo == true);
 
         // Nothing unpublished leaves the team (J-6): until a published passport uses the record, its documents are the team's.
+        // A replaced (inactive) passport is still read by anyone, so it keeps its public files open (D5 review, F5).
         if (!reader.Roles.Contains(ReaderRole.Team)
-            && !await store.HasPublishedPackUsingAsync(modelId, batchId, packId, cancellationToken))
+            && !await store.HasPublishedPackUsingAsync(modelId, batchId, packId, cancellationToken, countReplaced: attribute.Audience == Audience.Public))
         {
             return false;
         }

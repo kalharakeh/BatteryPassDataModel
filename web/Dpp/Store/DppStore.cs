@@ -1476,12 +1476,14 @@ public sealed class DppStore
 
     /// <summary>
     /// True when a published passport is built from this model, batch or pack record, whether or not its pack has a
-    /// cluster. Until then the record's documents are the team's only (J-6).
+    /// cluster. Until then the record's documents are the team's only (J-6). With <paramref name="countReplaced"/>, a
+    /// passport a newer one replaced (inactive) counts too: anyone may still read it, so its public files stay open to
+    /// anyone (D5 review, F5).
     /// </summary>
-    public async Task<bool> HasPublishedPackUsingAsync(string? modelId = null, string? batchId = null, string? packId = null, CancellationToken cancellationToken = default) =>
-        (await FindPublishedPackIdsUsingAsync(modelId, batchId, packId, cancellationToken)).Count > 0;
+    public async Task<bool> HasPublishedPackUsingAsync(string? modelId = null, string? batchId = null, string? packId = null, CancellationToken cancellationToken = default, bool countReplaced = false) =>
+        (await FindPublishedPackIdsUsingAsync(modelId, batchId, packId, cancellationToken, countReplaced)).Count > 0;
 
-    private async Task<IReadOnlyList<string>> FindPublishedPackIdsUsingAsync(string? modelId, string? batchId, string? packId, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<string>> FindPublishedPackIdsUsingAsync(string? modelId, string? batchId, string? packId, CancellationToken cancellationToken, bool countReplaced = false)
     {
         if (_database is null)
         {
@@ -1501,7 +1503,8 @@ public sealed class DppStore
         // archived version or a passport a newer one replaced (inactive) doesn't.
         return await Collection<PassportVersion>()
             .Find(version => packIds.Contains(version.PackId)
-                && (version.DppStatus == DppStatuses.Active || version.DppStatus == DppStatuses.Invalid || version.DppStatus == DppStatuses.MarkedForDeletion))
+                && (version.DppStatus == DppStatuses.Active || version.DppStatus == DppStatuses.Invalid || version.DppStatus == DppStatuses.MarkedForDeletion
+                    || (countReplaced && version.DppStatus == DppStatuses.Inactive)))
             .Project(version => version.PackId)
             .ToListAsync(cancellationToken);
     }
