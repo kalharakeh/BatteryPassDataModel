@@ -101,8 +101,10 @@ public sealed class DocumentsForV36AndV37Tests
         var runbook = Read("docs", "aws-v3-cutover.md");
 
         Assert.Contains("`powershell -ExecutionPolicy Bypass -File .\\scripts\\publish-elastic-beanstalk.ps1`", runbook, StringComparison.Ordinal);
-        Assert.Contains("check out `new-app-v3.10`", runbook, StringComparison.Ordinal);
-        Assert.Contains("--version-label new-app-v3.10", runbook, StringComparison.Ordinal);
+        Assert.Contains("check out `new-app-v3.11`", runbook, StringComparison.Ordinal);
+        Assert.Contains("--version-label new-app-v3.11", runbook, StringComparison.Ordinal);
+        Assert.DoesNotContain("--version-label new-app-v3.10", runbook, StringComparison.Ordinal);
+        Assert.DoesNotContain("check out `new-app-v3.10`", runbook, StringComparison.Ordinal);
         Assert.DoesNotContain("--version-label new-app-v3.7", runbook, StringComparison.Ordinal);
         Assert.DoesNotContain("--version-label new-app-v3.5", runbook, StringComparison.Ordinal);
         Assert.DoesNotContain("check out `new-app-v3.5`", runbook, StringComparison.Ordinal);
