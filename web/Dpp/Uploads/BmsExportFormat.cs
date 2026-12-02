@@ -27,6 +27,17 @@ public sealed partial class BmsExportFormat : IUploadAdapter
     /// <summary>Why the export's production date isn't taken as #17 (decision 63).</summary>
     public static string ProductionDateCantBeRight(string produced) => $"the export's production date {produced} can't be right, so #17 is left as it is; type it";
 
+    /// <summary>
+    /// The owner's decision of 2 Dec 2026 (package ME): #17 taken from the export's own month, as the export has no
+    /// production date that can be used.
+    /// </summary>
+    public static string ManufacturingDateFromExport(string month) => $"{TakenFromTheExport}{month}, as the export has no production date that can be used; correct it on the battery's page before publishing if it's wrong";
+
+    /// <summary>True for the note <see cref="ManufacturingDateFromExport"/> gives.</summary>
+    public static bool TookTheExportsMonth(string note) => note.StartsWith(TakenFromTheExport, StringComparison.Ordinal);
+
+    private const string TakenFromTheExport = "the manufacturing date was taken from the export's date, ";
+
     public const string ChargingAboveZero = "the export's time spent charging in extreme temperatures is above zero and can't be split into above and below the boundary, so E3 and E4 are left as they are";
 
     public bool Reads(JsonObject file) => file["metadata"] is JsonObject metadata && metadata["mappingName"] is JsonValue;

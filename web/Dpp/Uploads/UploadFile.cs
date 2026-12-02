@@ -19,6 +19,10 @@ namespace BatteryPassWeb.Dpp.Uploads;
 /// <param name="FillOnly">Keys that only fill a battery without a value, left out silently otherwise (the export's #17).</param>
 /// <param name="Status">A status change or repair the entry asks for (step 5d); null for values only.</param>
 /// <param name="RemainingCapacityAh">The measured remaining capacity, kept as app data for the fade suggestion (J-11).</param>
+/// <param name="Derived">
+/// Fill-only values the file doesn't state but its adapter worked out (the export's month as #17, package ME), with what to
+/// say when one is used and when it isn't (null: nothing, and no "isn't used" note either).
+/// </param>
 public sealed record UploadEntry(
     int Number,
     string NamedAs,
@@ -29,7 +33,11 @@ public sealed record UploadEntry(
     IReadOnlyList<string>? Notes = null,
     IReadOnlyCollection<string>? FillOnly = null,
     decimal? RemainingCapacityAh = null,
-    UploadStatus? Status = null);
+    UploadStatus? Status = null,
+    IReadOnlyDictionary<string, DerivedFill>? Derived = null);
+
+/// <summary>What an upload says about a fill-only value its adapter worked out (package ME): when it is used, and when it isn't.</summary>
+public sealed record DerivedFill(string Used, string? Unused);
 
 /// <summary>
 /// A status change in an upload entry (design 8.2, decision 35 Q20): what happened, and for a repair its day
