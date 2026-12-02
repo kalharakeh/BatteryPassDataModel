@@ -119,6 +119,20 @@ public sealed class DppLinks(IOptions<BatteryPassOptions> options)
 
     public string DocumentUrl(string documentId) => $"{Base}/dpp/documents/{Uri.EscapeDataString(documentId)}";
 
+    /// <summary>
+    /// The document ID a link value's address names (…/dpp/documents/{id}); null for any other value. The caller checks
+    /// that the document belongs to the record and attribute it expects.
+    /// </summary>
+    public static string? DocumentIdOf(JsonNode? value)
+    {
+        const string marker = "/dpp/documents/";
+        var url = value is JsonObject link && link["url"] is JsonValue address && address.TryGetValue<string>(out var text) ? text : null;
+        var at = url?.LastIndexOf(marker, StringComparison.Ordinal) ?? -1;
+        return at < 0 || url![(at + marker.Length)..] is not { Length: > 0 } rest || rest.Contains('/', StringComparison.Ordinal)
+            ? null
+            : Uri.UnescapeDataString(rest);
+    }
+
     public string AccidentPageUrl(string packId) => $"{Base}/dpp/packs/{Uri.EscapeDataString(packId)}/accidents";
 
     /// <summary>

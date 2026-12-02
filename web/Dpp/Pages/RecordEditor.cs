@@ -102,6 +102,12 @@ public sealed record EditorField(
     /// <summary>For a document field without an uploaded file in the app: the link its stored value points to.</summary>
     public string? StoredLink { get; init; }
 
+    /// <summary>
+    /// A document of a model or batch whose file may be uploaded here: a restricted one always, a public one beside its
+    /// web link (decision 101).
+    /// </summary>
+    public bool TakesAFile { get; init; }
+
     /// <summary>The model's answers to its three questions (R01), which decide whether a conditional value is needed.</summary>
     public ModelAnswers Answers { get; init; } = ModelAnswers.NotAnswered;
 
@@ -485,9 +491,11 @@ public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, Dp
 
             // Rows show the stored ones plus one blank row to add another; as typed, exactly the rows that were posted.
             var rows = typed ? post!.Rows.GetValueOrDefault(attribute.Property) : FormValues.RowCount(value) + 1;
+            var takesAFile = form.Kind == FormKind.Upload
+                || (kind is TargetKind.Model or TargetKind.Batch && DppLinks.PublicDocumentProperties.Contains(attribute.Property));
             var document = form.Kind == FormKind.Upload
                 ? (await documents.ListAsync(kind, id, attribute.Property, cancellationToken)).FirstOrDefault()
-                : null;
+                : takesAFile ? await LinkedFileAsync(kind, id, attribute.Property, value, cancellationToken) : null;
             var refusal = refusals?.GetValueOrDefault(attribute.Property);
             fields.Add(new EditorField(form, texts, rows, refusal?.Text, document, value is not null)
             {
@@ -496,6 +504,7 @@ public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, Dp
                 OnABattery = kind == TargetKind.Pack,
                 Lacking = PassportNeeds.Lacking(attribute, value),
                 StoredLink = form.Kind == FormKind.Upload && value?["url"] is JsonValue url && url.TryGetValue<string>(out var link) ? link : null,
+                TakesAFile = takesAFile,
             });
         }
 
@@ -609,6 +618,17 @@ public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, Dp
             .OrderBy(passport => passport.SerialNumber, StringComparer.Ordinal)
             .ToArray();
     }
+
+    /// <summary>
+    /// The uploaded file a public document's value links (decision 101): a document of this record and attribute. Null
+    /// for a web link elsewhere, or an address of another record's file.
+    /// </summary>
+    private async Task<DppDocument?> LinkedFileAsync(TargetKind kind, string id, string property, JsonNode? value, CancellationToken cancellationToken) =>
+        DppLinks.DocumentIdOf(value) is { } documentId
+        && await documents.GetAsync(documentId, cancellationToken) is { } document
+        && document.OwnerKind == kind && document.OwnerId == id && document.Property == property
+            ? document
+            : null;
 
     private static IEnumerable<string> FieldNames(AttributeForm form, int rows) => form.Kind switch
     {
