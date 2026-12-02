@@ -19,26 +19,7 @@ public sealed class DocumentsForV312Tests
         return text[from..to];
     }
 
-    [Fact]
-    public void TheRunbook_ShouldNameNewAppV312_EverywhereItNamesTheVersionToDeploy()
-    {
-        var runbook = Read("docs", "aws-v3-cutover.md");
-
-        Assert.Contains("brought up to `new-app-v3.12`", runbook, StringComparison.Ordinal);
-        Assert.Contains("**New app:** the tag `new-app-v3.12`", runbook, StringComparison.Ordinal);
-        Assert.Contains("then `new-app-v3.6` to `new-app-v3.12`", runbook, StringComparison.Ordinal);
-        Assert.Contains("the tag `new-app-v3.12` on the go-live commit", runbook, StringComparison.Ordinal);
-        Assert.Contains("check out `new-app-v3.12`", runbook, StringComparison.Ordinal);
-        Assert.Contains("Upload, label `new-app-v3.12`", runbook, StringComparison.Ordinal);
-        Assert.Contains("--version-label new-app-v3.12", runbook, StringComparison.Ordinal);
-        Assert.Contains("running version is `new-app-v3.12`", runbook, StringComparison.Ordinal);
-        Assert.Contains("update both to `new-app-v3.12`", runbook, StringComparison.Ordinal);
-        Assert.Contains("the new app: the tag `new-app-v3.12` on `origin`", runbook, StringComparison.Ordinal);
-        foreach (var old in new[] { "brought up to `new-app-v3.11`", "**New app:** the tag `new-app-v3.11`", "check out `new-app-v3.11`", "--version-label new-app-v3.11", "running version is `new-app-v3.11`", "update both to `new-app-v3.11`", "Upload, label `new-app-v3.11`" })
-        {
-            Assert.DoesNotContain(old, runbook, StringComparison.Ordinal);
-        }
-    }
+    // The version to deploy moved on to new-app-v3.13 (package ME): DocumentsForV313Tests pins it.
 
     [Fact]
     public void TheRunbook_ShouldSayAFileIsStoredOnce_AndThatAnEarlierVersionMustNotRunOnTheDatabaseAfterIt()
