@@ -242,6 +242,7 @@ For each account, open the Registry and DEMO-C7M-0001's detail page.
 - no Purchaser, Live values or Modules tab;
 - `/help` shows "What your account adds", naming exactly these values;
 - a restricted document (e.g. the dismantling manual) downloads only for the roles whose tab lists it.
+- a public document kept in the app downloads for anyone once the battery is published; before that, only for the team.
 
 ## 7. The API
 
@@ -285,6 +286,8 @@ The team's own account, on a site with `ENABLE_DEMO_DATA=false`. Trial batteries
    **Expected:** "Nothing to load". Change one cell: the check shows that one change.
 6. **A missing document.** Leave one named file out.
    **Expected:** it is listed under "Documents still to come" and doesn't stop the load.
+   **A public document as a file.** On "Documents and links", write the name of a PDF in the EU declaration of conformity row and send the file with the workbook.
+   **Expected:** the check shows "File … (a PDF, …)" for that row and "Web link …" for the link rows. After publishing a battery, a visitor opens the declaration from the public page without logging in. Text such as `TBD` in a public row is listed under "Documents still to come" and doesn't stop the load.
 7. **The model's serial number format.** It comes with the workbook's load; open a model's page and see it (or set it there, for example `VPC8C05s-#####`). In the workbook, change one model's format and check: the check shows the old and the new format and how many batteries don't fit. Then, on Battery IDs, release `VPC8C05s-00001`, then `VPC8C05S-00001`, then a serial of another model.
    **Expected:** the first is released with its small letter; the second is refused as the same serial number; the third is refused and the format is named.
    In the same check: two columns with one heading, or a filled column without a heading, are each a problem line; a later model's empty recycled-content share is marked "taken from Core800" (write `none` if it has none); with a published battery on the family, a block "Published passports change" says how many new versions the load gives.
@@ -311,6 +314,8 @@ The team's own account, on a site with `ENABLE_DEMO_DATA=false`. Trial batteries
     **Expected:** it says whether the passport as the EU registry reads it passes the EU's checks, and what it lacks if not.
 18. **The EU registry's token** (only where the four `EU_REGISTRY_` settings are set, with a token from the project owner). Ask a battery's address for data with `Authorization: Bearer <token>`; then with an expired token, and with an API token.
     **Expected:** the valid token gets the four EU views in one object; the expired one gets 401; the API token gets 401. Nobody gets the public part by mistake.
+19. **A public document uploaded on a page.** On a batch's page, the EU declaration of conformity field: "Upload a new file" with a small PDF. Then try an SVG, and a file over 10 MB.
+    **Expected:** the page says the file is uploaded and shows the app's address, the file's name, size and who uploaded it, with "Open the file". The SVG and the large file are refused with a reason. Publish a battery of that batch (or give a published one a new version) and open the public page in a private window, not logged in: the declaration opens from its link. The same address opened before a published passport uses it asks for a log-in.
 
 ## Report
 
