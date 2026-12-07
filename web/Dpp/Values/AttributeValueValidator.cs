@@ -116,6 +116,17 @@ public sealed partial class AttributeValueValidator(OfficialSchemas schemas)
             }
         }
 
+        // The manufacturing date (#17): a month from 2015-01 to this month, the same range as a correction's and the battery
+        // system export's (landing A, 7 Dec 2026: a draft took 2099-01 and 2014-12). Checked wherever #17 is typed or sent.
+        if (attribute.Number == 17 && value is JsonValue produced && produced.TryGetValue<string>(out var month) && YearMonth().IsMatch(month))
+        {
+            var thisMonth = DateTime.UtcNow.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+            if (string.CompareOrdinal(month, Uploads.BmsExportFormat.EarliestProductionMonth) < 0 || string.CompareOrdinal(month, thisMonth) > 0)
+            {
+                yield return new SchemaIssue(string.Empty, $"range: must be a month from {Uploads.BmsExportFormat.EarliestProductionMonth} to {thisMonth}");
+            }
+        }
+
         // The schema allows two units for these; the catalogue fixes one for this battery category.
         (string? UnitProperty, string? Unit) fixedUnit = attribute.Number switch
         {
