@@ -167,6 +167,7 @@ public sealed class SavePipeline(
         if (changes.Target == TargetKind.Pack)
         {
             evaluation = await CheckPackRulesAsync(changes.TargetId, evaluation, statusChange && !target.Values.ContainsKey(AddedByCorrection), statusChange && correctsDate, cancellationToken);
+            evaluation = NoteSmallerHistograms(evaluation, target.Values);
         }
         else if (changes.Target == TargetKind.Batch)
         {
@@ -455,6 +456,21 @@ public sealed class SavePipeline(
 
         return results is null ? evaluation : new Evaluation(results, accepted!);
     }
+
+    /// <summary>
+    /// Package HI: a histogram (E21, E22) only grows, so one whose total is smaller than the stored one's is saved as
+    /// received, with "smaller than before: reset?" beside it in the change log and the upload's check.
+    /// </summary>
+    private static Evaluation NoteSmallerHistograms(Evaluation evaluation, IReadOnlyDictionary<string, AttributeValue> stored) =>
+        evaluation with
+        {
+            Results = evaluation.Results
+                .Select(result => result.Outcome == KeyOutcome.Saved && Histograms.Of(result.Key) is { } histogram
+                    && Histograms.IsSmallerThanBefore(histogram, stored.GetValueOrDefault(result.Key)?.Value, evaluation.Accepted.GetValueOrDefault(result.Key))
+                        ? result with { Message = Histograms.SmallerThanBefore }
+                        : result)
+                .ToArray(),
+        };
 
     /// <summary>A batch's label (E8) is refused when another batch of the same model has it (O4).</summary>
     private async Task<Evaluation> CheckBatchRulesAsync(string batchId, Evaluation evaluation, CancellationToken cancellationToken)

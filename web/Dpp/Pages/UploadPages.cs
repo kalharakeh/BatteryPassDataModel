@@ -319,6 +319,8 @@ public sealed class UploadPages(UploadService uploads, AttributeForms forms, Att
             var sent = value.Sent is null ? null : JsonNode.Parse(value.Sent);
             var result = value.Kept && value.Outcome == KeyOutcome.Saved ? "Kept: the battery's current value" : value.Outcome switch
             {
+                // A saved value with a note: a histogram smaller than the stored one (package HI, "smaller than before: reset?").
+                KeyOutcome.Saved when !string.IsNullOrEmpty(value.Message) => $"{(preview ? "Will be saved" : "Saved")} ({value.Message})",
                 KeyOutcome.Saved => preview ? "Will be saved" : "Saved",
                 KeyOutcome.KeptEmpty => "Kept: empty in the file",
                 KeyOutcome.Ignored => "Ignored: not in the attribute list",

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using BatteryPassWeb.Dpp.Catalog;
 using BatteryPassWeb.Dpp.Pages;
 using BatteryPassWeb.Dpp.Store;
 
@@ -121,6 +122,25 @@ public sealed partial class BmsExportFormat : IUploadAdapter
             else
             {
                 notes.Add(ChargingAboveZero);
+            }
+        }
+
+        // E21 and E22 (package HI): the two histograms, kept as received, one number per band. A list of the wrong length
+        // or with a number below zero is left out with a note, as a state of charge that isn't a percentage is.
+        foreach (var histogram in Histograms.All)
+        {
+            if (exportValues[histogram.ExportName]?["raw"] is not { } raw)
+            {
+                continue;
+            }
+
+            if (Histograms.Problem(histogram, raw) is { } wrong)
+            {
+                notes.Add($"the export's {histogram.What} {wrong}, so {AttributeCatalog.FindByProperty(histogram.Property)!.Label} is left as it is");
+            }
+            else
+            {
+                values[histogram.Property] = raw.DeepClone();
             }
         }
 

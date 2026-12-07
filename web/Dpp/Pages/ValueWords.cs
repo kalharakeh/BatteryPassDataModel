@@ -63,6 +63,14 @@ public static class ValueWords
             return TemperatureInformationLines(value);
         }
 
+        // E21, E22 (package HI): one short line, the time in all; the Live values tab draws the bands as bars.
+        if (Histograms.Of(form.Attribute.Property) is { } histogram)
+        {
+            return Histograms.SecondsPerBand(histogram, value) is { } seconds
+                ? [new ValueLine(null, $"{Histograms.HoursWords(seconds.Sum())} in {seconds.Count} bands")]
+                : [];
+        }
+
         // A code from the schema's lists in words: the passport status (#2, "Active"), the battery category (#20) and the
         // battery status (#22, "Re-used"), as the badges say them (redesign R5 and R6). The passport keeps the schema's
         // code; the schema holds each in a small object, e.g. { "dppStatusValue": "active" }.

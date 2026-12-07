@@ -23,8 +23,8 @@ public sealed class BatteryApiTests(MongoFixture mongo)
     public void TheLiveValues_ShouldBeTheCataloguesLiveSetThatABatterySystemFeeds()
     {
         // #87 is made from E1–E4, so a battery system doesn't send it (package T87).
-        Assert.Equal(["#63", "#83", "E1", "E2", "E3", "E4"], BatteryApi.LiveSet.Select(attribute => attribute.Label));
-        Assert.Equal("#63, #83, E1, E2, E3 and E4", BatteryApi.LiveSetWords);
+        Assert.Equal(["#63", "#83", "E1", "E2", "E3", "E4", "E21", "E22"], BatteryApi.LiveSet.Select(attribute => attribute.Label)); // E21, E22: package HI
+        Assert.Equal("#63, #83, E1, E2, E3, E4, E21 and E22", BatteryApi.LiveSetWords);
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public sealed class BatteryApiTests(MongoFixture mongo)
             ["stateOfChargeSoC:Saved", "temperatureInformation:Rejected", "timeSpentInExtremeTemperaturesAboveBoundary:Saved", "batteryStatus:Rejected", "ipAddress:Ignored"],
             result.Keys.Select(key => $"{key.Key}:{key.Outcome}"));
         Assert.Equal(AttributeCatalog.TemperatureInformationRefusal, result.Keys[1].Message); // made from E1–E4 (T87)
-        Assert.Equal("#22 is not a live value; this call takes #63, #83, E1, E2, E3 and E4", result.Keys[3].Message);
+        Assert.Equal("#22 is not a live value; this call takes #63, #83, E1, E2, E3, E4, E21 and E22", result.Keys[3].Message);
         var stored = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values;
         Assert.Equal(64, stored["stateOfChargeSoC"].Value!["percentageValue"]!.GetValue<int>());
         Assert.Equal(measured, stored["stateOfChargeSoC"].GeneratedAtUtc);

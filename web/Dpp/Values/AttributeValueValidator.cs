@@ -19,7 +19,13 @@ public sealed partial class AttributeValueValidator(OfficialSchemas schemas)
         ArgumentNullException.ThrowIfNull(attribute);
         if (ExtensionKinds.Of(attribute) is { } kind)
         {
-            return (kind == ExtensionKind.Minutes ? ExtensionIssues(value) : EuValueIssues(kind, value)).ToArray();
+            return kind switch
+            {
+                ExtensionKind.Minutes => ExtensionIssues(value).ToArray(),
+                // E21, E22 (package HI): as many numbers as the assumed bands, none below zero.
+                ExtensionKind.Histogram => Histograms.Problem(Histograms.Of(attribute.Property)!, value) is { } problem ? [new SchemaIssue(string.Empty, problem)] : [],
+                _ => EuValueIssues(kind, value).ToArray(),
+            };
         }
 
         var issues = schemas.CheckProperty(attribute.Section, attribute.Property, value);

@@ -173,8 +173,21 @@ public static class AttributeCatalog
         .. EndOfLifeTexts.Select((text, index) => new AttributeDefinition(1011 + index, text.Name, Circularity, text.Property, L.Model, A.Public, G.None, E.Team, C.Fixed, null, R.Mandatory, true, $"E{11 + index}")),
     ];
 
-    /// <summary>The values added beyond the file: the temperature times (E1–E4), then the EU's values (E5 on).</summary>
-    public static IReadOnlyList<AttributeDefinition> Extensions { get; } = [.. TemperatureTimes, .. EuValues];
+    /// <summary>
+    /// Package HI (the owner's decision of 7 Dec 2026): the time the battery spent at each temperature and at each state
+    /// of charge, which the EU's passport shows (its <c>environmentalConditionHistogramSet</c> and
+    /// <c>stateOfChargeHistogram</c>). Live pack values from the battery system's export, kept as received, one number of
+    /// seconds per band; the bands are assumed in <see cref="Histograms"/> until the export team confirms. Seen by
+    /// readers of the battery's own data, as the EU's restricted view; nobody types them, and they never block publishing.
+    /// </summary>
+    public static IReadOnlyList<AttributeDefinition> HistogramValues { get; } =
+    [
+        new(1021, "Time at each temperature", Performance, Histograms.TemperatureProperty, L.Pack, A.Purchaser, G.None, Live, C.Live, Histograms.Unit, R.Conditional, false, "E21"),
+        new(1022, "Time at each state of charge", Performance, Histograms.StateOfChargeProperty, L.Pack, A.Purchaser, G.None, Live, C.Live, Histograms.Unit, R.Conditional, false, "E22"),
+    ];
+
+    /// <summary>The values added beyond the file: the temperature times (E1–E4), the EU's values (E5–E20), then the histograms (E21, E22).</summary>
+    public static IReadOnlyList<AttributeDefinition> Extensions { get; } = [.. TemperatureTimes, .. EuValues, .. HistogramValues];
 
     /// <summary>Every attribute the app keeps: the file's, then the extensions.</summary>
     public static IReadOnlyList<AttributeDefinition> All { get; } = [.. FileAttributes, .. Extensions];

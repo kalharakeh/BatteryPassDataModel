@@ -94,6 +94,8 @@ public sealed class PassportFilterTests
             seed.Sources.Pack.Values[extension.Property] = DppStoreTesting.Value(JsonValue.Create(3600));
         }
 
+        HistogramsTests.WithStoredHistograms(seed.Sources); // E21, E22 (package HI)
+
         return PassportAssembler.Assemble(seed.Sources, seed.Header);
     }
 

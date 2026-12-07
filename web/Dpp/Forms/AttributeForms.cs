@@ -149,6 +149,8 @@ public sealed class AttributeForms
         {
             // A whole number of minutes, shown as "minutes" (the catalogue's unit is "min").
             ExtensionKind.Minutes => new FormInput(string.Empty, attribute.Name, InputKind.Integer, false, [], "minutes"),
+            // E21, E22 (package HI): read from the battery system's export, never typed; the pages draw it (ValueWords, LiveTrends).
+            ExtensionKind.Histogram => new FormInput(string.Empty, attribute.Name, InputKind.Lines, false, [], "s", Hint: "Seconds in each band, from the battery system's export."),
             ExtensionKind.Country => new FormInput(string.Empty, attribute.Name, InputKind.Select, required, Countries.Codes, OptionWords: Countries.Names),
             ExtensionKind.LanguageText => new FormInput(string.Empty, attribute.Name, InputKind.LanguageText, required, [], Hint: ExtensionHints.GetValueOrDefault(attribute.Property)),
             ExtensionKind.Codes => new FormInput(string.Empty, attribute.Name, InputKind.Choices, required, [.. EuCodeLists.ChemicalSymbols.Keys], Hint: ExtensionHints.GetValueOrDefault(attribute.Property), OptionWords: EuCodeLists.ChemicalSymbols),

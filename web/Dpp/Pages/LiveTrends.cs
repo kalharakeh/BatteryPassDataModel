@@ -14,6 +14,12 @@ namespace BatteryPassWeb.Dpp.Pages;
 /// <param name="WeekEndUtc">The end of the week the charts show: now, or the battery's last reading when that is older (R7).</param>
 public sealed record LiveTab(IReadOnlyList<ShownValue> Latest, IReadOnlyList<LiveHistoryEntry> History, DateTime? WeekEndUtc = null);
 
+/// <summary>One band of a histogram on the Live values tab: its name, its bar's width (the longest band's is 100) and its time in hours.</summary>
+public sealed record HistogramBar(string Label, decimal Width, string Hours);
+
+/// <summary>A histogram on the Live values tab (package HI): its title, one bar per band, the time in all and when it was measured.</summary>
+public sealed record HistogramChart(string Property, string Title, IReadOnlyList<HistogramBar> Bars, string Total, string Note);
+
 /// <summary>One reading of a tile's trend line: when it was measured, and the value.</summary>
 public sealed record TrendPoint(DateTime AtUtc, decimal Value);
 
@@ -151,6 +157,7 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
         var order = AttributeCatalog.All.Select((attribute, index) => (attribute.Number, index)).ToDictionary(pair => pair.Number, pair => pair.index);
         return history
             .Where(entry => entry.Attribute.Property != AttributeCatalog.TemperatureInformation) // old °C readings: listed, not charted (T87 review, 2)
+            .Where(entry => !Catalog.Histograms.IsHistogram(entry.Attribute.Property)) // drawn as bars, not as a line (package HI)
             .GroupBy(entry => entry.Attribute.Number)
             .OrderBy(group => order.GetValueOrDefault(group.Key, int.MaxValue))
             .Select(group =>
@@ -198,7 +205,7 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
             .ToDictionary(chart => chart.Property, StringComparer.Ordinal);
         var order = AttributeCatalog.All.Select((attribute, index) => (attribute.Number, index)).ToDictionary(pair => pair.Number, pair => pair.index);
         return latest
-            .Where(value => value.Attribute.Change == ChangeRule.Live)
+            .Where(value => value.Attribute.Change == ChangeRule.Live && !Catalog.Histograms.IsHistogram(value.Attribute.Property)) // bars of their own (package HI)
             .SelectMany(TimesApart)
             .OrderBy(value => order.GetValueOrDefault(value.Attribute.Number, int.MaxValue))
             .Select(value =>
@@ -241,6 +248,33 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
             .Select((part, index) => (part.Time, Line: value.Lines.FirstOrDefault(line => line.Label == $"{part.Time.Label} {part.Time.Name}"), Origin: value.PartOrigins is { } origins ? origins[index] : value.Origin))
             .Where(part => part.Line is not null)
             .Select(part => new ShownValue(part.Time, [part.Line! with { Label = null }], part.Origin));
+    }
+
+    /// <summary>
+    /// The Live values tab's histograms (package HI): E21 and E22 as this reader may see them (<paramref name="latest"/>,
+    /// from their passport tabs), each band a plain bar as long as its time beside the longest band's, with its time in
+    /// hours. The bands are the ones assumed in <see cref="Catalog.Histograms"/>.
+    /// </summary>
+    public static IReadOnlyList<HistogramChart> Histograms(IReadOnlyList<ShownValue> latest)
+    {
+        ArgumentNullException.ThrowIfNull(latest);
+        return Catalog.Histograms.All
+            .Select(shape => (Shape: shape, Value: latest.FirstOrDefault(value => value.Attribute.Property == shape.Property)))
+            .Where(pair => pair.Value?.Histogram is { } seconds && seconds.Count == pair.Shape.Bands.Count)
+            .Select(pair =>
+            {
+                var seconds = pair.Value!.Histogram!;
+                var longest = seconds.Max();
+                var bars = pair.Shape.Bands
+                    .Select((band, index) => new HistogramBar(band.Label, longest == 0 ? 0 : Math.Round(seconds[index] / longest * 100, 2), Catalog.Histograms.HoursWords(seconds[index])))
+                    .ToArray();
+                var attribute = pair.Value.Attribute;
+                var note = pair.Value.Origin is { } origin
+                    ? $"{(origin.Measured ? "Measured" : "Entered")} {ValueWords.Time(origin.GeneratedAtUtc)} · {PassportPages.SourceWord(origin.Source)}"
+                    : "When it was measured isn't known";
+                return new HistogramChart(attribute.Property, $"{attribute.Label} {attribute.Name}", bars, $"{Catalog.Histograms.HoursWords(seconds.Sum())} in all", note);
+            })
+            .ToArray();
     }
 
     public async Task<IReadOnlyList<LiveTile>> TilesAsync(BatteryPack pack, BatteryModel model, CancellationToken cancellationToken = default)

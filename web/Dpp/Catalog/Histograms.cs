@@ -1,0 +1,127 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace BatteryPassWeb.Dpp.Catalog;
+
+/// <summary>One band of a histogram: its number (from 1), its edges and how the pages name it.</summary>
+/// <param name="Lower">The lower edge, inclusive. For the first temperature band, which holds everything colder, the nominal edge the EU view sends.</param>
+/// <param name="Upper">The upper edge, exclusive except for the last state-of-charge band. For the last temperature band, which holds everything warmer, the nominal edge.</param>
+public sealed record HistogramBand(int Number, decimal Lower, decimal Upper, string Label);
+
+/// <summary>One of the two histograms the battery system's export carries: its catalogue property, its export name and its bands.</summary>
+/// <param name="What">The histogram in words, for messages: "temperature histogram".</param>
+/// <param name="BandUnit">The unit of the band edges as the EU's list names it: degreeCelsius or percent.</param>
+public sealed record HistogramShape(string Property, string ExportName, string What, string BandUnit, IReadOnlyList<HistogramBand> Bands);
+
+/// <summary>
+/// The two histograms (package HI): the time a battery spent at each temperature and at each state of charge, which the
+/// EU's passport shows from February 2027. The battery system's export carries both as plain lists of numbers; what the
+/// numbers mean is ASSUMED here until the export team confirms (the owner's decision of 7 Dec 2026). Every assumption is
+/// in this one class, so their answer changes this file and its tests only. The app stores the lists as received, so a
+/// new band table needs no change to stored data.
+/// <list type="number">
+/// <item>Temperature, 24 bands of 5 °C from −40 °C to +80 °C: band 1 = everything below −35 °C, bands 2–23 = [−35, −30) … [70, 75), band 24 = 75 °C and above. Lower edge inclusive.</item>
+/// <item>State of charge, 20 bands of 5 %: [0, 5) … [90, 95), and band 20 = [95, 100] (100 % falls in the last band).</item>
+/// <item>Unit: seconds spent in each band, counted from the battery's first use, never reset. A newer export replaces the older histogram (it's cumulative); an export whose totals are smaller than the stored ones is kept as received but noted in the audit line ("smaller than before: reset?").</item>
+/// <item>Every Core (Core800, Core800s, Core700) sends them from mapping BMS2_ACO 01.32.07 on; a battery without them simply has no histograms (never a publish blocker).</item>
+/// </list>
+/// </summary>
+public static class Histograms
+{
+    /// <summary>The temperature histogram's property, in the catalogue and in the export (E21).</summary>
+    public const string TemperatureProperty = "temperatureHistogram";
+
+    /// <summary>The state-of-charge histogram's property, in the catalogue and in the export (E22).</summary>
+    public const string StateOfChargeProperty = "stateOfChargeHistogram";
+
+    /// <summary>Assumption 3: the unit of the numbers, seconds spent in each band.</summary>
+    public const string Unit = "s";
+
+    /// <summary>Assumption 3: what the change log says beside a histogram whose total is smaller than the stored one's.</summary>
+    public const string SmallerThanBefore = "smaller than before: reset?";
+
+    private const decimal SecondsPerHour = 3600m;
+
+    /// <summary>Assumption 1: 24 bands of 5 °C, the first open below −35 °C and the last open from 75 °C.</summary>
+    public static HistogramShape Temperature { get; } = new(
+        TemperatureProperty,
+        "temperatureHistogram",
+        "temperature histogram",
+        "degreeCelsius",
+        Enumerable.Range(0, 24).Select(index =>
+        {
+            var lower = -40m + (5 * index);
+            var label = index switch
+            {
+                0 => "Below −35 °C",
+                23 => "75 °C and above",
+                _ => $"{Degrees(lower)} to {Degrees(lower + 5)} °C",
+            };
+            return new HistogramBand(index + 1, lower, lower + 5, label);
+        }).ToArray());
+
+    /// <summary>Assumption 2: 20 bands of 5 %, the last one holding 100 %.</summary>
+    public static HistogramShape StateOfCharge { get; } = new(
+        StateOfChargeProperty,
+        "stateOfChargeHistogram",
+        "state-of-charge histogram",
+        "percent",
+        Enumerable.Range(0, 20).Select(index => new HistogramBand(index + 1, 5m * index, (5m * index) + 5, $"{5 * index}–{(5 * index) + 5} %")).ToArray());
+
+    /// <summary>Both histograms, temperature first.</summary>
+    public static IReadOnlyList<HistogramShape> All { get; } = [Temperature, StateOfCharge];
+
+    /// <summary>The histogram of this catalogue property; null for any other property.</summary>
+    public static HistogramShape? Of(string? property) => All.FirstOrDefault(shape => shape.Property == property);
+
+    /// <summary>Whether the property is one of the two histograms.</summary>
+    public static bool IsHistogram(string? property) => Of(property) is not null;
+
+    /// <summary>
+    /// Why a stored or sent value isn't a histogram of this shape: not a list of numbers, the wrong count, or a number
+    /// below zero; null when it is one.
+    /// </summary>
+    public static string? Problem(HistogramShape shape, JsonNode? value)
+    {
+        ArgumentNullException.ThrowIfNull(shape);
+        if (value is not JsonArray numbers || numbers.Any(number => Seconds(number) is null))
+        {
+            return $"must be a list of {shape.Bands.Count} numbers";
+        }
+
+        if (numbers.Count != shape.Bands.Count)
+        {
+            return $"has {numbers.Count} numbers, not {shape.Bands.Count}";
+        }
+
+        return numbers.Any(number => Seconds(number) < 0) ? "has a number below zero" : null;
+    }
+
+    /// <summary>The seconds in each band, in band order; null when the value isn't a histogram of this shape.</summary>
+    public static IReadOnlyList<decimal>? SecondsPerBand(HistogramShape shape, JsonNode? value) =>
+        Problem(shape, value) is null ? ((JsonArray)value!).Select(number => Seconds(number)!.Value).ToArray() : null;
+
+    /// <summary>Assumption 3: seconds as hours, unrounded (the EU view sends them so).</summary>
+    public static decimal Hours(decimal seconds) => seconds / SecondsPerHour;
+
+    /// <summary>Hours with one decimal, as the pages show them: "1,234.5 h".</summary>
+    public static string HoursWords(decimal seconds) =>
+        $"{Math.Round(Hours(seconds), 1, MidpointRounding.AwayFromZero).ToString("#,0.0", CultureInfo.InvariantCulture)} h";
+
+    /// <summary>
+    /// Assumption 3: the histograms only grow, so a new one whose total is smaller than the stored one's may mean the
+    /// battery system was reset. False when either isn't a histogram of this shape.
+    /// </summary>
+    public static bool IsSmallerThanBefore(HistogramShape shape, JsonNode? before, JsonNode? after) =>
+        SecondsPerBand(shape, before) is { } old && SecondsPerBand(shape, after) is { } now && now.Sum() < old.Sum();
+
+    private static decimal? Seconds(JsonNode? number) =>
+        number is JsonValue value && value.GetValueKind() == JsonValueKind.Number
+            && decimal.TryParse(value.ToJsonString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)
+            ? seconds
+            : null;
+
+    private static string Degrees(decimal celsius) =>
+        celsius < 0 ? $"−{(-celsius).ToString(CultureInfo.InvariantCulture)}" : celsius.ToString(CultureInfo.InvariantCulture);
+}

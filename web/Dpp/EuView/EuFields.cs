@@ -14,14 +14,14 @@ public sealed record EuField(string Name, EuViewName? View, bool Required, IRead
 /// <summary>
 /// The EU view's fields (decision 94, package R2): every field the EU's IND schemas name that the app fills, in the EU's
 /// order, with where its value comes from. One table: the mapper, the battery page's "what the EU view lacks" and the
-/// report's table all come from it. Fields the app has no value for (the SBESS values, the histograms, the discharge
-/// C-rate) aren't listed, so they are never sent.
+/// report's table all come from it. Fields the app has no value for (the SBESS values, the discharge C-rate) aren't
+/// listed, so they are never sent. The histograms come from the battery system's export (package HI).
 /// </summary>
 public static class EuFields
 {
     public const string ContentSpecificationIds = "contentSpecificationIds";
 
-    private const int City = 1005, Region = 1006, Country = 1007, BatchLabel = 1008, Symbols = 1009, IdleTest = 1010;
+    private const int City = 1005, Region = 1006, Country = 1007, BatchLabel = 1008, Symbols = 1009, IdleTest = 1010, TemperatureHistogram = 1021, ChargeHistogram = 1022;
 
     private static readonly EuViewName Pub = EuViewName.Pub, Res1 = EuViewName.Res1, Res2 = EuViewName.Res2, Res3 = EuViewName.Res3;
 
@@ -87,6 +87,8 @@ public static class EuFields
         new("numberOfChargingCycles", Res3, false, [83], "Charging cycles", Cycles),
         new("numberOfDischargingCycles", Res3, false, [83], "Discharging cycles", Cycles),
         new("negativeEvents", Res3, false, [92], "Accidents", NegativeEvents),
+        new("environmentalConditionHistogramSet", Res3, false, [TemperatureHistogram], "Time at each temperature", TemperatureHistogramSet),
+        new("stateOfChargeHistogram", Res3, false, [ChargeHistogram], "Time at each state of charge", s => Histogram(s, ChargeHistogram, Histograms.StateOfCharge) is { } histogram ? new JsonArray(histogram) : null),
         // #57 is public; RES3 repeats it for the battery's own data, so only a reader who sees that data (#22) gets it here.
         new("ratedCapacity", Res3, false, [57], "Rated capacity", s => s.Value(22) is null ? null : Measured(s, 57, "amperehourMiliamperehourValue", "ampereHourMiliamperehourUnit")),
         new("capacityFade", Res3, false, [59], "Capacity fade", s => Fixed(s, 59, "percentageValue", "percent")),
@@ -567,6 +569,58 @@ public static class EuFields
         }
 
         return LanguageText(s, 92, stored) ?? (s.Notes.Count > 0 ? null : Lacking(s, $"{EuSource.Named(92)} has no full web address"));
+    }
+
+    /// <summary>
+    /// Package HI: the temperature histogram (E21) as the EU's set of environmental-condition histograms, with the
+    /// temperature as its one observed characteristic.
+    /// </summary>
+    private static JsonNode? TemperatureHistogramSet(EuSource s)
+    {
+        if (Histogram(s, TemperatureHistogram, Histograms.Temperature) is not { } histogram)
+        {
+            return null;
+        }
+
+        var withCharacteristic = new JsonObject { ["observedCharacteristic"] = EuFormat.Temperature };
+        foreach (var (name, value) in histogram)
+        {
+            withCharacteristic[name] = value?.DeepClone();
+        }
+
+        return new JsonObject { ["environmentalConditionHistogram"] = new JsonArray(withCharacteristic) };
+    }
+
+    /// <summary>
+    /// A histogram in the EU's shape (<c>histogram</c>): the bands' edges in their unit and each band's time in hours, as
+    /// the EU's list of units has no seconds. The edges come from the assumed bands (<see cref="Histograms"/>), the
+    /// open first and last temperature bands with their nominal edges, as the EU wants both edges of every band.
+    /// </summary>
+    private static JsonObject? Histogram(EuSource s, int number, HistogramShape shape)
+    {
+        var stored = s.Value(number);
+        if (stored is null)
+        {
+            return null;
+        }
+
+        if (Histograms.SecondsPerBand(shape, stored) is not { } seconds)
+        {
+            s.Lacks($"{EuSource.Named(number)} {Histograms.Problem(shape, stored)}");
+            return null;
+        }
+
+        return new JsonObject
+        {
+            ["binRangeUnit"] = EuFormat.Unit(shape.BandUnit),
+            ["binValueUnit"] = EuFormat.Unit("hour"),
+            ["bin"] = new JsonArray(shape.Bands.Select((band, index) => (JsonNode)new JsonObject
+            {
+                ["lowerBound"] = band.Lower,
+                ["upperBound"] = band.Upper,
+                ["binValue"] = Histograms.Hours(seconds[index]),
+            }).ToArray()),
+        };
     }
 
     private static JsonNode? Lacking(EuSource s, string why)

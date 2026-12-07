@@ -17,6 +17,12 @@ public enum ExtensionKind
 
     /// <summary>One or more codes from one of the EU's lists, kept as the EU's addresses (<see cref="EuCodeLists"/>).</summary>
     Codes,
+
+    /// <summary>
+    /// A histogram from the battery system's export, kept as received: a list of numbers, one per band (E21, E22,
+    /// package HI; what the numbers mean is in <see cref="Histograms"/>). Nobody types it.
+    /// </summary>
+    Histogram,
 }
 
 /// <summary>The kind of each extension, by its property; E1–E4 are minutes.</summary>
@@ -35,6 +41,11 @@ public static class ExtensionKinds
             [AttributeCatalog.NotInUseTemperatureRangeTest] = ExtensionKind.LanguageText,
             [AttributeCatalog.ChemicalSymbol] = ExtensionKind.Codes,
         };
+        foreach (var histogram in Histograms.All)
+        {
+            kinds[histogram.Property] = ExtensionKind.Histogram;
+        }
+
         foreach (var (property, _) in AttributeCatalog.EndOfLifeTexts)
         {
             kinds[property] = ExtensionKind.LanguageText;

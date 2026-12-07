@@ -21,6 +21,9 @@ public sealed record ShownValue(AttributeDefinition Attribute, IReadOnlyList<Val
     /// time by its own measurement (T87 review, 1); null for every other value.
     /// </summary>
     public IReadOnlyList<ValueOrigin?>? PartOrigins { get; init; }
+
+    /// <summary>A histogram (E21, E22, package HI): the seconds in each band, for the Live values tab's bars; null for every other value.</summary>
+    public IReadOnlyList<decimal>? Histogram { get; init; }
 }
 
 /// <summary>
@@ -461,6 +464,7 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
                 PartOrigins = detail && timesInTemperature && attribute.Property == AttributeCatalog.TemperatureInformation
                     ? TemperatureInformation.Parts.Select(part => Origin(part.Time, sources, Find(passport, part.Time))).ToArray()
                     : null,
+                Histogram = Histograms.Of(attribute.Property) is { } histogram ? Histograms.SecondsPerBand(histogram, value) : null,
             });
         }
 

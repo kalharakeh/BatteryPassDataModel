@@ -82,7 +82,7 @@ public sealed class BatteryApi(
 
     /// <summary>
     /// The live values (design 7.3): the attributes that change in place and that a battery system feeds, from the
-    /// catalogue. Today #63, #83 and E1–E4 (decision 28); #87 is made from E1–E4 (package T87).
+    /// catalogue. Today #63, #83, E1–E4 (decision 28) and the histograms E21 and E22 (package HI); #87 is made from E1–E4 (package T87).
     /// </summary>
     public static IReadOnlyList<AttributeDefinition> LiveSet { get; } = AttributeCatalog.All
         .Where(attribute => attribute.Change == ChangeRule.Live && attribute.Editors.HasFlag(AttributeEditors.BatterySystemFeed))
@@ -100,7 +100,7 @@ public sealed class BatteryApi(
     /// <summary>The longest history one call reads, in hours (one week, as the telemetry history did).</summary>
     public const int MaxHistoryHours = 168;
 
-    /// <summary>"#63, #83, E1, E2, E3 and E4", for messages.</summary>
+    /// <summary>"#63, #83, E1, E2, E3, E4, E21 and E22", for messages.</summary>
     public static string LiveSetWords { get; } =
         $"{string.Join(", ", LiveSet.SkipLast(1).Select(attribute => attribute.Label))} and {LiveSet[^1].Label}";
 
