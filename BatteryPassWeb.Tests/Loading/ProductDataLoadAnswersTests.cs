@@ -42,7 +42,7 @@ public sealed class ProductDataLoadAnswersTests(MongoFixture mongo)
 
         Assert.True(result.Loaded, result.Message);
         Assert.Empty(result.Check.Texts());
-        Assert.Contains(result.Check.Notes, note => note.Contains("Performance and durability row", StringComparison.Ordinal));
+        Assert.Contains(BatteryPassWeb.Dpp.Loading.ProductDataLoader.VersionRowsNote, result.Check.Notes);
         var model = (await rig.Store.GetAsync<BatteryModel>("model-test"))!;
         Assert.True(model.MadeForCyclingUse);
         Assert.True((await rig.Store.GetAsync<SoftwareVersion>(DppTestSeed.VersionId))!.Values.ContainsKey("expectedLifetimeNumberOfChargeDischargeCycles"));

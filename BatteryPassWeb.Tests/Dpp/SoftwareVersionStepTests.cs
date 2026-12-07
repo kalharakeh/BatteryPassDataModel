@@ -24,8 +24,14 @@ public sealed class SoftwareVersionStepTests(MongoFixture mongo)
 {
     private static readonly DateTime Moment = new(2026, 12, 7, 12, 0, 0, DateTimeKind.Utc);
 
+    /// <remarks>
+    /// What this proves: the step undoes the shape the app before SV1 left (Performance values on the models, no
+    /// versions) without changing any battery's assembled passport, EU view, signature or versions. The "before" side is
+    /// this build's own passport, from the same values stored the SV1 way; the comparison with the old build's passports
+    /// is the hash check on the walk copy (report, SV1c).
+    /// </remarks>
     [Fact]
-    public async Task AnOldDatabase_ShouldKeepEveryPassportByteForByte_AndMakeNoVersion()
+    public async Task TheStepOnThePreSV1Shape_ShouldKeepEveryPassportByteForByte_AndMakeNoVersion()
     {
         var (rig, restated, waiting) = await OldDatabaseAsync(mongo);
         using var _ = rig;
@@ -143,7 +149,7 @@ public sealed class SoftwareVersionStepTests(MongoFixture mongo)
     /// The demo data seeded and published, one demo battery made real and published (a real model then), one battery
     /// re-stating its capacity fade in a new version, and one with a change waiting behind a missing value.
     /// </summary>
-    private static async Task<(DemoRig Rig, string Restated, string Waiting)> OldDatabaseAsync(MongoFixture mongo)
+    internal static async Task<(DemoRig Rig, string Restated, string Waiting)> OldDatabaseAsync(MongoFixture mongo)
     {
         var (rig, _, c7) = await SmallLetterSerialTesting.SeededAsync(mongo);
         var real = await SmallLetterSerialTesting.PublishedAsync(rig, c7);
@@ -180,7 +186,7 @@ public sealed class SoftwareVersionStepTests(MongoFixture mongo)
     /// The database as the app before SV1 kept it: each model holding its Performance values (its version's, stored as
     /// they are), no software versions, no battery pointing to one.
     /// </summary>
-    private static async Task ToTheShapeBeforeSV1Async(DemoRig rig)
+    internal static async Task ToTheShapeBeforeSV1Async(DemoRig rig)
     {
         var models = rig.Database.GetCollection<BsonDocument>(DppStore.Models);
         foreach (var version in await rig.All(DppStore.SoftwareVersions))
@@ -221,7 +227,7 @@ public sealed class SoftwareVersionStepTests(MongoFixture mongo)
         return result;
     }
 
-    private static Task<List<BsonDocument>> AuditAsync(DemoRig rig) =>
+    internal static Task<List<BsonDocument>> AuditAsync(DemoRig rig) =>
         rig.All("applicationAuditEvents", Builders<BsonDocument>.Filter.Eq("eventType", SoftwareVersionStep.AuditEvent));
 
     private sealed record Snapshot(string Passport, string? Eu, bool? SignatureHolds, int Versions, string? Waiting);

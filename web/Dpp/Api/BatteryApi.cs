@@ -335,7 +335,7 @@ public sealed class BatteryApi(
             return Problem($"cluster {cluster} doesn't exist; name a registered cluster or none");
         }
 
-        var (versionId, versionProblem) = await SoftwareVersionIdAsync(batchId.Trim(), softwareVersion, cancellationToken);
+        var (versionId, versionProblem) = await SoftwareVersionIdAsync(sender, batchId.Trim(), softwareVersion, cancellationToken);
         if (versionProblem is not null)
         {
             return Problem(versionProblem);
@@ -348,12 +348,14 @@ public sealed class BatteryApi(
 
     /// <summary>
     /// The version a create call names by its number, among the batch's model's versions; left out, the model's only one.
-    /// An unknown batch is left to the creation's own refusal.
+    /// An unknown batch is left to the creation's own refusal, and so is a real batch to a demo-only token: it learns
+    /// nothing of the model's versions and gets the answer of a batch it can't see (finding R03).
     /// </summary>
-    private async Task<(string? Id, string? Problem)> SoftwareVersionIdAsync(string batchId, string? number, CancellationToken cancellationToken)
+    private async Task<(string? Id, string? Problem)> SoftwareVersionIdAsync(ChangeSender sender, string batchId, string? number, CancellationToken cancellationToken)
     {
         if (await store.GetAsync<ProductionBatch>(batchId, cancellationToken) is not { } batch
-            || await store.GetAsync<BatteryModel>(batch.ModelId, cancellationToken) is not { } model)
+            || await store.GetAsync<BatteryModel>(batch.ModelId, cancellationToken) is not { } model
+            || (sender.DemoOnly && !(batch.IsDemo && model.IsDemo)))
         {
             return (null, null);
         }

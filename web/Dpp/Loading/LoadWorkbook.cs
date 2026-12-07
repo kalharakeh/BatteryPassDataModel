@@ -116,8 +116,9 @@ public sealed class LoadWorkbook
     public List<LoadProblem> Problems { get; } = [];
 
     /// <summary>
-    /// The Performance and durability rows the Models sheet still had (package SV1): those values belong to the model's
-    /// software versions now, so a load leaves them as they are and says so. Their names, in sheet order.
+    /// The Performance and durability rows of the Models sheet with something filled in for a model (package SV1): those
+    /// values belong to the model's software versions now, so a load doesn't read them and says so. Their names, in
+    /// sheet order; an empty row is left without a word.
     /// </summary>
     public List<string> VersionRows { get; } = [];
 
@@ -183,7 +184,11 @@ public sealed class LoadWorkbook
 
             if (record == LoadRecord.Model && LoadFields.IsVersionRow(key))
             {
-                VersionRows.Add(rowName.Length > 0 ? rowName : key);
+                if (columns.Any(column => sheet.Cell(row, column.Sheet) is not null))
+                {
+                    VersionRows.Add(rowName.Length > 0 ? rowName : key);
+                }
+
                 continue;
             }
 

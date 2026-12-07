@@ -300,8 +300,9 @@ public sealed class DppStore
         ], cancellationToken);
 
         // Package SV1, the one-off step: the models' Performance values move to version 01.32.07 and every battery runs
-        // its model's (after the index on model and number above). Done once, it changes nothing; a start it can't finish
-        // is logged and the next start goes on, as the battery ID keys above.
+        // its model's (after the index on model and number above). Done once, it changes nothing. Each model is done on
+        // its own, and a model it can't finish is named in its audit line; this catch is for what comes before the models
+        // (reading the batches), so the app still starts and the next start goes on, as the battery ID keys above.
         try
         {
             await new SoftwareVersionStep(RequireDatabase(), new ApplicationAuditService(_mongoContext), TimeProvider.System, _logger).RunAsync(cancellationToken);

@@ -69,7 +69,7 @@ public sealed class ProductDataLoadTests(MongoFixture mongo)
         Same("""["https://repository.product-passport.ec.europa.eu/core/vocabs/critical-raw-material#cobalt","https://repository.product-passport.ec.europa.eu/core/vocabs/critical-raw-material#lithium","https://repository.product-passport.ec.europa.eu/core/vocabs/critical-raw-material#graphite","https://repository.product-passport.ec.europa.eu/core/vocabs/critical-raw-material#nickelBatteryGrade"]""", values["criticalRawMaterials"]);
         Same("""{"agentFireClass":"B","extinguishingAgent":"Water"}""", values["extinguishingAgent"]);
         Assert.DoesNotContain(values.Keys, key => SourceValues.VersionAttributes.Any(attribute => attribute.Property == key));
-        Assert.Contains(result.Check.Notes, note => note.Contains("Performance and durability row", StringComparison.Ordinal));
+        Assert.Contains(BatteryPassWeb.Dpp.Loading.ProductDataLoader.VersionRowsNote, result.Check.Notes);
         Same("""{"chemicalCodeValue":"Li-ion NMC"}""", values["batteryChemistry"]);
         Same("""[{"chemicalName":"Lithium hexafluorophosphate","identifierType":"CAS No","identifier":"21324-40-3","concentration":1.2,"hazardPhrases":["H301","H314"],"precautionaryPhrases":["P260","P280"],"substanceLocation":"Electrolyte"}]""", values["hazardousSubstancesAndTheirImpact"]);
         Same($$"""{"contentType":"image/svg+xml","url":"{{Web}}/symbols/separate-collection.svg","language":"en-GB","resourceTitle":"Separate collection symbol"}""", values["separateCollectionSymbol"]);
