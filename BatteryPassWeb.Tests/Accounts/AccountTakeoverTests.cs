@@ -95,7 +95,9 @@ public sealed class AccountTakeoverTests(MongoFixture mongo)
             ("name", "New Person"), ("email", "new.person@example.test"), ("password", AccountRig.Typed), ("passwordConfirmation", AccountRig.Typed),
             ("clusterId", "north"), ("role", "member")).SaveUser(CancellationToken.None);
 
-        Assert.True(await rig.SignsInAsync("new.person@example.test", AccountRig.Typed));
+        // G5a: the account is made and invited; a typed password is no longer taken.
+        Assert.Equal(OneTimePasswordMail.Invite, Assert.Single(rig.Mail.Mails).Kind);
+        Assert.False(await rig.SignsInAsync("new.person@example.test", AccountRig.Typed));
         Assert.Equal("New Person", await rig.NameOfAsync("new.person@example.test"));
         Assert.Equal(["north"], await rig.ClustersOfAsync("new.person@example.test"));
     }

@@ -29,13 +29,16 @@ public class ClusterAdminController : Controller
     private readonly ApplicationAuditService _applicationAuditService;
     private readonly ClusterRepository _clusterRepository;
     private readonly ExternalApiRepository _externalApiRepository;
+    private readonly AuthService? _auth;
 
     public ClusterAdminController(
         AccessControlService accessControlService,
         ApplicationAuditService applicationAuditService,
         ClusterRepository clusterRepository,
-        ExternalApiRepository externalApiRepository)
+        ExternalApiRepository externalApiRepository,
+        AuthService? auth = null)
     {
+        _auth = auth;
         _accessControlService = accessControlService;
         _applicationAuditService = applicationAuditService;
         _clusterRepository = clusterRepository;
@@ -100,6 +103,7 @@ public class ClusterAdminController : Controller
             ? users
             : users.Where(user => visibleEmails.Contains(BsonHelpers.GetString(user, "email"))).ToList();
 
+        var now = _auth?.UtcNow ?? DateTimeOffset.UtcNow;
         var model = new AdminClusterViewModel
         {
             SelectedTab = "users",
@@ -114,6 +118,8 @@ public class ClusterAdminController : Controller
             {
                 Email = BsonHelpers.GetString(user, "email"),
                 Name = BsonHelpers.GetString(user, "name"),
+                Invitation = Invitations.StateWords(user, now),
+                InvitationOpen = Invitations.IsOpen(user),
                 Roles = (user.GetValue("roles", new BsonArray()) as BsonArray ?? new BsonArray())
                     .Select(role => role.ToString() ?? string.Empty)
                     .Where(role => !string.IsNullOrWhiteSpace(role))
@@ -418,33 +424,100 @@ public class ClusterAdminController : Controller
             return Redirect(back);
         }
 
-        if (string.IsNullOrWhiteSpace(password))
-        {
-            TempData["ErrorMessage"] = "Password is required for new users.";
-            return Redirect(back);
-        }
-
-        if (!password.Equals(passwordConfirmation, StringComparison.Ordinal))
-        {
-            TempData["ErrorMessage"] = "Passwords do not match.";
-            return Redirect(back);
-        }
-
-        if (AuthService.NewPasswordProblem(password) is { } problem)
-        {
-            TempData["ErrorMessage"] = problem;
-            return Redirect(back);
-        }
-
+        // A new person is invited (decision 51, finding U15): no password is typed; a password in the form is ignored.
         var displayName = Text(Request.Form, "name", email);
         // An account a demo cluster admin makes is a demo account, cleared with the demo data (finding R03).
-        await _clusterRepository.CreateAccountInClusterAsync(
-            email, displayName, BCryptNet.HashPassword(password), clusterId, cancellationToken,
+        var made = await _clusterRepository.CreateAccountInClusterAsync(
+            email, displayName, string.Empty, clusterId, cancellationToken,
             isDemo: await _accessControlService.IsDemoAccountAsync(User, cancellationToken));
         await _clusterRepository.UpsertClusterMembershipAsync(email, clusterId, role, cancellationToken);
-        await AuditUserSavedAsync("Cluster user created.", email, displayName, clusterId, role, true, cancellationToken);
-        TempData["StatusMessage"] = "User added.";
+        if (!made)
+        {
+            // Someone made the account a moment ago: it only joins the cluster, as an existing account does (finding R19).
+            await AuditUserSavedAsync("Cluster user's membership saved.", email, null, clusterId, role, false, cancellationToken);
+            TempData["StatusMessage"] = AlreadyHasAnAccount;
+            return Redirect(back);
+        }
+
+        await AuditUserSavedAsync("Cluster user created.", email, displayName, clusterId, role, false, cancellationToken);
+        var invitation = await InviteAsync(email, Invitations.InvitedEvent, "Invitation sent.", cancellationToken);
+        TempData["StatusMessage"] = invitation.Sent ? Invitations.Added : "User added.";
+        if (!invitation.Sent)
+        {
+            TempData["ErrorMessage"] = Invitations.CouldNotSend;
+        }
+
         return Redirect(back);
+    }
+
+    /// <summary>
+    /// "Send a new invitation" on a user's row (G5a): only for a person who hasn't chosen a password yet, and only where this
+    /// admin may change the account's name and password (finding R19).
+    /// </summary>
+    [HttpPost("users/send-invitation")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SendInvitation(CancellationToken cancellationToken)
+    {
+        var email = Text(Request.Form, "email").Trim().ToLowerInvariant();
+        if (email.Length == 0 || !EmailAddressRule.IsClean(Request.Form["email"].FirstOrDefault()))
+        {
+            return Redirect("/cluster-admin/users");
+        }
+
+        var back = $"/cluster-admin/users?openUser={Uri.EscapeDataString(email)}";
+        var rights = await _accessControlService.RightsOverAccountAsync(User, email, cancellationToken);
+        if (rights.Refusal is { } refusal)
+        {
+            TempData["ErrorMessage"] = refusal;
+            return Redirect(back);
+        }
+
+        if (!rights.Exists || !rights.MayChangeNameAndPassword)
+        {
+            TempData["ErrorMessage"] = AccessControlService.CantChangeThisAccount;
+            return Redirect(back);
+        }
+
+        if (!Invitations.IsOpen(await _clusterRepository.GetUserByEmailAsync(email, cancellationToken)))
+        {
+            TempData["ErrorMessage"] = Invitations.NoOpenInvitation;
+            return Redirect(back);
+        }
+
+        var invitation = await InviteAsync(email, Invitations.ResentEvent, "Invitation sent again.", cancellationToken);
+        if (invitation.Sent)
+        {
+            TempData["StatusMessage"] = Invitations.SentAgain;
+        }
+        else
+        {
+            TempData["ErrorMessage"] = invitation.Invited ? Invitations.CouldNotSend : Invitations.NoOpenInvitation;
+        }
+
+        return Redirect(back);
+    }
+
+    /// <summary>The invitation and its audit line; never shows or stores the one-time password anywhere but in its hash.</summary>
+    private async Task<InvitationOutcome> InviteAsync(string email, string eventType, string message, CancellationToken cancellationToken)
+    {
+        var invitation = _auth is null ? InvitationOutcome.NotInvited : await _auth.InviteAsync(email, cancellationToken);
+        if (invitation.Invited)
+        {
+            await AppendClusterAdminAuditAsync(
+                eventType,
+                invitation.Sent ? message : $"{message} The e-mail could not be sent.",
+                new BsonDocument
+                {
+                    ["email"] = email,
+                    ["mailed"] = invitation.Sent,
+                    ["validUntil"] = invitation.ValidUntil.ToString("O")
+                },
+                "user",
+                email,
+                cancellationToken);
+        }
+
+        return invitation;
     }
 
     private Task AuditUserSavedAsync(string message, string email, string? name, string? clusterId, string? role, bool passwordChanged, CancellationToken cancellationToken)

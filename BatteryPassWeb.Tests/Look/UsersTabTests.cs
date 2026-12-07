@@ -29,13 +29,15 @@ public sealed class UsersTabTests
 
         Assert.Contains("data-open-dialog=\"add-user-dialog\">Add user</button>", tab, StringComparison.Ordinal);
         Assert.Contains("action=\"/admin/clusters/save-user\"", window, StringComparison.Ordinal);
-        foreach (var field in new[] { "name=\"name\"", "name=\"email\"", "name=\"password\"", "name=\"passwordConfirmation\"", "name=\"systemRole\"" })
+        foreach (var field in new[] { "name=\"name\"", "name=\"email\"", "name=\"systemRole\"" })
         {
             Assert.Contains(field, window, StringComparison.Ordinal);
         }
 
         Assert.Contains("selected=\"@(option.Key.Equals(\"member\", StringComparison.OrdinalIgnoreCase))\"", window, StringComparison.Ordinal);
-        Assert.Contains("@await Html.PartialAsync(\"_PasswordReveal\")", window, StringComparison.Ordinal);
+        // G5a: no password is typed for a new person; they get an invitation.
+        Assert.DoesNotContain("name=\"password\"", window, StringComparison.Ordinal);
+        Assert.Contains("invitation", window, StringComparison.Ordinal);
     }
 
     [Fact]

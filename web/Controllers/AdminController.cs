@@ -26,6 +26,7 @@ public class AdminController : Controller
     private readonly ApplicationSettingsService _applicationSettingsService;
     private readonly DppStore _dppStore;
     private readonly DemoDataService _demoData;
+    private readonly AuthService? _auth;
 
     public AdminController(
         ClusterRepository clusterRepository,
@@ -33,8 +34,10 @@ public class AdminController : Controller
         ApplicationAuditService applicationAuditService,
         ApplicationSettingsService applicationSettingsService,
         DppStore dppStore,
-        DemoDataService demoData)
+        DemoDataService demoData,
+        AuthService? auth = null)
     {
+        _auth = auth;
         _clusterRepository = clusterRepository;
         _externalApiRepository = externalApiRepository;
         _applicationAuditService = applicationAuditService;
@@ -161,6 +164,7 @@ public class AdminController : Controller
             ? await _externalApiRepository.ListTokensAsync(cancellationToken)
             : Array.Empty<BsonDocument>();
 
+        var now = _auth?.UtcNow ?? DateTimeOffset.UtcNow;
         var model = new AdminClusterViewModel
         {
             SelectedTab = selectedTab,
@@ -170,6 +174,8 @@ public class AdminController : Controller
             {
                 Email = BsonHelpers.GetString(user, "email"),
                 Name = BsonHelpers.GetString(user, "name"),
+                Invitation = Invitations.StateWords(user, now),
+                InvitationOpen = Invitations.IsOpen(user),
                 Roles = (user.GetValue("roles", new BsonArray()) as BsonArray ?? new BsonArray())
                     .Select(role => role.ToString() ?? string.Empty)
                     .Where(role => !string.IsNullOrWhiteSpace(role))
@@ -558,6 +564,12 @@ public class AdminController : Controller
             return Redirect("/admin/clusters?tab=users");
         }
 
+        // A new account is invited (decision 51, finding U15): no password is typed; a password in the form is ignored.
+        if (existingUser == null)
+        {
+            return await AddAndInviteAsync(email, displayName, roles, back, cancellationToken);
+        }
+
         if (!string.IsNullOrWhiteSpace(password) && !password.Equals(passwordConfirmation, StringComparison.Ordinal))
         {
             TempData["ErrorMessage"] = "Passwords do not match.";
@@ -609,12 +621,6 @@ public class AdminController : Controller
             }
         }
 
-        if (existingUser == null && string.IsNullOrWhiteSpace(password))
-        {
-            TempData["ErrorMessage"] = "Password is required for new users.";
-            return Redirect($"/admin/clusters?tab=users&openUser={Uri.EscapeDataString(email)}");
-        }
-
         // An account that gets access across the app for the first time gets a new password in the same step: someone
         // else (the cluster admin who made it) may know the old one (finding R19).
         if (existingUser != null
@@ -653,6 +659,100 @@ public class AdminController : Controller
 
         TempData["StatusMessage"] = existingUser == null ? "User added." : "Saved.";
         return Redirect(back);
+    }
+
+    /// <summary>
+    /// "Add user" for an address with no account (G5a): the account without a password, its cluster when one is given, and
+    /// an invitation e-mail. The account is made even when the mail can't go; the admin is told and can send it again.
+    /// </summary>
+    private async Task<IActionResult> AddAndInviteAsync(string email, string displayName, IReadOnlyCollection<string> roles, string back, CancellationToken cancellationToken)
+    {
+        await _clusterRepository.UpsertUserAsync(email, displayName, roles.ToList(), passwordHash: null, cancellationToken);
+        var clusterId = Text(Request.Form, "clusterId");
+        if (!string.IsNullOrWhiteSpace(clusterId))
+        {
+            await _clusterRepository.UpsertClusterMembershipAsync(email, clusterId, Text(Request.Form, "role", "member"), cancellationToken);
+        }
+
+        await AppendAdminAuditAsync(
+            "cluster.user.saved",
+            "User created.",
+            new BsonDocument
+            {
+                ["email"] = email,
+                ["name"] = displayName,
+                ["roles"] = new BsonArray(roles.Select(role => (BsonValue)role)),
+                ["clusterId"] = clusterId,
+                ["passwordChanged"] = false
+            },
+            "user",
+            email,
+            cancellationToken);
+        var invitation = await InviteAsync(email, Invitations.InvitedEvent, "Invitation sent.", cancellationToken);
+        TempData["StatusMessage"] = invitation.Sent ? Invitations.Added : "User added.";
+        if (!invitation.Sent)
+        {
+            TempData["ErrorMessage"] = Invitations.CouldNotSend;
+        }
+
+        return Redirect(back);
+    }
+
+    /// <summary>
+    /// "Send a new invitation" on a user's row (G5a): a new one-time password replaces the earlier one, before or after it
+    /// expired. Only for an account whose person hasn't chosen a password yet.
+    /// </summary>
+    [HttpPost("clusters/send-invitation")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SendInvitation(CancellationToken cancellationToken)
+    {
+        var email = Text(Request.Form, "email").Trim().ToLowerInvariant();
+        if (email.Length == 0 || !EmailAddressRule.IsClean(Request.Form["email"].FirstOrDefault()))
+        {
+            return Redirect("/admin/clusters?tab=users");
+        }
+
+        var back = $"/admin/clusters?tab=users&openUser={Uri.EscapeDataString(email)}";
+        if (!Invitations.IsOpen(await _clusterRepository.GetUserByEmailAsync(email, cancellationToken)))
+        {
+            TempData["ErrorMessage"] = Invitations.NoOpenInvitation;
+            return Redirect(back);
+        }
+
+        var invitation = await InviteAsync(email, Invitations.ResentEvent, "Invitation sent again.", cancellationToken);
+        if (invitation.Sent)
+        {
+            TempData["StatusMessage"] = Invitations.SentAgain;
+        }
+        else
+        {
+            TempData["ErrorMessage"] = invitation.Invited ? Invitations.CouldNotSend : Invitations.NoOpenInvitation;
+        }
+
+        return Redirect(back);
+    }
+
+    /// <summary>The invitation and its audit line; never shows or stores the one-time password anywhere but in its hash.</summary>
+    private async Task<InvitationOutcome> InviteAsync(string email, string eventType, string message, CancellationToken cancellationToken)
+    {
+        var invitation = _auth is null ? InvitationOutcome.NotInvited : await _auth.InviteAsync(email, cancellationToken);
+        if (invitation.Invited)
+        {
+            await AppendAdminAuditAsync(
+                eventType,
+                invitation.Sent ? message : $"{message} The e-mail could not be sent.",
+                new BsonDocument
+                {
+                    ["email"] = email,
+                    ["mailed"] = invitation.Sent,
+                    ["validUntil"] = invitation.ValidUntil.ToString("O")
+                },
+                "user",
+                email,
+                cancellationToken);
+        }
+
+        return invitation;
     }
 
     /// <summary>

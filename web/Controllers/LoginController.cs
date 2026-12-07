@@ -137,12 +137,12 @@ public class LoginController : Controller
             return View(model);
         }
 
-        var success = await _authService.ConsumeTemporaryPasswordAsync(
+        var use = await _authService.ConsumeOneTimePasswordAsync(
             model.Email,
             model.TemporaryPassword,
             model.Password,
             cancellationToken);
-        if (!success)
+        if (use == OneTimePasswordUse.Refused)
         {
             model.ErrorMessage = "The temporary password is invalid or expired.";
             model.TemporaryPassword = string.Empty;
@@ -162,6 +162,21 @@ public class LoginController : Controller
             "account",
             model.Email.Trim().ToLowerInvariant(),
             cancellationToken: cancellationToken);
+        if (use == OneTimePasswordUse.FirstPasswordChosen)
+        {
+            // G5a: the invited person signed in for the first time and chose their own password.
+            await _applicationAuditService.AppendApplicationAuditEventAsync(
+                Invitations.AcceptedEvent,
+                model.Email.Trim().ToLowerInvariant(),
+                "account",
+                "login",
+                "Signed in for the first time and chose a password.",
+                new BsonDocument { ["email"] = model.Email.Trim().ToLowerInvariant() },
+                "account",
+                model.Email.Trim().ToLowerInvariant(),
+                cancellationToken: cancellationToken);
+        }
+
         return Redirect("/login");
     }
 

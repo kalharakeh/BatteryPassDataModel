@@ -136,7 +136,8 @@ internal sealed class AccountRig(ServiceProvider services, IMongoDatabase databa
             Access,
             Services.GetRequiredService<ApplicationAuditService>(),
             Clusters,
-            Services.GetRequiredService<ExternalApiRepository>()),
+            Services.GetRequiredService<ExternalApiRepository>(),
+            Auth),
             Person(email, AccessControlService.RoleNormalUser, AccessControlService.RoleClusterAdmin));
 
     /// <summary>The team's Users tab, as <paramref name="email"/>.</summary>
@@ -147,7 +148,8 @@ internal sealed class AccountRig(ServiceProvider services, IMongoDatabase databa
             Services.GetRequiredService<ApplicationAuditService>(),
             Services.GetRequiredService<ApplicationSettingsService>(),
             Services.GetRequiredService<DppStore>(),
-            Services.GetRequiredService<DemoDataService>()),
+            Services.GetRequiredService<DemoDataService>(),
+            Auth),
             Person(email, AccessControlService.RoleAdmin));
 
     /// <summary>The account page, as <paramref name="email"/>.</summary>
@@ -199,13 +201,28 @@ internal sealed class AccountRig(ServiceProvider services, IMongoDatabase databa
     /// <summary>Keeps the last temporary password "sent", so a test can use it.</summary>
     internal sealed class CapturingEmailSender : IEmailSender
     {
-        public bool IsConfigured => true;
+        public bool IsConfigured { get; set; } = true;
+
+        /// <summary>Makes every send throw, as a flow that answers with an error does.</summary>
+        public bool Fails { get; set; }
 
         public string LastTemporaryPassword { get; private set; } = string.Empty;
 
-        public Task SendTemporaryPasswordAsync(string recipientEmail, string temporaryPassword, CancellationToken cancellationToken = default)
+        /// <summary>Every mail "sent", oldest first (G5).</summary>
+        public List<OneTimePasswordMail> Mails { get; } = [];
+
+        public Task SendTemporaryPasswordAsync(string recipientEmail, string temporaryPassword, CancellationToken cancellationToken = default) =>
+            SendOneTimePasswordAsync(new OneTimePasswordMail(OneTimePasswordMail.Reset, recipientEmail, recipientEmail, temporaryPassword, DateTimeOffset.UtcNow, string.Empty), cancellationToken);
+
+        public Task SendOneTimePasswordAsync(OneTimePasswordMail mail, CancellationToken cancellationToken = default)
         {
-            LastTemporaryPassword = temporaryPassword;
+            if (Fails)
+            {
+                throw new InvalidOperationException("The flow answered 500.");
+            }
+
+            LastTemporaryPassword = mail.TemporaryPassword;
+            Mails.Add(mail);
             return Task.CompletedTask;
         }
     }

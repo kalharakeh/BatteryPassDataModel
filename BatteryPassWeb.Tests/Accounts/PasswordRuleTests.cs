@@ -25,32 +25,28 @@ public sealed class PasswordRuleTests(MongoFixture mongo)
     [Fact]
     public async Task TheTeamsForms_ShouldRefuseAShortPassword()
     {
+        // "Add user" asks for no password since G5a (an invitation): only the rows' password fields remain.
         using var rig = await AccountRig.StartAsync(mongo);
-        var add = AccountRig.Form(rig.TeamMember(), ("email", "new@example.test"), ("password", Short), ("passwordConfirmation", Short));
-        await add.SaveUser(CancellationToken.None);
         var row = AccountRig.Form(rig.TeamMember(), ("change", "password"), ("email", AccountRig.NorthUser), ("password", Short), ("passwordConfirmation", Short));
         await row.SaveUser(CancellationToken.None);
         var access = AccountRig.Form(rig.TeamMember(), ("change", "access"), ("email", AccountRig.NorthUser), ("systemRole", "commission"), ("password", Short), ("passwordConfirmation", Short));
         await access.SaveUser(CancellationToken.None);
 
-        Assert.Null(await rig.Clusters.GetUserByEmailAsync("new@example.test"));
         Assert.True(await rig.SignsInAsync(AccountRig.NorthUser, AccountRig.Password));
         Assert.Equal([AccessControlService.RoleNormalUser], await rig.RolesOfAsync(AccountRig.NorthUser));
-        Assert.All([add, row, access], controller => Assert.Equal(AuthService.PasswordTooShort, controller.TempData["ErrorMessage"]));
+        Assert.All([row, access], controller => Assert.Equal(AuthService.PasswordTooShort, controller.TempData["ErrorMessage"]));
     }
 
     [Fact]
     public async Task AClusterAdminsForms_ShouldRefuseAShortPassword()
     {
+        // "Add user" asks for no password since G5a (an invitation): only the row's password field remains.
         using var rig = await AccountRig.StartAsync(mongo);
-        var add = AccountRig.Form(rig.ClusterAdmin(AccountRig.NorthAdmin), ("email", "new@example.test"), ("password", Short), ("passwordConfirmation", Short), ("clusterId", "north"));
-        await add.SaveUser(CancellationToken.None);
         var row = AccountRig.Form(rig.ClusterAdmin(AccountRig.NorthAdmin), ("change", "password"), ("email", AccountRig.NorthUser), ("password", Short), ("passwordConfirmation", Short));
         await row.SaveUser(CancellationToken.None);
 
-        Assert.Null(await rig.Clusters.GetUserByEmailAsync("new@example.test"));
         Assert.True(await rig.SignsInAsync(AccountRig.NorthUser, AccountRig.Password));
-        Assert.All([add, row], controller => Assert.Equal(AuthService.PasswordTooShort, controller.TempData["ErrorMessage"]));
+        Assert.All([row], controller => Assert.Equal(AuthService.PasswordTooShort, controller.TempData["ErrorMessage"]));
     }
 
     [Fact]

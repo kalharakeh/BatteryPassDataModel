@@ -307,7 +307,7 @@
                 @Html.AntiForgeryToken()
                 <div>
                     <h2 id="add-user-title">Add a user</h2>
-                    <p class="bp-help-text mb-0">Their clusters are added afterwards, from their row. To change someone who already has an account, open their row in the list.</p>
+                    <p class="bp-help-text mb-0">We e-mail them an invitation with a one-time password. It works for 7 days; at their first sign-in they choose their own password. Their clusters are added afterwards, from their row. To change someone who already has an account, open their row in the list.</p>
                 </div>
                 <div class="bp-field-pairs">
                     <label>
@@ -317,21 +317,6 @@
                     <label>
                         Email
                         <input type="email" name="email" placeholder="user@example.test" required />
-                    </label>
-                    <label>
-                        Password
-                        <span class="bp-password-field">
-                            <input type="password" name="password" placeholder="Password" autocomplete="new-password" minlength="12" />
-                            @await Html.PartialAsync("_PasswordReveal")
-                        </span>
-                        <small class="text-secondary">At least 12 characters.</small>
-                    </label>
-                    <label>
-                        Type it again
-                        <span class="bp-password-field">
-                            <input type="password" name="passwordConfirmation" placeholder="Type it again" autocomplete="new-password" />
-                            @await Html.PartialAsync("_PasswordReveal")
-                        </span>
                     </label>
                 </div>
                 <label>
@@ -380,7 +365,8 @@
                 var searchText = $"{displayName} {user.Email} {AccessTag(selectedGlobalAccess)} {string.Join(" ", memberships.Select(membership => ClusterName(membership.ClusterId)))}";
                 <details class="bp-row" data-open-user="@user.Email" data-search-text="@searchText">
                     <summary>
-                        <span class="bp-row-title"><strong>@displayName</strong><small>@user.Email</small></span>
+                        <span class="bp-row-title"><strong>@displayName</strong><small>@user.Email</small>@if (user.Invitation is { } invitation)
+                            {<small class="text-secondary">@invitation</small>}</span>
                         <span><span class="bp-row-label">Access</span><span class="bp-soft-tag">@AccessTag(selectedGlobalAccess)</span></span>
                         @if (memberships.Count == 0)
                         {
@@ -399,6 +385,18 @@
                         <span class="bp-row-open"><span class="is-open">Open</span><span class="is-close">Close</span></span>
                     </summary>
                     <div class="bp-row-panel bp-console-form-card">
+                        @if (user.InvitationOpen)
+                        {
+                            <section class="bp-subcard">
+                                <h3>Invitation</h3>
+                                <p class="text-secondary mb-0">@(user.Invitation). A new invitation replaces the one-time password of the earlier e-mail.</p>
+                                <form method="post" action="/admin/clusters/send-invitation">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="email" value="@user.Email" />
+                                    <div><button type="submit" class="bp-secondary-button bp-button-compact">Send a new invitation</button></div>
+                                </form>
+                            </section>
+                        }
                         <section class="bp-subcard">
                             <h3>Name and access</h3>
                             <form method="post" action="/admin/clusters/save-user">

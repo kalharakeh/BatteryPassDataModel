@@ -46,6 +46,12 @@ public sealed class UserViewModel
     public string Email { get; init; } = string.Empty;
     public string Name { get; init; } = string.Empty;
     public IReadOnlyList<string> Roles { get; init; } = [];
+
+    /// <summary>The account's invitation in words ("Invitation expired"), or null once the person chose a password (G5a).</summary>
+    public string? Invitation { get; init; }
+
+    /// <summary>Whether "Send a new invitation" applies: the person hasn't chosen a password yet.</summary>
+    public bool InvitationOpen { get; init; }
 }
 
 public sealed class ApiTokenViewModel

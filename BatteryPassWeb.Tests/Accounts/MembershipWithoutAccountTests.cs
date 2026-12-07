@@ -36,7 +36,10 @@ public sealed class MembershipWithoutAccountTests(MongoFixture mongo)
         await AccountRig.Form(rig.ClusterAdmin(AccountRig.NorthAdmin),
             ("email", "ghost@example.test"), ("password", AccountRig.Typed), ("passwordConfirmation", AccountRig.Typed), ("clusterId", "north")).SaveUser(CancellationToken.None);
 
-        Assert.True(await rig.SignsInAsync("ghost@example.test", AccountRig.Typed));
+        // G5a: the account is made and invited; a typed password is no longer taken.
+        Assert.NotNull(await rig.Clusters.GetUserByEmailAsync("ghost@example.test"));
+        Assert.Equal("ghost@example.test", Assert.Single(rig.Mail.Mails).Email);
+        Assert.False(await rig.SignsInAsync("ghost@example.test", AccountRig.Typed));
     }
 
     [Fact]

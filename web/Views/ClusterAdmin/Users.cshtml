@@ -51,7 +51,7 @@
             @Html.AntiForgeryToken()
             <div>
                 <h2 id="add-user-title">Add a user</h2>
-                <p class="bp-help-text mb-0">They join one of your customers straight away. If the person already has an account, they are only added to your customer: their name and password stay as they are.</p>
+                <p class="bp-help-text mb-0">They join one of your customers straight away. We e-mail them an invitation with a one-time password; it works for 7 days, and at their first sign-in they choose their own password. If the person already has an account, they are only added to your customer: no e-mail is sent, and their name and password stay as they are.</p>
             </div>
             <div class="bp-field-pairs">
                 <label>
@@ -61,21 +61,6 @@
                 <label>
                     Email
                     <input type="email" name="email" placeholder="user@example.test" required />
-                </label>
-                <label>
-                    Password
-                    <span class="bp-password-field">
-                        <input type="password" name="password" placeholder="Password (new users)" autocomplete="new-password" minlength="12" />
-                        @await Html.PartialAsync("_PasswordReveal")
-                    </span>
-                    <small class="text-secondary">At least 12 characters.</small>
-                </label>
-                <label>
-                    Type it again
-                    <span class="bp-password-field">
-                        <input type="password" name="passwordConfirmation" placeholder="Type it again" autocomplete="new-password" />
-                        @await Html.PartialAsync("_PasswordReveal")
-                    </span>
                 </label>
                 <label>
                     Customer
@@ -135,7 +120,8 @@
             var searchText = $"{displayName} {user.Email} {string.Join(" ", memberships.Select(membership => ClusterName(membership.ClusterId)))}";
             <details class="bp-row" data-open-user="@user.Email" data-search-text="@searchText">
                 <summary>
-                    <span class="bp-row-title"><strong>@displayName</strong><small>@user.Email</small></span>
+                    <span class="bp-row-title"><strong>@displayName</strong><small>@user.Email</small>@if (user.Invitation is { } invitation)
+                        {<small class="text-secondary">@invitation</small>}</span>
                     <span class="bp-tags">
                         <span class="bp-row-label">Role</span>
                         @foreach (var role in memberships.Select(membership => membership.Role).Distinct(StringComparer.OrdinalIgnoreCase))
@@ -157,6 +143,18 @@
                     }
                     else
                     {
+                        if (mayChangeAccount.Contains(user.Email) && user.InvitationOpen)
+                        {
+                        <section class="bp-subcard">
+                            <h3>Invitation</h3>
+                            <p class="text-secondary mb-0">@(user.Invitation). A new invitation replaces the one-time password of the earlier e-mail.</p>
+                            <form method="post" action="/cluster-admin/users/send-invitation">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="email" value="@user.Email" />
+                                <div><button type="submit" class="bp-secondary-button bp-button-compact">Send a new invitation</button></div>
+                            </form>
+                        </section>
+                        }
                         if (mayChangeAccount.Contains(user.Email))
                         {
                         <section class="bp-subcard">

@@ -213,6 +213,7 @@ public sealed class ClusterRepository
         if (!string.IsNullOrWhiteSpace(passwordHash))
         {
             updates.Add(Builders<BsonDocument>.Update.Set("passwordHash", passwordHash));
+            updates.Add(Invitations.Close()); // a password set for the account ends its open invitation (G5a)
         }
 
         // An account stored with capitals is updated where it is, so no second one is made (finding U28).
@@ -241,16 +242,17 @@ public sealed class ClusterRepository
     /// admins may later change its name and password (finding R19). Only ever inserts: an account that exists meanwhile is
     /// left as it is.
     /// </summary>
-    public async Task CreateAccountInClusterAsync(string email, string name, string passwordHash, string clusterId, CancellationToken cancellationToken = default, bool isDemo = false)
+    /// <returns>Whether this call made the account (an invitation goes only to an account it made, G5a).</returns>
+    public async Task<bool> CreateAccountInClusterAsync(string email, string name, string passwordHash, string clusterId, CancellationToken cancellationToken = default, bool isDemo = false)
     {
         if (_mongoContext.Database == null || string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(clusterId))
         {
-            return;
+            return false;
         }
 
         var normalizedEmail = NormalizeEmail(email);
         var now = DateTime.UtcNow.ToString("O");
-        await _mongoContext.Database.GetCollection<BsonDocument>("users").UpdateOneAsync(
+        var result = await _mongoContext.Database.GetCollection<BsonDocument>("users").UpdateOneAsync(
             Builders<BsonDocument>.Filter.Eq("email", normalizedEmail),
             Builders<BsonDocument>.Update
                 .SetOnInsert("email", normalizedEmail)
@@ -263,6 +265,7 @@ public sealed class ClusterRepository
                 .SetOnInsert("updatedAt", now),
             new UpdateOptions { IsUpsert = true, Collation = IgnoreCase },
             cancellationToken);
+        return result.UpsertedId is not null;
     }
 
     /// <summary>
@@ -299,6 +302,7 @@ public sealed class ClusterRepository
         if (!string.IsNullOrWhiteSpace(passwordHash))
         {
             updates.Add(Builders<BsonDocument>.Update.Set("passwordHash", passwordHash));
+            updates.Add(Invitations.Close()); // a password set for the account ends its open invitation (G5a)
         }
 
         var result = await _mongoContext.Database.GetCollection<BsonDocument>("users").UpdateOneAsync(
@@ -331,6 +335,7 @@ public sealed class ClusterRepository
         if (!string.IsNullOrWhiteSpace(passwordHash))
         {
             updates.Add(Builders<BsonDocument>.Update.Set("passwordHash", passwordHash));
+            updates.Add(Invitations.Close()); // a password set for the account ends its open invitation (G5a)
         }
 
         await _mongoContext.Database.GetCollection<BsonDocument>("users").UpdateOneAsync(
@@ -358,9 +363,11 @@ public sealed class ClusterRepository
 
         await _mongoContext.Database.GetCollection<BsonDocument>("users").UpdateOneAsync(
             await UserFilterAsync(email, cancellationToken),
-            Builders<BsonDocument>.Update
-                .Set("passwordHash", passwordHash)
-                .Set("updatedAt", DateTime.UtcNow.ToString("O")),
+            Builders<BsonDocument>.Update.Combine(
+                Builders<BsonDocument>.Update
+                    .Set("passwordHash", passwordHash)
+                    .Set("updatedAt", DateTime.UtcNow.ToString("O")),
+                Invitations.Close()), // a password set for the account ends its open invitation (G5a)
             cancellationToken: cancellationToken);
         await ClearSignInCountAsync(email, cancellationToken);
     }

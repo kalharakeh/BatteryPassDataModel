@@ -51,7 +51,7 @@ public sealed class AccountCreatorTests(MongoFixture mongo)
 
         Assert.Equal(["north"], await rig.ClustersOfAsync("made.south@example.test"));
         Assert.DoesNotContain("made.south@example.test", await OfferedAsync(rig, AccountRig.NorthAdmin));
-        Assert.True(await rig.SignsInAsync("made.south@example.test", AccountRig.Password));
+        Assert.False(await rig.SignsInAsync("made.south@example.test", AccountRig.Typed)); // invited (G5a): north's password was not set
     }
 
     [Fact]
@@ -78,6 +78,6 @@ public sealed class AccountCreatorTests(MongoFixture mongo)
         await SetPasswordAsync(rig, AccountRig.NorthAdmin, "team.made@example.test");
 
         Assert.Equal(string.Empty, BsonHelpers.GetString((await rig.Clusters.GetUserByEmailAsync("team.made@example.test"))!, ClusterRepository.CreatedInClusterField));
-        Assert.True(await rig.SignsInAsync("team.made@example.test", AccountRig.Password));
+        Assert.False(await rig.SignsInAsync("team.made@example.test", AccountRig.Typed)); // invited (G5a): north's password was not set
     }
 }
