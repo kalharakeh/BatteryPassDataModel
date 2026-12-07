@@ -396,7 +396,7 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
 
     [HttpPost("models/{modelId}/batches")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CreateBatch(string modelId, [FromForm] int? year, [FromForm] string? siteId, CancellationToken cancellationToken)
+    public async Task<IActionResult> CreateBatch(string modelId, [FromForm] int? year, [FromForm] string? siteId, [FromForm] string? copyFrom, CancellationToken cancellationToken)
     {
         var model = await store.GetAsync<BatteryModel>(modelId, cancellationToken);
         if (model is null)
@@ -404,15 +404,17 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
             return NotFound();
         }
 
-        var (batchId, problem) = await pages.CreateBatchAsync(Who, modelId, year ?? 0, siteId ?? string.Empty, cancellationToken);
-        if (problem is not null)
+        var added = await pages.AddBatchAsync(Who, modelId, year ?? 0, siteId ?? string.Empty, copyFrom, cancellationToken);
+        if (added.Problem is not null)
         {
-            TempData[ErrorKey] = $"The batch was not added: {problem}.";
+            TempData[ErrorKey] = $"The batch was not added: {added.Problem}.";
             return Redirect(ProductDataPages.FamilyHref(model.FamilyId, modelId));
         }
 
-        TempData[StatusKey] = "Batch added.";
-        return Redirect($"/admin/batches/{Uri.EscapeDataString(batchId!)}");
+        TempData[StatusKey] = added.CopiedFrom is null
+            ? "Batch added."
+            : $"Batch added with the values{(added.Documents > 0 ? " and documents" : string.Empty)} of {added.CopiedFrom}. Check them and change what differs.";
+        return Redirect($"/admin/batches/{Uri.EscapeDataString(added.BatchId!)}");
     }
 
     [HttpPost("models/{modelId}/documents/{property}")]

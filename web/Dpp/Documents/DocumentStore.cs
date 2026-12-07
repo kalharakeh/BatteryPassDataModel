@@ -135,6 +135,30 @@ public sealed class DocumentStore
         }
     }
 
+    /// <summary>
+    /// Stores a record on a file another record already has (a batch that starts from an earlier one): the bytes aren't
+    /// stored again. False, and nothing stored, when no record has that file any more.
+    /// </summary>
+    public async Task<bool> InsertSharingFileAsync(DppDocument document, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        await FileGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (!await Collection().Find(d => d.FileId == document.FileId).AnyAsync(cancellationToken))
+            {
+                return false;
+            }
+
+            await InsertAsync(document, cancellationToken);
+            return true;
+        }
+        finally
+        {
+            FileGate.Release();
+        }
+    }
+
     /// <summary>The stored file of a record with these bytes, when it is still there with this length; null otherwise.</summary>
     private async Task<string?> SharedFileAsync(string sha256, long length, CancellationToken cancellationToken)
     {

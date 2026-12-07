@@ -151,7 +151,8 @@ public sealed class AuditLines(DppStore store, DocumentStore documents, Attribut
                 if (After(message, " as a copy of ") is { } copy)
                 {
                     words.Add(new(", a copy of "));
-                    words.Add(new(copy.Split(" (", 2)[0], Strong: true));
+                    // The note after a model's or family's name is left out; a batch has none, and its site's name may hold brackets.
+                    words.Add(new(entityType == "dpp-batch" ? copy : copy.Split(" (", 2)[0], Strong: true));
                 }
 
                 break;

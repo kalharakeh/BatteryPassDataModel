@@ -127,7 +127,7 @@ public sealed class ProductDataControllerTests(MongoFixture mongo)
         var rig = await PublicationTesting.RigAsync(mongo);
         var controller = PageTesting.Controller(rig);
 
-        var result = Assert.IsType<RedirectResult>(await controller.CreateBatch("model-test", 2026, "site-test", CancellationToken.None));
+        var result = Assert.IsType<RedirectResult>(await controller.CreateBatch("model-test", 2026, "site-test", null, CancellationToken.None));
 
         Assert.Equal("/admin/families/family-test?model=model-test", result.Url);
         Assert.Contains("already has a 2026 batch", (string)controller.TempData[ProductDataController.ErrorKey]!);

@@ -357,23 +357,40 @@
             }
             else
             {
-                <form method="post" action="/admin/models/@Uri.EscapeDataString(selected.Id)/batches" class="bp-product-version-selected-panel">
+                @* The same three parts as adding a model: what the new one is, what it starts from, the button. *@
+                <form method="post" action="/admin/models/@Uri.EscapeDataString(selected.Id)/batches" class="bp-product-version-selected-panel bp-add-model">
                     @Html.AntiForgeryToken()
-                    <label class="bp-product-version-selected-field">
-                        <span>Year of the new batch</span>
-                        <input type="text" inputmode="numeric" pattern="[0-9]{4}" name="year" value="@DateTime.UtcNow.Year" required />
-                    </label>
-                    <label class="bp-product-version-selected-field">
-                        <span>Manufacturing site</span>
-                        <select name="siteId" required>
-                            <option value="">Choose a site…</option>
-                            @foreach (var site in Model.Sites)
-                            {
-                                var siteMissing = RecordEditor.CountMissing(TargetKind.Site, site.Values, ModelAnswers.NotAnswered);
-                                <option value="@site.Id">@(siteMissing > 0 ? $"{site.Name} ({siteMissing} missing)" : site.Name)</option>
-                            }
-                        </select>
-                    </label>
+                    <div class="d-flex flex-wrap align-items-end gap-3">
+                        <label class="bp-product-version-selected-field">
+                            <span>Year of the new batch</span>
+                            <input type="text" inputmode="numeric" pattern="[0-9]{4}" size="6" name="year" value="@DateTime.UtcNow.Year" required />
+                        </label>
+                        <label class="bp-product-version-selected-field flex-grow-1">
+                            <span>Manufacturing site</span>
+                            <select name="siteId" required>
+                                <option value="">Choose a site…</option>
+                                @foreach (var site in Model.Sites)
+                                {
+                                    var siteMissing = RecordEditor.CountMissing(TargetKind.Site, site.Values, ModelAnswers.NotAnswered);
+                                    <option value="@site.Id">@(siteMissing > 0 ? $"{site.Name} ({siteMissing} missing)" : site.Name)</option>
+                                }
+                            </select>
+                        </label>
+                    </div>
+                    @if (Model.Batches.Count > 0)
+                    {
+                        @* Decision 111: an earlier batch of this model, newest first. Its values and documents, not its year, site or label. *@
+                        <label class="bp-product-version-selected-field">
+                            <span>Start from</span>
+                            <select name="copyFrom">
+                                <option value="">Empty</option>
+                                @foreach (var row in Model.Batches.OrderByDescending(row => row.Batch.Year).ThenBy(row => row.SiteName, StringComparer.OrdinalIgnoreCase))
+                                {
+                                    <option value="@row.Batch.Id">Copy of @selected.Name · @row.Batch.Year · @row.SiteName</option>
+                                }
+                            </select>
+                        </label>
+                    }
                     <div class="bp-product-version-selected-actions">
                         <button type="submit" class="bp-secondary-button bp-button-compact text-nowrap">Add batch</button>
                     </div>

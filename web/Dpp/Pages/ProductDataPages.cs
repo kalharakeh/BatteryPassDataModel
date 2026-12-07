@@ -474,39 +474,73 @@ public sealed partial class ProductDataPages(
         _ => "Economic operator",
     };
 
-    /// <summary>A new batch of a model: one per calendar year and manufacturing site (decision 3).</summary>
+    /// <summary>A new, empty batch of a model: one per calendar year and manufacturing site (decision 3).</summary>
     public async Task<(string? BatchId, string? Problem)> CreateBatchAsync(string who, string modelId, int year, string siteId, CancellationToken cancellationToken = default)
+    {
+        var added = await AddBatchAsync(who, modelId, year, siteId, copyFromId: null, cancellationToken);
+        return (added.BatchId, added.Problem);
+    }
+
+    /// <summary>
+    /// A new batch of a model. With <paramref name="copyFromId"/>, an earlier batch of the same model, it starts with that
+    /// batch's values and documents (decision 111); otherwise empty.
+    /// </summary>
+    public async Task<AddedBatch> AddBatchAsync(string who, string modelId, int year, string siteId, string? copyFromId, CancellationToken cancellationToken = default)
     {
         if (await store.GetAsync<BatteryModel>(modelId, cancellationToken) is not { } model)
         {
-            return (null, "the battery model was not found");
+            return new(null, "the battery model was not found");
         }
 
         if (await store.GetAsync<ManufacturingSite>(siteId, cancellationToken) is not { } site)
         {
-            return (null, "choose a manufacturing site; add it under Sites and operators first if it's missing");
+            return new(null, "choose a manufacturing site; add it under Sites and operators first if it's missing");
         }
 
         if (BatchYearProblem(year) is { } yearProblem)
         {
-            return (null, yearProblem);
+            return new(null, yearProblem);
         }
 
-        var batch = new ProductionBatch { Id = NewId("batch"), ModelId = modelId, SiteId = siteId, Year = year, Values = OneWayValues(TargetKind.Batch, who) };
+        ProductionBatch? earlier = null;
+        if (!string.IsNullOrEmpty(copyFromId))
+        {
+            earlier = await store.GetAsync<ProductionBatch>(copyFromId, cancellationToken);
+            if (earlier is null || earlier.ModelId != modelId)
+            {
+                return new(null, NotThisModelsBatch);
+            }
+        }
+
+        var batchId = NewId("batch");
+        var start = earlier is null ? null : await StartFromAsync(earlier, batchId, who, cancellationToken);
+        var values = OneWayValues(TargetKind.Batch, who);
+        foreach (var (property, value) in start?.Values ?? [])
+        {
+            values[property] = value;
+        }
+
+        var batch = new ProductionBatch { Id = batchId, ModelId = modelId, SiteId = siteId, Year = year, Values = values, ExampleDocumentIds = start?.ExampleDocumentIds ?? [] };
         try
         {
             await store.InsertAsync(batch, cancellationToken);
         }
         catch (MongoWriteException exception) when (exception.WriteError.Category == ServerErrorCategory.DuplicateKey)
         {
-            return (null, $"this model already has a {year} batch from that site");
+            return new(null, $"this model already has a {year} batch from that site");
         }
 
-        await AuditAsync(CreatedEvent, who, $"Batch {year} of model {modelId} created", "dpp-batch", batch.Id, cancellationToken);
+        if (start is not null && !await LinkDocumentsAsync(batch.Id, start.Documents))
+        {
+            return new(null, EarlierBatchChanged);
+        }
+
+        var from = earlier is null ? null : $"{earlier.Year} · {(await store.GetAsync<ManufacturingSite>(earlier.SiteId, cancellationToken))?.Name ?? earlier.SiteId}";
+        await AuditAsync(CreatedEvent, who, $"Batch {year} of model {modelId} created{(from is null ? string.Empty : $" as a copy of batch {from}")}", "dpp-batch", batch.Id, cancellationToken);
 
         // The batch's label (E8, O4), when the model's serial number format and the site's country make one that is free.
         await editor.FillBatchLabelsAsync(who, [batch.Id], CancellationToken.None);
-        return (batch.Id, null);
+        return new(batch.Id, null, from is null ? null : $"{model.Name} · {from}", start?.Documents.Count ?? 0);
     }
 
     /// <summary>Why a batch can't have this year; null when it can.</summary>
