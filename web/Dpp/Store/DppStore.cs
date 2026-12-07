@@ -89,12 +89,14 @@ public sealed class DppStore
     };
 
     private readonly IMongoDatabase? _database;
+    private readonly MongoContext _mongoContext;
     private readonly Microsoft.Extensions.Logging.ILogger<DppStore>? _logger;
 
     public DppStore(MongoContext mongoContext, Microsoft.Extensions.Logging.ILogger<DppStore>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(mongoContext);
         _database = mongoContext.Database;
+        _mongoContext = mongoContext;
         _logger = logger;
     }
 
@@ -296,6 +298,18 @@ public sealed class DppStore
             new CreateIndexModel<Identifiers.ReleasedBatteryId>(Builders<Identifiers.ReleasedBatteryId>.IndexKeys.Ascending(item => item.PackId), new CreateIndexOptions { Name = "pack", Sparse = true }),
             new CreateIndexModel<Identifiers.ReleasedBatteryId>(Builders<Identifiers.ReleasedBatteryId>.IndexKeys.Ascending(item => item.Status).Ascending(item => item.ModelId), new CreateIndexOptions { Name = "status_model" }),
         ], cancellationToken);
+
+        // Package SV1, the one-off step: the models' Performance values move to version 01.32.07 and every battery runs
+        // its model's (after the index on model and number above). Done once, it changes nothing; a start it can't finish
+        // is logged and the next start goes on, as the battery ID keys above.
+        try
+        {
+            await new SoftwareVersionStep(RequireDatabase(), new ApplicationAuditService(_mongoContext), TimeProvider.System, _logger).RunAsync(cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _logger?.LogError(exception, "Moving the models' Performance values to their software version 01.32.07 stopped; the next start goes on with the rest. Until then a battery without a version can't publish a new passport version.");
+        }
 
         return collisions;
     }
