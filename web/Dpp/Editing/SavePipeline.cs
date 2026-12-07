@@ -85,13 +85,19 @@ public sealed class SavePipeline(
     /// </summary>
     public const string AddedByCorrection = "warrantyPeriod";
 
+    /// <summary>
+    /// A pack's fixed value the team's correction may change after publication, as often as needed (package MD): the
+    /// manufacturing date (#17), which a battery was once published with wrongly. Only when the status change asks for it.
+    /// </summary>
+    public const string CorrectedByTheTeam = "manufacturingDate";
+
     /// <summary>#92: the passport's accident link, which the app keeps itself.</summary>
     private const string AppOwnedAccidentLink = "informationOnAccidents";
 
     private readonly IPackChangeListener[] _listeners = listeners.ToArray();
 
     public Task<SaveResult> SaveAsync(ChangeSender sender, ChangeSet changes, bool preview = false, CancellationToken cancellationToken = default) =>
-        SaveCoreAsync(sender, changes, preview, statusChange: false, cancellationToken);
+        SaveCoreAsync(sender, changes, preview, statusChange: false, correctsDate: false, cancellationToken);
 
     /// <summary>
     /// The status change's own way in (design 6.2 step 6 and 7.4, step 4b): the battery status (#22) and its re-stated
@@ -101,10 +107,14 @@ public sealed class SavePipeline(
     /// </summary>
     /// <param name="preview">True for an upload's check (step 5d): every key is judged, nothing is saved.</param>
     /// <param name="source">"form", or "upload" for a status change in an uploaded file (step 5d).</param>
-    public Task<SaveResult> SaveStatusChangeAsync(ChangeSender sender, string packId, IReadOnlyDictionary<string, JsonNode?> values, CancellationToken cancellationToken = default, bool preview = false, string source = "form") =>
-        SaveCoreAsync(sender, new ChangeSet(TargetKind.Pack, packId, values, source), preview, statusChange: true, cancellationToken);
+    /// <param name="correctsManufacturingDate">
+    /// True only for the team's "Correct the values" (package MD): #17 may then change after publication. The service has
+    /// checked the choice and the sender; the sender's rights are still checked here.
+    /// </param>
+    public Task<SaveResult> SaveStatusChangeAsync(ChangeSender sender, string packId, IReadOnlyDictionary<string, JsonNode?> values, CancellationToken cancellationToken = default, bool preview = false, string source = "form", bool correctsManufacturingDate = false) =>
+        SaveCoreAsync(sender, new ChangeSet(TargetKind.Pack, packId, values, source), preview, statusChange: true, correctsDate: correctsManufacturingDate, cancellationToken);
 
-    private async Task<SaveResult> SaveCoreAsync(ChangeSender sender, ChangeSet changes, bool preview, bool statusChange, CancellationToken cancellationToken)
+    private async Task<SaveResult> SaveCoreAsync(ChangeSender sender, ChangeSet changes, bool preview, bool statusChange, bool correctsDate, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(sender);
         ArgumentNullException.ThrowIfNull(changes);
@@ -153,10 +163,10 @@ public sealed class SavePipeline(
             return new SaveResult(true, false, frozen);
         }
 
-        var evaluation = EvaluateCore(sender, changes.Target, target.ClusterId, changes.Values, statusChange, changes.ByTheApp);
+        var evaluation = EvaluateCore(sender, changes.Target, target.ClusterId, changes.Values, statusChange, changes.ByTheApp, statusChange && correctsDate);
         if (changes.Target == TargetKind.Pack)
         {
-            evaluation = await CheckPackRulesAsync(changes.TargetId, evaluation, statusChange && !target.Values.ContainsKey(AddedByCorrection), cancellationToken);
+            evaluation = await CheckPackRulesAsync(changes.TargetId, evaluation, statusChange && !target.Values.ContainsKey(AddedByCorrection), statusChange && correctsDate, cancellationToken);
         }
         else if (changes.Target == TargetKind.Batch)
         {
@@ -319,7 +329,8 @@ public sealed class SavePipeline(
     /// that changes fits its model's format (decision 81). A refused key doesn't block the others (J-12).
     /// </summary>
     /// <param name="mayAddWarranty">True for the status change of a battery without a warranty (#19): it may add one (R01).</param>
-    private async Task<Evaluation> CheckPackRulesAsync(string packId, Evaluation evaluation, bool mayAddWarranty, CancellationToken cancellationToken)
+    /// <param name="mayCorrectDate">True for the team's "Correct the values": #17 may change after publication (package MD).</param>
+    private async Task<Evaluation> CheckPackRulesAsync(string packId, Evaluation evaluation, bool mayAddWarranty, bool mayCorrectDate, CancellationToken cancellationToken)
     {
         var results = evaluation.Results.ToList();
         var accepted = new Dictionary<string, JsonNode>(evaluation.Accepted, StringComparer.Ordinal);
@@ -333,7 +344,7 @@ public sealed class SavePipeline(
             }
 
             string? refusal = null;
-            if (IsFixedPackValue(attribute) && !(mayAddWarranty && attribute.Property == AddedByCorrection)
+            if (IsFixedPackValue(attribute) && !(mayAddWarranty && attribute.Property == AddedByCorrection) && !(mayCorrectDate && attribute.Property == CorrectedByTheTeam)
                 && (published ??= await store.GetLatestVersionNumberAsync(packId, cancellationToken) > 0))
             {
                 refusal = FixedOncePublished;
@@ -547,9 +558,9 @@ public sealed class SavePipeline(
     /// <summary>Judges every key without saving anything; also used when a pack is created.</summary>
     /// <param name="packClusterId">The pack's cluster; null for other record kinds.</param>
     public Evaluation Evaluate(ChangeSender sender, TargetKind target, string? packClusterId, IReadOnlyDictionary<string, JsonNode?> values) =>
-        EvaluateCore(sender, target, packClusterId, values, statusChange: false, byTheApp: false);
+        EvaluateCore(sender, target, packClusterId, values, statusChange: false, byTheApp: false, correctsDate: false);
 
-    private Evaluation EvaluateCore(ChangeSender sender, TargetKind target, string? packClusterId, IReadOnlyDictionary<string, JsonNode?> values, bool statusChange, bool byTheApp)
+    private Evaluation EvaluateCore(ChangeSender sender, TargetKind target, string? packClusterId, IReadOnlyDictionary<string, JsonNode?> values, bool statusChange, bool byTheApp, bool correctsDate)
     {
         ArgumentNullException.ThrowIfNull(sender);
         ArgumentNullException.ThrowIfNull(values);
@@ -557,7 +568,7 @@ public sealed class SavePipeline(
         var accepted = new Dictionary<string, JsonNode>(StringComparer.Ordinal);
         foreach (var (key, raw) in values)
         {
-            var (outcome, message, value) = EvaluateKey(sender, target, packClusterId, key, raw, statusChange, byTheApp);
+            var (outcome, message, value) = EvaluateKey(sender, target, packClusterId, key, raw, statusChange, byTheApp, correctsDate: correctsDate);
             results.Add(new KeyResult(key, outcome, message));
             if (outcome == KeyOutcome.Saved)
             {
@@ -570,8 +581,9 @@ public sealed class SavePipeline(
 
     /// <param name="statusChange">True for the status change's own keys (#22 and the re-stated values), which only it may send.</param>
     /// <param name="checkValue">False when only the attribute and the sender's rights are judged (a removal).</param>
+    /// <param name="correctsDate">True for the team's "Correct the values", which may also send #17 (package MD).</param>
     private (KeyOutcome Outcome, string Message, JsonNode? Value) EvaluateKey(
-        ChangeSender sender, TargetKind target, string? packClusterId, string key, JsonNode? raw, bool statusChange, bool byTheApp, bool checkValue = true)
+        ChangeSender sender, TargetKind target, string? packClusterId, string key, JsonNode? raw, bool statusChange, bool byTheApp, bool checkValue = true, bool correctsDate = false)
     {
         if (AttributeCatalog.FindByProperty(key) is not { } attribute)
         {
@@ -595,7 +607,7 @@ public sealed class SavePipeline(
         }
 
         var throughStatusChange = target == TargetKind.Pack && attribute.Change is ChangeRule.OnStatusChange or ChangeRule.RestatedOnStatusChange;
-        if (throughStatusChange != statusChange && !(statusChange && attribute.Property == AddedByCorrection))
+        if (throughStatusChange != statusChange && !(statusChange && attribute.Property == AddedByCorrection) && !(correctsDate && attribute.Property == CorrectedByTheTeam))
         {
             return (KeyOutcome.Rejected, statusChange ? $"{attribute.Label} isn't part of the status change" : $"{attribute.Label} changes only through the status change", null);
         }

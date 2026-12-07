@@ -12,6 +12,12 @@
             const repaired = choice?.value === 'Repaired';
             repair.hidden = !repaired;
             repair.querySelectorAll('input').forEach((input) => { input.required = repaired; });
+            // The manufacturing date (#17) goes with "Correct the values" only (package MD): hidden and not sent otherwise.
+            const corrected = choice?.value === 'Corrected';
+            dialog.querySelectorAll('[data-status-correction-only]').forEach((part) => {
+                part.hidden = !corrected;
+                part.querySelectorAll('input, select, textarea').forEach((input) => { input.disabled = !corrected; });
+            });
         };
         dialog.querySelector('[data-status-next]')?.addEventListener('click', () => show(2));
         dialog.querySelector('[data-status-back]')?.addEventListener('click', () => show(1));

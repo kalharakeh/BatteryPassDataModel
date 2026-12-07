@@ -53,6 +53,16 @@
                             {
                                 <p class="bp-field-help mb-0">The battery has no warranty yet. Only <strong>Correct the values</strong> adds it, once; after that it is fixed.</p>
                             }
+                            @if (field.Attribute.Property == SavePipeline.CorrectedByTheTeam)
+                            {
+                                @* Package MD: the team corrects a published manufacturing date (#17) with "Correct the values" only; the
+                                   script shows and sends it with that choice alone. Left as it is, it changes nothing. *@
+                                <div data-status-correction-only>
+                                    <p class="bp-field-help mb-0">Only <strong>Correct the values</strong> changes the manufacturing date. Leave it as it is to keep it.</p>
+                                    @await Html.PartialAsync("~/Views/ProductData/_EditorField.cshtml", new EditorFieldView(Model.Restated, field))
+                                </div>
+                                continue;
+                            }
                             @await Html.PartialAsync("~/Views/ProductData/_EditorField.cshtml", new EditorFieldView(Model.Restated, field))
                             @if (field.Attribute.Number == 59 && Model.RatedCapacityAh is { } rated)
                             {

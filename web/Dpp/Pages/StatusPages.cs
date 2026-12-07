@@ -253,13 +253,21 @@ public sealed class StatusPages(DppStore store, RecordEditor editor, StatusChang
             return null;
         }
 
-        var restated = WindowAttributes(sources, sender.Kind == SenderKind.Team).ToDictionary(
-            attribute => attribute.Property,
-            attribute => FormValues.Read(editor.Forms.For(attribute), field),
-            StringComparer.Ordinal);
-        if (restated.GetValueOrDefault(SavePipeline.AddedByCorrection) is null)
+        // #17 is read from every sender's post, also where the window doesn't show it, so that a crafted one is refused
+        // by the status change instead of passing unseen (package MD).
+        var restated = WindowAttributes(sources, sender.Kind == SenderKind.Team)
+            .Append(AttributeCatalog.FindByProperty(SavePipeline.CorrectedByTheTeam)!)
+            .DistinctBy(attribute => attribute.Property)
+            .ToDictionary(
+                attribute => attribute.Property,
+                attribute => FormValues.Read(editor.Forms.For(attribute), field),
+                StringComparer.Ordinal);
+        foreach (var optional in new[] { SavePipeline.AddedByCorrection, SavePipeline.CorrectedByTheTeam })
         {
-            restated.Remove(SavePipeline.AddedByCorrection); // left empty: nothing to add
+            if (restated.GetValueOrDefault(optional) is null)
+            {
+                restated.Remove(optional); // left empty or not sent: nothing to add or correct
+            }
         }
         return Enum.TryParse<StatusEvent>(what, ignoreCase: false, out var happened) && Enum.IsDefined(happened)
             ? await changes.ChangeAsync(sender, packId, new StatusChange(happened, restated, repairDate, repairDescription, field("undoReason")), cancellationToken)
@@ -292,13 +300,26 @@ public sealed class StatusPages(DppStore store, RecordEditor editor, StatusChang
     }
 
     /// <summary>
-    /// The window's fields: the re-stated values, and for the team the warranty (#19) while the battery has none, which
+    /// The window's fields: the re-stated values; for the team the manufacturing date (#17) when the battery has one,
+    /// which "Correct the values" may change (package MD), and the warranty (#19) while the battery has none, which
     /// "Correct the values" may add once (R01).
     /// </summary>
-    private static IReadOnlyList<AttributeDefinition> WindowAttributes(PassportSources sources, bool forTeam) =>
-        forTeam && !sources.Pack.Values.ContainsKey(SavePipeline.AddedByCorrection)
-            ? [AttributeCatalog.FindByProperty(SavePipeline.AddedByCorrection)!, .. StatusChangeService.RestatedAttributes(sources.Model)]
-            : StatusChangeService.RestatedAttributes(sources.Model);
+    private static IReadOnlyList<AttributeDefinition> WindowAttributes(PassportSources sources, bool forTeam)
+    {
+        var attributes = new List<AttributeDefinition>();
+        if (forTeam && sources.Pack.Values.ContainsKey(SavePipeline.CorrectedByTheTeam))
+        {
+            attributes.Add(AttributeCatalog.FindByProperty(SavePipeline.CorrectedByTheTeam)!);
+        }
+
+        if (forTeam && !sources.Pack.Values.ContainsKey(SavePipeline.AddedByCorrection))
+        {
+            attributes.Add(AttributeCatalog.FindByProperty(SavePipeline.AddedByCorrection)!);
+        }
+
+        attributes.AddRange(StatusChangeService.RestatedAttributes(sources.Model));
+        return attributes;
+    }
 
     /// <summary>The re-stated values as the battery shows them now: its own once re-stated, else its model's (design 4.1).</summary>
     private static Dictionary<string, AttributeValue> CurrentValues(PassportSources sources, IReadOnlyList<AttributeDefinition> attributes)

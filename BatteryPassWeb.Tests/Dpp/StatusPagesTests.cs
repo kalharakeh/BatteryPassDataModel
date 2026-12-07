@@ -32,9 +32,9 @@ public sealed class StatusPagesTests(MongoFixture mongo)
         Assert.Equal(200m, card.RatedCapacityAh);
         Assert.Equal($"{BatteryPages.BatteryHref(rig.PackId)}/status", card.Restated.SaveAction);
         var fields = card.Restated.Sections.SelectMany(section => section.Fields).ToArray();
-        Assert.Equal([59, 69, 74, 79, 81], fields.Select(field => field.Attribute.Number));
-        Assert.Equal("4", fields[0].Text(BatteryTesting.Field("capacityFade"))); // the battery's own value
-        Assert.Equal("12", fields[4].Text(BatteryTesting.Field("expectedLifetimeInCalendarYears"))); // the model's, until re-stated
+        Assert.Equal([17, 59, 69, 74, 79, 81], fields.Select(field => field.Attribute.Number)); // #17: the team's correction (package MD)
+        Assert.Equal("4", fields[1].Text(BatteryTesting.Field("capacityFade"))); // the battery's own value
+        Assert.Equal("12", fields[5].Text(BatteryTesting.Field("expectedLifetimeInCalendarYears"))); // the model's, until re-stated
         Assert.Equal([StatusEvent.Repaired, StatusEvent.PlacedOnMarketAgain, StatusEvent.Remanufactured, StatusEvent.Repurposed, StatusEvent.Waste, StatusEvent.Corrected], card.Choices.Select(choice => choice.What));
         Assert.True(card.MayAddNote);
         Assert.Equal($"{BatteryPages.BatteryHref(rig.PackId)}/status/note", card.NoteAction);

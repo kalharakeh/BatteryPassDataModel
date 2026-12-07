@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using BatteryPassWeb.Dpp.Catalog;
 using BatteryPassWeb.Dpp.Publication;
 using BatteryPassWeb.Dpp.Store;
+using BatteryPassWeb.Dpp.Uploads;
 using BatteryPassWeb.Services;
 using MongoDB.Bson;
 
@@ -83,6 +84,11 @@ public sealed class StatusChangeService(
     public const string WaitingForSuccessor = "the battery is waiting for its new passport; the team can cancel it";
     public const string WarrantyOnlyByCorrection = "a missing warranty is added only by the team, with Correct the values";
     public const string WarrantyFixed = "the warranty is fixed once the passport is published";
+    public const string DateOnlyByCorrection = "the manufacturing date is changed only by the team, with Correct the values";
+    public const string NoDateToCorrect = "the battery has no manufacturing date to correct";
+
+    /// <summary>Why a corrected manufacturing date (#17) is refused: the month can't be right (package MD).</summary>
+    public static string DateOutOfRange(string thisMonth) => $"the manufacturing date must be a month from {BmsExportFormat.EarliestProductionMonth} to {thisMonth}";
 
     /// <summary>
     /// Why a status change can't publish its new version, in plain words (R01, decision 9): what is missing, and for a
@@ -322,6 +328,38 @@ public sealed class StatusChangeService(
             added = new Dictionary<string, JsonNode>(StringComparer.Ordinal) { [SavePipeline.AddedByCorrection] = warranty };
         }
 
+        // The team's correction may change the manufacturing date (#17), as often as needed (package MD). The team's window
+        // sends the battery's month with every choice: the same month is no change. Another month is refused to everyone
+        // else and with every other choice. The month can't be before 2015-01 or after this month; its form is the usual check's.
+        string? dateBefore = null;
+        string? dateAfter = null;
+        if (change.Restated.GetValueOrDefault(SavePipeline.CorrectedByTheTeam) is { } date
+            && pack.Values.GetValueOrDefault(SavePipeline.CorrectedByTheTeam)?.Value is var storedDate
+            && !string.Equals(Text(date), Text(storedDate), StringComparison.Ordinal))
+        {
+            if (change.What != StatusEvent.Corrected || sender.Kind != SenderKind.Team)
+            {
+                return Refused(DateOnlyByCorrection);
+            }
+
+            if (storedDate is null)
+            {
+                return Refused(NoDateToCorrect);
+            }
+
+            var thisMonth = clock.GetUtcNow().UtcDateTime.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+            if (Text(date) is { } month && Regex.IsMatch(month, "^[0-9]{4}-(0[1-9]|1[0-2])$", RegexOptions.CultureInvariant)
+                && (string.CompareOrdinal(month, BmsExportFormat.EarliestProductionMonth) < 0 || string.CompareOrdinal(month, thisMonth) > 0))
+            {
+                return Refused(DateOutOfRange(thisMonth));
+            }
+
+            added ??= new Dictionary<string, JsonNode>(StringComparer.Ordinal);
+            added[SavePipeline.CorrectedByTheTeam] = date;
+            dateBefore = Text(storedDate);
+            dateAfter = Text(date);
+        }
+
         // The status change publishes a new version, so a passport that couldn't get one now changes nothing.
         var report = await publication.CheckAsync(packId, added, cancellationToken);
         if (report is not { CanPublish: true })
@@ -343,7 +381,7 @@ public sealed class StatusChangeService(
             values[key] = value.DeepClone();
         }
 
-        var saved = await pipeline.SaveStatusChangeAsync(sender, packId, values, cancellationToken, preview, source);
+        var saved = await pipeline.SaveStatusChangeAsync(sender, packId, values, cancellationToken, preview, source, correctsManufacturingDate: dateAfter is not null);
         if (preview)
         {
             return saved.Keys.All(key => key.Outcome == KeyOutcome.Saved)
@@ -386,6 +424,14 @@ public sealed class StatusChangeService(
             metadata["reason"] = undoReason;
         }
 
+        var dateWords = string.Empty;
+        if (dateAfter is not null)
+        {
+            metadata["manufacturingDateFrom"] = dateBefore ?? string.Empty;
+            metadata["manufacturingDateTo"] = dateAfter;
+            dateWords = $" manufacturing date {dateBefore} → {dateAfter};";
+        }
+
         await audit.AppendApplicationAuditEventAsync(
             ChangedEvent,
             sender.Who,
@@ -394,7 +440,7 @@ public sealed class StatusChangeService(
             change.What switch
             {
                 StatusEvent.Repaired => $"Battery {serial} repaired: {repair!.Description} Status {to}.",
-                StatusEvent.Corrected => $"Battery {serial}: values corrected; status {to}.",
+                StatusEvent.Corrected => $"Battery {serial}: values corrected;{dateWords} status {to}.",
                 StatusEvent.WasteUndone => $"Battery {serial}: waste undone, back to {to}. {undoReason}",
                 _ => $"Battery {serial} is now {to}.",
             },
@@ -405,6 +451,7 @@ public sealed class StatusChangeService(
         return new StatusChangeResult(true, version, saved.Keys, null, to);
 
         static StatusChangeResult Refused(string problem) => new(true, null, [], problem);
+        static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text.Trim() : null;
     }
 
     /// <summary>
