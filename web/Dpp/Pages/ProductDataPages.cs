@@ -326,6 +326,22 @@ public sealed partial class ProductDataPages(
             : null;
     }
 
+    /// <summary>
+    /// "Add version" on the model page (package SV1): the model's first version starts empty (decision 14), a later one as
+    /// a copy of the newest (decisions 4 and 5); a demo model's version is demo data too. Package SV2 shows the copy greyed
+    /// with its confirm.
+    /// </summary>
+    public async Task<(string? VersionId, string? Problem)> AddSoftwareVersionAsync(string who, string modelId, string? number, CancellationToken cancellationToken = default)
+    {
+        if (await store.GetAsync<BatteryModel>(modelId, cancellationToken) is not { } model)
+        {
+            return (null, "the battery model was not found");
+        }
+
+        var newest = (await store.ListSoftwareVersionsAsync(model.Id, cancellationToken)).FirstOrDefault();
+        return await CreateVersionAsync(who, model.Id, number, newest?.Id, model.IsDemo, cancellationToken);
+    }
+
     /// <summary>The longest software version number kept, in characters.</summary>
     public const int MaxVersionNumber = 40;
 

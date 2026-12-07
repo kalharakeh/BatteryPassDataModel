@@ -33,7 +33,7 @@ public sealed class DppApiController(ExternalApiRepository tokens, ClusterReposi
     public const string TeamOnlyCreate = "Only team tokens create batteries.";
     public const string TeamOnlyPublish = "Only team tokens publish passports.";
     public const string LiveValuesBody = "Send a JSON object with 'values' (live values by key, e.g. stateOfChargeSoC) and, optionally, 'measuredAt' (ISO 8601 with its offset, e.g. 2026-10-27T10:02:59Z).";
-    public const string CreateBody = "Send a JSON object with batchId, operatorId, optionally clusterId, and values (batterySerialNumber is required).";
+    public const string CreateBody = "Send a JSON object with batchId, operatorId, optionally clusterId and softwareVersion, and values (batterySerialNumber is required).";
 
     [HttpGet("clusters")]
     [EnableRateLimiting(SecurityRateLimitPolicyNames.ExternalApiRead)]
@@ -117,6 +117,7 @@ public sealed class DppApiController(ExternalApiRepository tokens, ClusterReposi
             passportId = passport.Version.DigitalProductPassportId,
             version = passport.Version.Number,
             dppStatus = passport.Version.DppStatus,
+            softwareVersion = passport.Sources.Version?.Number,
             signatureVerified = passport.SignatureVerified,
             signatureReason = passport.Signature.Reason,
             passport = passport.Passport,
@@ -476,7 +477,7 @@ public sealed class DppApiController(ExternalApiRepository tokens, ClusterReposi
         var values = body.TryGetProperty("values", out var valuesElement) && valuesElement.ValueKind == JsonValueKind.Object
             ? Values(valuesElement)
             : new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
-        var result = await writing.CreateAsync(DppReaders.SenderFor(token), Text(body, "batchId"), Text(body, "operatorId"), Text(body, "clusterId"), values, cancellationToken);
+        var result = await writing.CreateAsync(DppReaders.SenderFor(token), Text(body, "batchId"), Text(body, "operatorId"), Text(body, "clusterId"), values, Text(body, "softwareVersion"), cancellationToken);
         if (result.Pack is not { } pack)
         {
             return Envelope(StatusCodes.Status400BadRequest, $"The battery was not created: {result.Problem?.TrimEnd('.')}.", new { values = Keys(result.Keys) });
@@ -488,6 +489,7 @@ public sealed class DppApiController(ExternalApiRepository tokens, ClusterReposi
             batteryId,
             serialNumber = pack.Values["batterySerialNumber"].Value!.GetValue<string>(),
             clusterId = pack.ClusterId,
+            softwareVersion = pack.SoftwareHistory.LastOrDefault()?.To,
             dppStatus = "draft",
             values = Keys(result.Keys),
             publishPath = $"/api/external/v1/batteries/{Uri.EscapeDataString(batteryId)}/publish",

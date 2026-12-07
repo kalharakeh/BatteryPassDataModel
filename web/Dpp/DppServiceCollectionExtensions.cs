@@ -41,6 +41,7 @@ public static class DppServiceCollectionExtensions
         services.AddSingleton<BatteryIdPool>();
         services.AddSingleton<PackCreationService>();
         services.AddSingleton<StatusChangeService>();
+        services.AddSingleton<SoftwareVersionService>();
         services.AddSingleton<SuccessionService>();
         services.AddSingleton<PassportMarks>();
         services.AddSingleton<PassportRemoval>(); // a passport removed after recycling or export (finding R08)

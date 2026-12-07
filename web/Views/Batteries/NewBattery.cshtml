@@ -62,6 +62,23 @@
                         <small class="bp-field-help">No batches yet: add one to a model on its <a href="/admin/families">battery family's page</a>.</small>
                     }
                 </label>
+                @* Package SV1: the battery's software version, one of its batch's model's; required. *@
+                <label>
+                    <span>Software version</span>
+                    <select name="softwareVersionId" required data-version-select>
+                        <option value="">Choose the battery's software version</option>
+                        @foreach (var versionsOfModel in Model.SoftwareVersions.GroupBy(version => version.ModelId))
+                        {
+                            <optgroup label="For @Model.ModelNames.GetValueOrDefault(versionsOfModel.Key, versionsOfModel.Key)" data-model="@versionsOfModel.Key">
+                                @foreach (var version in versionsOfModel)
+                                {
+                                    <option value="@version.Id" selected="@(version.Id == Model.SoftwareVersionId)">@version.Number</option>
+                                }
+                            </optgroup>
+                        }
+                    </select>
+                    <small class="bp-field-help">The battery system's software it runs, as its export shows it. Its Performance and durability values come from it.</small>
+                </label>
                 <label>
                     <span>Economic operator</span>
                     <select name="operatorId" required>
@@ -185,4 +202,5 @@
 @section Scripts {
     <script src="~/js/bp-record-editor.js" asp-append-version="true"></script>
     <script src="~/js/bp-battery-ids.js" asp-append-version="true"></script>
+    <script src="~/js/bp-software-version.js" asp-append-version="true"></script>
 }

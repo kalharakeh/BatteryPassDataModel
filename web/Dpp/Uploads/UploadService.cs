@@ -201,6 +201,11 @@ public sealed class UploadService(
                 ? new SaveResult(true, false, [])
                 : await pipeline.SaveAsync(sender, new ChangeSet(TargetKind.Pack, pack.Id, values, source, entry.MeasuredAtUtc), preview, cancellationToken);
             notes = [.. notes, .. DerivedNotes(current, values, result)];
+            if (await SoftwareNoteAsync(sender, pack, entry.SoftwareVersion, preview, cancellationToken) is { } softwareNote)
+            {
+                notes = [.. notes, softwareNote];
+            }
+
             var modules = await ModulesAsync(sender, pack, entry.Modules, preview, cancellationToken);
             if (!preview && entry.RemainingCapacityAh is { } remaining)
             {
@@ -228,6 +233,58 @@ public sealed class UploadService(
         }
 
         return new UploadReport(document.Format, preview, reports, null, uploadId);
+    }
+
+    /// <summary>The note when an export shows another version of the battery's model than the one it runs (package SV1).</summary>
+    public static string OtherSoftwareShown(string shown, string current) =>
+        $"The export shows software {shown}; this battery is on {current}. Change it on the battery's page.";
+
+    /// <summary>The note when an export shows a number that is no version of the battery's model (package SV1).</summary>
+    public static string UnknownSoftwareShown(string shown, string modelName, string? current) => current is null
+        ? $"The export shows software {shown}, which isn't a version of model {modelName}; this battery has no software version yet."
+        : $"The export shows software {shown}, which isn't a version of model {modelName}; this battery stays on {current}.";
+
+    /// <summary>The note when an export shows a version of the battery's model and the battery has none yet (package SV1).</summary>
+    public static string SoftwareShownWithoutVersion(string shown) =>
+        $"The export shows software {shown}; this battery has no software version yet. Set it on the battery's page.";
+
+    /// <summary>The software history line of an export from the automatic feed that showed another number (package SV1).</summary>
+    public static string ExportShowed(string shown) => $"export showed {shown}";
+
+    /// <summary>
+    /// Package SV1: compares the software an export shows with the battery's version and never changes it. The same number
+    /// says nothing; another one gets a note in the upload result. From the automatic feed, with no person to read the
+    /// note, it also adds a line to the battery's software history, once while the export keeps showing that number.
+    /// </summary>
+    private async Task<string?> SoftwareNoteAsync(ChangeSender sender, BatteryPack pack, string? shown, bool preview, CancellationToken cancellationToken)
+    {
+        if (shown is null)
+        {
+            return null;
+        }
+
+        var current = pack.SoftwareVersionId is { } versionId ? await store.GetAsync<SoftwareVersion>(versionId, cancellationToken) : null;
+        if (current is not null && string.Equals(current.Number, shown, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var batch = await store.GetAsync<ProductionBatch>(pack.BatchId, cancellationToken);
+        var model = batch is null ? null : await store.GetAsync<BatteryModel>(batch.ModelId, cancellationToken);
+        var versions = model is null ? [] : await store.ListSoftwareVersionsAsync(model.Id, cancellationToken);
+        var known = versions.Any(version => string.Equals(version.Number, shown, StringComparison.OrdinalIgnoreCase));
+        var saidAlready = pack.SoftwareHistory.LastOrDefault() is { Changed: false } last && string.Equals(last.To, shown, StringComparison.OrdinalIgnoreCase);
+        if (!preview && sender.Kind == SenderKind.BatterySystemFeed && !saidAlready)
+        {
+            await store.AddSoftwareHistoryAsync(
+                pack.Id,
+                new SoftwareChange { AtUtc = clock.GetUtcNow().UtcDateTime, From = current?.Number, To = shown, Changed = false, Who = sender.Who, WhoAs = sender.Kind.ToString(), Note = ExportShowed(shown) },
+                cancellationToken);
+        }
+
+        return known
+            ? current is null ? SoftwareShownWithoutVersion(shown) : OtherSoftwareShown(shown, current.Number)
+            : UnknownSoftwareShown(shown, model?.Name ?? pack.BatchId, current?.Number);
     }
 
     /// <summary>

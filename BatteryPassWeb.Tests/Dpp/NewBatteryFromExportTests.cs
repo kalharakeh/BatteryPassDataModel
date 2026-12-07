@@ -63,7 +63,7 @@ public sealed class NewBatteryFromExportTests(MongoFixture mongo)
         var form = new Dictionary<string, string> { [BatteryTesting.Field("batterySerialNumber")] = Serial };
         var controller = BatteriesControllerTests.Controller(rig, form);
 
-        var result = await controller.CreateBattery(rig.Seed.Sources.Batch.Id, rig.Seed.Sources.Operator.Id, null, CancellationToken.None, new FormFile(new MemoryStream(bytes), 0, bytes.Length, "export", "export.json"));
+        var result = await controller.CreateBattery(rig.Seed.Sources.Batch.Id, rig.Seed.Sources.Operator.Id, null, CancellationToken.None, new FormFile(new MemoryStream(bytes), 0, bytes.Length, "export", "export.json"), DppTestSeed.VersionId);
 
         var url = Assert.IsType<RedirectResult>(result).Url;
         var status = Assert.IsType<string>(controller.TempData[BatteryPassWeb.Controllers.ProductDataController.StatusKey]);
@@ -81,7 +81,7 @@ public sealed class NewBatteryFromExportTests(MongoFixture mongo)
         var form = new Dictionary<string, string> { [BatteryTesting.Field("batterySerialNumber")] = Serial };
         var controller = BatteriesControllerTests.Controller(rig, form);
 
-        var result = await controller.CreateBattery(rig.Seed.Sources.Batch.Id, rig.Seed.Sources.Operator.Id, null, CancellationToken.None, new FormFile(new MemoryStream(bytes), 0, bytes.Length, "export", "export.json"));
+        var result = await controller.CreateBattery(rig.Seed.Sources.Batch.Id, rig.Seed.Sources.Operator.Id, null, CancellationToken.None, new FormFile(new MemoryStream(bytes), 0, bytes.Length, "export", "export.json"), DppTestSeed.VersionId);
 
         Assert.Equal("NewBattery", Assert.IsType<ViewResult>(result).ViewName);
         Assert.Equal("The battery wasn't created: the file is for battery VPC9-0999; choose that serial number, or create the battery without the file.", controller.ViewData[BatteryPassWeb.Controllers.ProductDataController.ErrorKey]);
@@ -113,7 +113,7 @@ public sealed class NewBatteryFromExportTests(MongoFixture mongo)
         var form = new Dictionary<string, string> { [BatteryTesting.Field("batterySerialNumber")] = Serial };
         var controller = BatteriesControllerTests.Controller(rig, form);
 
-        await controller.CreateBattery(rig.Seed.Sources.Batch.Id, rig.Seed.Sources.Operator.Id, null, CancellationToken.None, new FormFile(new MemoryStream(bytes), 0, bytes.Length, "export", "export.json"));
+        await controller.CreateBattery(rig.Seed.Sources.Batch.Id, rig.Seed.Sources.Operator.Id, null, CancellationToken.None, new FormFile(new MemoryStream(bytes), 0, bytes.Length, "export", "export.json"), DppTestSeed.VersionId);
 
         var status = Assert.IsType<string>(controller.TempData[BatteryPassWeb.Controllers.ProductDataController.StatusKey]);
         Assert.StartsWith("Draft battery created, but none of its export's readings were saved", status, StringComparison.Ordinal);

@@ -137,7 +137,7 @@ public sealed class BatteriesController(BatteryPages pages, DocumentService docu
     [HttpPost("")]
     [ValidateAntiForgeryToken]
     [RequestSizeLimit(UploadService.MaxBytes + 65536)]
-    public async Task<IActionResult> CreateBattery([FromForm] string? batchId, [FromForm] string? operatorId, [FromForm] string? clusterId, CancellationToken cancellationToken, IFormFile? export = null)
+    public async Task<IActionResult> CreateBattery([FromForm] string? batchId, [FromForm] string? operatorId, [FromForm] string? clusterId, CancellationToken cancellationToken, IFormFile? export = null, [FromForm] string? softwareVersionId = null)
     {
         var form = Request.Form;
         string? Field(string name) => form.TryGetValue(name, out var value) ? value.ToString() : null;
@@ -153,11 +153,11 @@ public sealed class BatteriesController(BatteryPages pages, DocumentService docu
             {
                 ViewData[ProductDataController.ErrorKey] = $"The battery wasn't created: {fileProblem}.";
                 var typed = new EditorState(pages.ReadNew(Field), new EditorSave(EditorOutcome.Refused, [], []));
-                return View("NewBattery", await pages.NewAsync(batchId, operatorId, clusterId, typed, cancellationToken));
+                return View("NewBattery", await pages.NewAsync(batchId, operatorId, clusterId, typed, cancellationToken, softwareVersionId));
             }
         }
 
-        var (result, post) = await pages.CreateAsync(Who, batchId, operatorId, clusterId, Field, cancellationToken);
+        var (result, post) = await pages.CreateAsync(Who, batchId, operatorId, clusterId, Field, cancellationToken, softwareVersionId);
         if (result.Pack is { } pack)
         {
             TempData[ProductDataController.StatusKey] = "Draft battery created. Fill in what its passport still needs, then publish it.";
@@ -189,7 +189,7 @@ public sealed class BatteriesController(BatteryPages pages, DocumentService docu
             ? $"The battery wasn't created: {Words.Count(refused, "value")} {(refused == 1 ? "was" : "were")} refused; {(refused == 1 ? "it's" : "they're")} marked below."
             : $"The battery wasn't created: {result.Problem?.TrimEnd('.')}.";
         var state = new EditorState(post, new EditorSave(EditorOutcome.Refused, result.Keys, []));
-        return View("NewBattery", await pages.NewAsync(batchId, operatorId, clusterId, state, cancellationToken));
+        return View("NewBattery", await pages.NewAsync(batchId, operatorId, clusterId, state, cancellationToken, softwareVersionId));
     }
 
     [HttpGet("{packId}")]

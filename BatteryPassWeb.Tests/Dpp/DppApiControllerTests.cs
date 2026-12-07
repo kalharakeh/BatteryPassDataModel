@@ -63,6 +63,7 @@ public sealed class DppApiControllerTests(MongoFixture mongo)
         Assert.Equal(1, data.GetProperty("version").GetInt32());
         Assert.Equal("active", data.GetProperty("dppStatus").GetString());
         Assert.True(data.GetProperty("signatureVerified").GetBoolean());
+        Assert.Equal(DppTestSeed.VersionNumber, data.GetProperty("softwareVersion").GetString()); // package SV1
         var passport = data.GetProperty("passport");
         Assert.Equal(seesStateOfCharge, passport.GetProperty("batteryPassportData").GetProperty("performanceAndDurability").TryGetProperty("stateOfChargeSoC", out _));
         Assert.Equal(seesOperatorId, passport.GetProperty("dppHeader").TryGetProperty("economicOperatorId", out _));

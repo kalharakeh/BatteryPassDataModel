@@ -342,6 +342,14 @@
                     </table>
                 </div>
             }
+            <form method="post" action="/admin/models/@Uri.EscapeDataString(selected.Id)/versions" class="d-flex flex-wrap align-items-end gap-2 mt-3" data-add-software-version>
+                @Html.AntiForgeryToken()
+                <label class="bp-product-version-selected-field flex-grow-1">
+                    <span>@(Model.SoftwareVersions.Count == 0 ? "First software version (it starts empty)" : $"New software version (it starts as a copy of {Model.SoftwareVersions[0].Version.Number})")</span>
+                    <input type="text" name="number" placeholder="e.g. 01.32.07" maxlength="@ProductDataPages.MaxVersionNumber" required />
+                </label>
+                <button type="submit" class="bp-secondary-button bp-button-compact text-nowrap">Add version</button>
+            </form>
         </section>
 
         <section class="bp-card bp-product-editor-section bp-console-form-card mt-4" id="batches">

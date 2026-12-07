@@ -105,6 +105,7 @@
                     <summary>More details</summary>
                     <dl class="bp-bh-facts">
                         <div><dt>Batch</dt><dd class="text-wrap" title="@Model.BatchLabel"><a href="/admin/batches/@Uri.EscapeDataString(sources.Batch.Id)">@Model.BatchLabel</a></dd></div>
+                        <div><dt>Software version</dt><dd class="text-wrap@(sources.Version is null ? " bp-batteries-muted" : null)" data-software-version>@if (sources.Version is { } softwareVersion) {<a href="@ProductDataPages.SoftwareVersionHref(softwareVersion.Id)">@softwareVersion.Number</a>} else {<text>None yet</text>}</dd></div>
                         <div><dt>Economic operator</dt><dd class="text-wrap" title="@sources.Operator.Name"><a href="@ProductDataPages.SitesHref("operator", sources.Operator.Id)">@sources.Operator.Name</a></dd></div>
                         <div><dt>Cluster @if (!publication.Replaced) {<button type="button" class="bp-text-button" data-open-dialog="cluster-dialog">Change</button>}</dt><dd class="text-wrap@(Model.Pack.ClusterId is null ? " bp-batteries-muted" : null)">@Model.ClusterLabel</dd></div>
                         @if (publication.IsPublished)

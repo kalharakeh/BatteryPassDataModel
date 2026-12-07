@@ -304,7 +304,8 @@ public sealed class BatteryApi(
 
     /// <summary>
     /// Creates a draft battery (design 7.1), for the team only: the same rules as the New battery page. The cluster is
-    /// optional but must exist.
+    /// optional but must exist. The software version is named by its number (package SV1); left out, the model's only
+    /// version is used, and with none or several the call is refused.
     /// </summary>
     public async Task<PackCreationResult> CreateAsync(
         ChangeSender sender,
@@ -312,6 +313,7 @@ public sealed class BatteryApi(
         string? operatorId,
         string? clusterId,
         IReadOnlyDictionary<string, JsonNode?> values,
+        string? softwareVersion = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(sender);
@@ -333,9 +335,45 @@ public sealed class BatteryApi(
             return Problem($"cluster {cluster} doesn't exist; name a registered cluster or none");
         }
 
-        return await creation.CreateAsync(sender, new NewPack(batchId.Trim(), operatorId.Trim(), cluster, values, ApiSource, FromPool: pool is not null), cancellationToken);
+        var (versionId, versionProblem) = await SoftwareVersionIdAsync(batchId.Trim(), softwareVersion, cancellationToken);
+        if (versionProblem is not null)
+        {
+            return Problem(versionProblem);
+        }
+
+        return await creation.CreateAsync(sender, new NewPack(batchId.Trim(), operatorId.Trim(), cluster, values, ApiSource, FromPool: pool is not null, SoftwareVersionId: versionId), cancellationToken);
 
         static PackCreationResult Problem(string problem) => new(null, [], problem);
+    }
+
+    /// <summary>
+    /// The version a create call names by its number, among the batch's model's versions; left out, the model's only one.
+    /// An unknown batch is left to the creation's own refusal.
+    /// </summary>
+    private async Task<(string? Id, string? Problem)> SoftwareVersionIdAsync(string batchId, string? number, CancellationToken cancellationToken)
+    {
+        if (await store.GetAsync<ProductionBatch>(batchId, cancellationToken) is not { } batch
+            || await store.GetAsync<BatteryModel>(batch.ModelId, cancellationToken) is not { } model)
+        {
+            return (null, null);
+        }
+
+        var versions = await store.ListSoftwareVersionsAsync(model.Id, cancellationToken);
+        var numbers = string.Join(", ", versions.Select(version => version.Number));
+        if (string.IsNullOrWhiteSpace(number))
+        {
+            return versions.Count == 1
+                ? (versions[0].Id, null)
+                : (null, versions.Count == 0
+                    ? $"softwareVersion is required, but model {model.Name} has no software version yet; the team adds one on the model's page"
+                    : $"softwareVersion is required: model {model.Name} has {numbers}");
+        }
+
+        return versions.FirstOrDefault(version => string.Equals(version.Number, number.Trim(), StringComparison.OrdinalIgnoreCase)) is { } found
+            ? (found.Id, null)
+            : (null, versions.Count == 0
+                ? $"model {model.Name} has no software version {number.Trim()}; it has none yet"
+                : $"model {model.Name} has no software version {number.Trim()}; it has {numbers}");
     }
 
     /// <summary>Publishes the battery's passport, or a new version of it (design 7.1, 7.2); the team only.</summary>

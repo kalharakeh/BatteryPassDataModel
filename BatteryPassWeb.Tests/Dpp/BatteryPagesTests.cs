@@ -67,8 +67,8 @@ public sealed class BatteryPagesTests(MongoFixture mongo)
         var rig = await PublicationTesting.RigAsync(mongo).WithClustersAsync();
         var pages = BatteryTesting.Pages(rig);
 
-        var (without, _) = await pages.CreateAsync(Who, rig.Seed.Sources.Batch.Id, rig.Seed.Sources.Operator.Id, "", Form(("batterySerialNumber", "VPC9-1001")));
-        var (with, _) = await pages.CreateAsync(Who, rig.Seed.Sources.Batch.Id, rig.Seed.Sources.Operator.Id, BatteryTesting.South, Form(("batterySerialNumber", "VPC9-1002"), ("warrantyPeriod", "P8Y")));
+        var (without, _) = await pages.CreateAsync(Who, rig.Seed.Sources.Batch.Id, rig.Seed.Sources.Operator.Id, "", Form(("batterySerialNumber", "VPC9-1001")), softwareVersionId: DppTestSeed.VersionId);
+        var (with, _) = await pages.CreateAsync(Who, rig.Seed.Sources.Batch.Id, rig.Seed.Sources.Operator.Id, BatteryTesting.South, Form(("batterySerialNumber", "VPC9-1002"), ("warrantyPeriod", "P8Y")), softwareVersionId: DppTestSeed.VersionId);
 
         Assert.Null(without.Problem);
         Assert.Null(without.Pack!.ClusterId);

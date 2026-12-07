@@ -90,6 +90,9 @@ public sealed record BatchChoice(string BatchId, string FamilyName, string Model
     public bool IsDemo { get; init; }
 }
 
+/// <summary>One software version the "new battery" page offers (package SV1).</summary>
+public sealed record SoftwareVersionChoice(string Id, string ModelId, string Number);
+
 /// <summary>The form for a new battery: where it comes from, and its own values as typed.</summary>
 public sealed record NewBatteryPage(
     IReadOnlyList<BatchChoice> Batches,
@@ -108,6 +111,12 @@ public sealed record NewBatteryPage(
     public bool Picks { get; init; }
 
     public IReadOnlyDictionary<string, string> ModelNames { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>Package SV1: every model's software versions, newest first, for the required picker.</summary>
+    public IReadOnlyList<SoftwareVersionChoice> SoftwareVersions { get; init; } = [];
+
+    /// <summary>The software version chosen (as typed after a refusal), or the chosen batch's model's only one.</summary>
+    public string? SoftwareVersionId { get; init; }
 
     /// <summary>The serial number format of each model that has one (decision 81): for a batch, the form offers only the serials that fit its model's.</summary>
     public IReadOnlyDictionary<string, string> ModelFormats { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -769,7 +778,8 @@ public sealed class BatteryPages(
         string? operatorId = null,
         string? clusterId = null,
         EditorState? state = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? softwareVersionId = null)
     {
         var batches = await store.ListAsync<ProductionBatch>(cancellationToken);
         var models = (await store.ListAsync<BatteryModel>(cancellationToken)).ToDictionary(model => model.Id, StringComparer.Ordinal);
@@ -797,6 +807,13 @@ public sealed class BatteryPages(
             .ThenBy(choice => choice.SiteName, StringComparer.OrdinalIgnoreCase)
             .ToArray();
         var operators = (await store.ListAsync<EconomicOperator>(cancellationToken)).OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+        // Package SV1: the versions of the models that have batches, newest first; the page offers the chosen batch's model's.
+        var softwareVersions = (await store.ListAsync<SoftwareVersion>(cancellationToken))
+            .Where(version => choices.Any(choice => choice.ModelId == version.ModelId))
+            .OrderBy(version => models[version.ModelId].Name, StringComparer.OrdinalIgnoreCase)
+            .ThenByDescending(version => version.CreatedAtUtc)
+            .Select(version => new SoftwareVersionChoice(version.Id, version.ModelId, version.Number))
+            .ToArray();
         // #13 starts filled in with the default the app gives anyway (the owner, 7 Dec 2026), so nobody has to type it.
         var empty = new Dictionary<string, AttributeValue>(StringComparer.Ordinal)
         {
@@ -811,8 +828,16 @@ public sealed class BatteryPages(
             ModelNames = models.ToDictionary(model => model.Key, model => model.Value.Name, StringComparer.Ordinal),
             ModelFormats = models.Where(model => model.Value.SerialFormat is { Length: > 0 }).ToDictionary(model => model.Key, model => model.Value.SerialFormat!, StringComparer.Ordinal),
             PickedSerial = state?.Post.Texts.GetValueOrDefault("v.batterySerialNumber"),
+            SoftwareVersions = softwareVersions,
+            SoftwareVersionId = softwareVersionId is { Length: > 0 } ? softwareVersionId
+                : choices.FirstOrDefault(choice => choice.BatchId == batchId) is { } chosen && softwareVersions.Count(version => version.ModelId == chosen.ModelId) == 1
+                    ? softwareVersions.Single(version => version.ModelId == chosen.ModelId).Id
+                    : null,
         };
     }
+
+    /// <summary>Why the "new battery" page refuses a battery without its software version (package SV1).</summary>
+    public const string ChooseSoftwareVersion = "choose the battery's software version";
 
     /// <summary>What was typed on the "new battery" page, read as <see cref="CreateAsync"/> reads it.</summary>
     public EditorPost ReadNew(Func<string, string?> field) =>
@@ -828,7 +853,8 @@ public sealed class BatteryPages(
         string? operatorId,
         string? clusterId,
         Func<string, string?> field,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? softwareVersionId = null)
     {
         var post = editor.Read(TargetKind.Pack, new Dictionary<string, AttributeValue>(StringComparer.Ordinal), field);
         if (string.IsNullOrWhiteSpace(batchId))
@@ -847,8 +873,14 @@ public sealed class BatteryPages(
             return (Problem($"cluster {cluster} doesn't exist; choose a registered cluster or none"), post);
         }
 
+        // Package SV1: the page asks for the battery's software version; it is required.
+        if (string.IsNullOrWhiteSpace(softwareVersionId))
+        {
+            return (Problem(ChooseSoftwareVersion), post);
+        }
+
         var values = post.Changed.ToDictionary(entry => entry.Key, entry => (System.Text.Json.Nodes.JsonNode?)entry.Value.DeepClone(), StringComparer.Ordinal);
-        return (await creation.CreateAsync(ChangeSender.Team(who), new NewPack(batchId, operatorId, cluster, values, FromPool: pool is not null), cancellationToken), post);
+        return (await creation.CreateAsync(ChangeSender.Team(who), new NewPack(batchId, operatorId, cluster, values, FromPool: pool is not null, SoftwareVersionId: softwareVersionId.Trim()), cancellationToken), post);
 
         static PackCreationResult Problem(string problem) => new(null, [], problem);
     }

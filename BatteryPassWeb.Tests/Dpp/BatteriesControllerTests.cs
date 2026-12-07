@@ -50,8 +50,8 @@ public sealed class BatteriesControllerTests(MongoFixture mongo)
         var rig = await PublicationTesting.RigAsync(mongo).WithClustersAsync();
         var serial = BatteryTesting.Field("batterySerialNumber");
 
-        var created = await Controller(rig, (serial, "VPC9-2001")).CreateBattery(rig.Seed.Sources.Batch.Id, rig.Seed.Sources.Operator.Id, BatteryTesting.South, CancellationToken.None);
-        var refused = await Controller(rig, (serial, " vpc9-2001 ")).CreateBattery(rig.Seed.Sources.Batch.Id, rig.Seed.Sources.Operator.Id, null, CancellationToken.None);
+        var created = await Controller(rig, (serial, "VPC9-2001")).CreateBattery(rig.Seed.Sources.Batch.Id, rig.Seed.Sources.Operator.Id, BatteryTesting.South, CancellationToken.None, softwareVersionId: DppTestSeed.VersionId);
+        var refused = await Controller(rig, (serial, " vpc9-2001 ")).CreateBattery(rig.Seed.Sources.Batch.Id, rig.Seed.Sources.Operator.Id, null, CancellationToken.None, softwareVersionId: DppTestSeed.VersionId);
 
         Assert.StartsWith("/admin/batteries/pack-", Assert.IsType<RedirectResult>(created).Url, StringComparison.Ordinal);
         var again = Assert.IsType<ViewResult>(refused);

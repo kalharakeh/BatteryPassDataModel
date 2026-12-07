@@ -427,6 +427,24 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
             : await UploadAsync(TargetKind.Model, modelId, property, file, title, language, confirmed, ProductDataPages.FamilyHref(model.FamilyId, modelId), cancellationToken);
     }
 
+    /// <summary>"Add version" on the model page (package SV1): the first starts empty, a later one as a copy of the newest.</summary>
+    [HttpPost("models/{modelId}/versions")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddSoftwareVersion(string modelId, [FromForm] string? number, CancellationToken cancellationToken)
+    {
+        var model = await store.GetAsync<BatteryModel>(modelId, cancellationToken);
+        if (model is null)
+        {
+            return NotFound();
+        }
+
+        var (_, problem) = await pages.AddSoftwareVersionAsync(Who, modelId, number, cancellationToken);
+        TempData[problem is null ? StatusKey : ErrorKey] = problem is null
+            ? $"Software version {number!.Trim()} added. Fill in or check its values on its page before a battery running it is published."
+            : $"The software version wasn't added: {problem}.";
+        return Redirect($"{ProductDataPages.FamilyHref(model.FamilyId, modelId)}#versions");
+    }
+
     /// <summary>A software version's page (package SV1): its Performance and durability values, edited by the team.</summary>
     [HttpGet("versions/{versionId}")]
     public async Task<IActionResult> SoftwareVersion(string versionId, CancellationToken cancellationToken)

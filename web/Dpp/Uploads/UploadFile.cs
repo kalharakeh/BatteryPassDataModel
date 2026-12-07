@@ -23,6 +23,7 @@ namespace BatteryPassWeb.Dpp.Uploads;
 /// Fill-only values the file doesn't state but its adapter worked out (the export's month as #17, package ME), with what to
 /// say when one is used and when it isn't (null: nothing, and no "isn't used" note either).
 /// </param>
+/// <param name="SoftwareVersion">The software version the file shows the battery runs (the export's mappingVersion, package SV1); null when it shows none.</param>
 public sealed record UploadEntry(
     int Number,
     string NamedAs,
@@ -34,7 +35,8 @@ public sealed record UploadEntry(
     IReadOnlyCollection<string>? FillOnly = null,
     decimal? RemainingCapacityAh = null,
     UploadStatus? Status = null,
-    IReadOnlyDictionary<string, DerivedFill>? Derived = null);
+    IReadOnlyDictionary<string, DerivedFill>? Derived = null,
+    string? SoftwareVersion = null);
 
 /// <summary>What an upload says about a fill-only value its adapter worked out (package ME): when it is used, and when it isn't.</summary>
 public sealed record DerivedFill(string Used, string? Unused);

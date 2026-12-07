@@ -216,7 +216,7 @@ public sealed class ExportMonthManufacturingDateTests(MongoFixture mongo)
         }
 
         var controller = BatteriesControllerTests.Controller(rig, form);
-        var result = await controller.CreateBattery(rig.Seed.Sources.Batch.Id, rig.Seed.Sources.Operator.Id, null, CancellationToken.None, new FormFile(new MemoryStream(bytes), 0, bytes.Length, "export", "export.json"));
+        var result = await controller.CreateBattery(rig.Seed.Sources.Batch.Id, rig.Seed.Sources.Operator.Id, null, CancellationToken.None, new FormFile(new MemoryStream(bytes), 0, bytes.Length, "export", "export.json"), DppTestSeed.VersionId);
         var url = Assert.IsType<RedirectResult>(result).Url;
         return (controller, url["/admin/batteries/".Length..]);
     }

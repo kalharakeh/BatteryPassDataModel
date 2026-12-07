@@ -205,7 +205,7 @@ public sealed partial class BmsExportFormat : IUploadAdapter
             notes.Add($"the module list wasn't read: {problem}");
         }
 
-        return new UploadDocument(format, [new UploadEntry(1, serial, measuredAt, values, Modules: modules, Notes: notes, FillOnly: ["manufacturingDate"], RemainingCapacityAh: remaining, Derived: derived)]);
+        return new UploadDocument(format, [new UploadEntry(1, serial, measuredAt, values, Modules: modules, Notes: notes, FillOnly: ["manufacturingDate"], RemainingCapacityAh: remaining, Derived: derived, SoftwareVersion: SoftwareShown(metadata))]);
     }
 
     private static bool Believable(string month, string latest) =>
@@ -220,6 +220,16 @@ public sealed partial class BmsExportFormat : IUploadAdapter
             && double.Parse(raw.ToJsonString(), CultureInfo.InvariantCulture) is var number && number >= 0
             ? number
             : null;
+
+    /// <summary>
+    /// The software version the export shows (package SV1): its mappingVersion, e.g. "01.32.07", which is ACO's version
+    /// (decision 1); the last word when it is given with the mapping's name, e.g. "BMS2_ACO 01.32.07".
+    /// </summary>
+    public static string? SoftwareShown(JsonObject metadata)
+    {
+        ArgumentNullException.ThrowIfNull(metadata);
+        return Text(metadata["mappingVersion"])?.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)[^1];
+    }
 
     private static string? Text(JsonNode? node) =>
         node is JsonValue value && value.GetValueKind() == JsonValueKind.String && value.GetValue<string>().Trim() is { Length: > 0 } text ? text : null;

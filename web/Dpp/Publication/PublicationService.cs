@@ -557,11 +557,17 @@ public sealed class PublicationService(
         }
     }
 
+    /// <summary>Package SV1: a battery runs a software version of its model before it is published; its Performance values are the version's.</summary>
+    public const string NoSoftwareVersion = "Software version is missing";
+
+    private static PublicationReport WithDemoRule(PassportSources sources, PublicationReport report, int versionNumber) =>
+        WithDemoDataRule(sources, sources.Version is null ? report with { Blocking = [NoSoftwareVersion, .. report.Blocking] } : report, versionNumber);
+
     /// <summary>
     /// A real battery ID on demo product data blocks the first publication (U16). A battery already published, made before
     /// that rule, keeps its status changes and new versions: for it the sentence is only a warning.
     /// </summary>
-    private static PublicationReport WithDemoRule(PassportSources sources, PublicationReport report, int versionNumber) =>
+    private static PublicationReport WithDemoDataRule(PassportSources sources, PublicationReport report, int versionNumber) =>
         !DemoDataRule.Conflicts(sources)
             ? ExampleValues.Check(sources, report, versionNumber)
             : versionNumber == 1

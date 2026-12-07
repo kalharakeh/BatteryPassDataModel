@@ -32,7 +32,7 @@ public sealed class ExternalApiBatteryCreateTests
         Assert.Contains("Text(body, \"clusterId\")", source);
         Assert.Contains("body.TryGetProperty(\"values\"", source);
         Assert.DoesNotContain("batteryFamily\")", source);
-        Assert.DoesNotContain("softwareVersion\")", source);
+        Assert.Contains("Text(body, \"softwareVersion\")", source); // the battery's software version by its number (package SV1)
         Assert.DoesNotContain("BsonDocument.Parse", source);
     }
 
