@@ -167,7 +167,7 @@ public sealed class SavePipeline(
         if (changes.Target == TargetKind.Pack)
         {
             evaluation = await CheckPackRulesAsync(changes.TargetId, evaluation, statusChange && !target.Values.ContainsKey(AddedByCorrection), statusChange && correctsDate, cancellationToken);
-            evaluation = NoteSmallerHistograms(evaluation, target.Values);
+            evaluation = KeepNewerHistograms(evaluation, target.Values, changes.MeasuredAtUtc?.ToUniversalTime() ?? clock.GetUtcNow().UtcDateTime);
         }
         else if (changes.Target == TargetKind.Batch)
         {
@@ -458,19 +458,34 @@ public sealed class SavePipeline(
     }
 
     /// <summary>
-    /// Package HI: a histogram (E21, E22) only grows, so one whose total is smaller than the stored one's is saved as
-    /// received, with "smaller than before: reset?" beside it in the change log and the upload's check.
+    /// Package HI: a histogram (E21, E22) is cumulative, so the newest measurement wins. One measured before the stored one
+    /// (an older export uploaded late) is not saved, and the result says the newer one was kept (review fix 2); one of the
+    /// same time or newer replaces it. A replacing one whose total is smaller than the stored one's is saved as received,
+    /// with "smaller than before: reset?" beside it in the change log and the upload's check. Other values are untouched.
     /// </summary>
-    private static Evaluation NoteSmallerHistograms(Evaluation evaluation, IReadOnlyDictionary<string, AttributeValue> stored) =>
-        evaluation with
+    private static Evaluation KeepNewerHistograms(Evaluation evaluation, IReadOnlyDictionary<string, AttributeValue> stored, DateTime measuredAtUtc)
+    {
+        Dictionary<string, JsonNode>? accepted = null;
+        var results = evaluation.Results.Select(result =>
         {
-            Results = evaluation.Results
-                .Select(result => result.Outcome == KeyOutcome.Saved && Histograms.Of(result.Key) is { } histogram
-                    && Histograms.IsSmallerThanBefore(histogram, stored.GetValueOrDefault(result.Key)?.Value, evaluation.Accepted.GetValueOrDefault(result.Key))
-                        ? result with { Message = Histograms.SmallerThanBefore }
-                        : result)
-                .ToArray(),
-        };
+            if (result.Outcome != KeyOutcome.Saved || Histograms.Of(result.Key) is not { } histogram || stored.GetValueOrDefault(result.Key) is not { } before)
+            {
+                return result;
+            }
+
+            if (measuredAtUtc < before.GeneratedAtUtc) // both UTC: the time is stored as UTC
+            {
+                accepted ??= new Dictionary<string, JsonNode>(evaluation.Accepted, StringComparer.Ordinal);
+                accepted.Remove(result.Key);
+                return result with { Outcome = KeyOutcome.Rejected, Message = Histograms.OlderThanStored(before.GeneratedAtUtc) };
+            }
+
+            return Histograms.IsSmallerThanBefore(histogram, before.Value, evaluation.Accepted.GetValueOrDefault(result.Key))
+                ? result with { Message = Histograms.SmallerThanBefore }
+                : result;
+        }).ToArray();
+        return new Evaluation(results, accepted ?? evaluation.Accepted);
+    }
 
     /// <summary>A batch's label (E8) is refused when another batch of the same model has it (O4).</summary>
     private async Task<Evaluation> CheckBatchRulesAsync(string batchId, Evaluation evaluation, CancellationToken cancellationToken)

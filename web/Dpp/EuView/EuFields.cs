@@ -618,7 +618,7 @@ public static class EuFields
             {
                 ["lowerBound"] = band.Lower,
                 ["upperBound"] = band.Upper,
-                ["binValue"] = Histograms.Hours(seconds[index]),
+                ["binValue"] = Histograms.EuHours(seconds[index]),
             }).ToArray()),
         };
     }

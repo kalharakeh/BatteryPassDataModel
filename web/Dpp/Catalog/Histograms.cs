@@ -41,6 +41,12 @@ public static class Histograms
     /// <summary>Assumption 3: what the change log says beside a histogram whose total is smaller than the stored one's.</summary>
     public const string SmallerThanBefore = "smaller than before: reset?";
 
+    /// <summary>
+    /// The most seconds one band may hold: 100 years of 365.25 days. Nothing real comes near it; it keeps every sum of a
+    /// histogram far from a decimal's limit (review fix 1).
+    /// </summary>
+    public const decimal MaxSecondsPerBand = 3_155_760_000m;
+
     private const decimal SecondsPerHour = 3600m;
 
     /// <summary>Assumption 1: 24 bands of 5 °C, the first open below −35 °C and the last open from 75 °C.</summary>
@@ -79,8 +85,9 @@ public static class Histograms
     public static bool IsHistogram(string? property) => Of(property) is not null;
 
     /// <summary>
-    /// Why a stored or sent value isn't a histogram of this shape: not a list of numbers, the wrong count, or a number
-    /// below zero; null when it is one.
+    /// Why a stored or sent value isn't a histogram of this shape: not a list of numbers, the wrong count, a number below
+    /// zero, or a band of more than 100 years (<see cref="MaxSecondsPerBand"/>); null when it is one. Every sum of a
+    /// histogram goes through this check first, so a stored value over the limit is a gap, never an overflow.
     /// </summary>
     public static string? Problem(HistogramShape shape, JsonNode? value)
     {
@@ -95,15 +102,39 @@ public static class Histograms
             return $"has {numbers.Count} numbers, not {shape.Bands.Count}";
         }
 
-        return numbers.Any(number => Seconds(number) < 0) ? "has a number below zero" : null;
+        if (numbers.Any(number => Seconds(number) < 0))
+        {
+            return "has a number below zero";
+        }
+
+        return numbers.Any(number => Seconds(number) > MaxSecondsPerBand) ? MoreThanAHundredYears : null;
     }
+
+    /// <summary>Why an export's entry for a histogram isn't read: not an object with a <c>raw</c> list.</summary>
+    public const string NotAList = "isn't a list of numbers";
+
+    /// <summary>
+    /// Review fix 2: why a histogram measured before the stored one isn't saved; the stored one is newer and, the
+    /// histograms being cumulative, the better one.
+    /// </summary>
+    public static string OlderThanStored(DateTime storedUtc) =>
+        $"older than the stored histogram (from {storedUtc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} UTC), kept the newer one";
+
+    private const string MoreThanAHundredYears = "has a band holding more than 100 years";
 
     /// <summary>The seconds in each band, in band order; null when the value isn't a histogram of this shape.</summary>
     public static IReadOnlyList<decimal>? SecondsPerBand(HistogramShape shape, JsonNode? value) =>
         Problem(shape, value) is null ? ((JsonArray)value!).Select(number => Seconds(number)!.Value).ToArray() : null;
 
-    /// <summary>Assumption 3: seconds as hours, unrounded (the EU view sends them so).</summary>
+    /// <summary>Assumption 3: seconds as hours, unrounded.</summary>
     public static decimal Hours(decimal seconds) => seconds / SecondsPerHour;
+
+    /// <summary>
+    /// Hours as the EU view sends them: three decimals (3.6 s), rounded half away from zero, without trailing zeros
+    /// (review fix 4).
+    /// </summary>
+    public static decimal EuHours(decimal seconds) =>
+        Math.Round(Hours(seconds), 3, MidpointRounding.AwayFromZero) / 1.000000000000000000000000000000m;
 
     /// <summary>Hours with one decimal, as the pages show them: "1,234.5 h".</summary>
     public static string HoursWords(decimal seconds) =>

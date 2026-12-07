@@ -126,17 +126,23 @@ public sealed partial class BmsExportFormat : IUploadAdapter
         }
 
         // E21 and E22 (package HI): the two histograms, kept as received, one number per band. A list of the wrong length
-        // or with a number below zero is left out with a note, as a state of charge that isn't a percentage is.
+        // or with a number below zero is left out with a note, as a state of charge that isn't a percentage is. An entry that
+        // isn't an object with a raw list gets the same kind of note (review fix 3).
         foreach (var histogram in Histograms.All)
         {
-            if (exportValues[histogram.ExportName]?["raw"] is not { } raw)
+            if (exportValues[histogram.ExportName] is not { } sent)
             {
                 continue;
             }
 
-            if (Histograms.Problem(histogram, raw) is { } wrong)
+            var label = AttributeCatalog.FindByProperty(histogram.Property)!.Label;
+            if (sent is not JsonObject entry || entry["raw"] is not JsonArray raw)
             {
-                notes.Add($"the export's {histogram.What} {wrong}, so {AttributeCatalog.FindByProperty(histogram.Property)!.Label} is left as it is");
+                notes.Add($"the export's {histogram.What} {Histograms.NotAList}, so {label} is left as it is");
+            }
+            else if (Histograms.Problem(histogram, raw) is { } wrong)
+            {
+                notes.Add($"the export's {histogram.What} {wrong}, so {label} is left as it is");
             }
             else
             {

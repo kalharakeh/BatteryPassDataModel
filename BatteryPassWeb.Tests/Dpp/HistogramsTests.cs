@@ -295,6 +295,148 @@ public sealed class HistogramsTests
         Assert.DoesNotContain("bp-card", live, StringComparison.Ordinal); // no boxes
     }
 
+    // ---- Review fixes: huge numbers, odd export entries, EU rounding, zeros and decimals ----
+
+    /// <summary>24 numbers of 5e28 s: each fits a decimal, but their sum doesn't.</summary>
+    private static JsonArray Huge() => new(Enumerable.Range(1, 24).Select(_ => (JsonNode)JsonValue.Create(5e28m)!).ToArray());
+
+    /// <summary>A temperature histogram with one band one second over 100 years.</summary>
+    private static JsonArray JustOver()
+    {
+        var seconds = TemperatureSeconds();
+        seconds[5] = Histograms.MaxSecondsPerBand + 1;
+        return seconds;
+    }
+
+    [Fact]
+    public void ABandOfMoreThanAHundredYears_ShouldBeRefused_AndAHundredYearsTaken()
+    {
+        var atTheCap = TemperatureSeconds();
+        atTheCap[5] = Histograms.MaxSecondsPerBand;
+        var validator = new AttributeValueValidator(DppStoreTesting.Schemas);
+
+        Assert.Equal(3_155_760_000m, Histograms.MaxSecondsPerBand); // 100 × 365.25 days
+        Assert.Equal("has a band holding more than 100 years", Histograms.Problem(Histograms.Temperature, Huge()));
+        Assert.Equal("has a band holding more than 100 years", Histograms.Problem(Histograms.Temperature, JustOver()));
+        Assert.Null(Histograms.Problem(Histograms.Temperature, atTheCap));
+        Assert.Equal("has a band holding more than 100 years", Assert.Single(validator.Validate(TemperatureAttribute, Huge())).Message);
+        Assert.Equal("has a band holding more than 100 years", Assert.Single(validator.Validate(TemperatureAttribute, JustOver())).Message);
+    }
+
+    [Fact]
+    public void AnExportWithABandOfMoreThanAHundredYears_ShouldLeaveThatHistogramOutWithANote()
+    {
+        var export = BmsExportUploadTests.Export("VPC9-0001");
+        WithHistograms(export, Huge(), ChargeSeconds());
+
+        var entry = Assert.Single(new BmsExportFormat().Read(export).Entries);
+
+        Assert.False(entry.Values.ContainsKey(Histograms.TemperatureProperty));
+        Assert.True(entry.Values.ContainsKey(Histograms.StateOfChargeProperty));
+        Assert.Equal(["the export's temperature histogram has a band holding more than 100 years, so E21 is left as it is"], entry.Notes!);
+    }
+
+    [Fact]
+    public void AStoredHistogramWithHugeNumbers_ShouldBeAGapEverywhere_AndNeverThrow()
+    {
+        foreach (var huge in new[] { Huge(), JustOver() })
+        {
+            var origin = new ValueOrigin(Measured, "upload", true);
+            var shown = new ShownValue(TemperatureAttribute, ValueWords.Lines(AttributeFormsTests.Forms.For(TemperatureAttribute), huge), origin)
+            {
+                Histogram = Histograms.SecondsPerBand(Histograms.Temperature, huge),
+            };
+
+            Assert.Empty(shown.Lines);
+            Assert.Null(shown.Histogram);
+            Assert.Empty(LiveTrends.Histograms([shown]));
+            Assert.False(Histograms.IsSmallerThanBefore(Histograms.Temperature, huge, TemperatureSeconds()));
+            Assert.False(Histograms.IsSmallerThanBefore(Histograms.Temperature, TemperatureSeconds(), huge));
+            var document = EuViewMapper.Map(EuViewMapperTests.SeedPassport(sources => sources.Pack.Values[Histograms.TemperatureProperty] = Stored(huge)), DppTestSeed.Answers);
+            Assert.False(document.Res3.ContainsKey("environmentalConditionHistogramSet"));
+            Assert.Equal("E21 Time at each temperature has a band holding more than 100 years", Assert.Single(document.Gaps).Why);
+        }
+    }
+
+    [Theory]
+    [InlineData("[1, 2, 3]")]
+    [InlineData("\"24 bins\"")]
+    [InlineData("12")]
+    [InlineData("{\"formatted\": \"24 bins\"}")]
+    [InlineData("{\"raw\": \"1, 2, 3\"}")]
+    [InlineData("{\"raw\": {\"a\": 1}}")]
+    public void AnExportEntryThatIsNotAnObjectWithARawList_ShouldGiveANote_NotThrow(string entryJson)
+    {
+        var export = BmsExportUploadTests.Export("VPC9-0001");
+        export["values"]!["temperatureHistogram"] = JsonNode.Parse(entryJson);
+        export["values"]!["stateOfChargeHistogram"] = JsonNode.Parse(entryJson);
+
+        var entry = Assert.Single(new BmsExportFormat().Read(export).Entries);
+
+        Assert.False(entry.Values.ContainsKey(Histograms.TemperatureProperty));
+        Assert.False(entry.Values.ContainsKey(Histograms.StateOfChargeProperty));
+        Assert.Equal(
+            [
+                "the export's temperature histogram isn't a list of numbers, so E21 is left as it is",
+                "the export's state-of-charge histogram isn't a list of numbers, so E22 is left as it is",
+            ],
+            entry.Notes!);
+        Assert.Equal("27", entry.Values["stateOfChargeSoC"]!.ToJsonString()); // the rest is read as before
+    }
+
+    [Fact]
+    public void TheEuView_ShouldSendHoursToThreeDecimals_RoundedHalfAwayFromZero()
+    {
+        var seconds = TemperatureSeconds();
+        seconds[0] = 1000; // 0.2777… h
+        seconds[1] = 1; // 0.000277… h
+        seconds[2] = 1.8m; // 0.0005 h exactly: away from zero
+        var document = EuViewMapper.Map(EuViewMapperTests.SeedPassport(sources => sources.Pack.Values[Histograms.TemperatureProperty] = Stored(seconds)), DppTestSeed.Answers);
+
+        var bins = document.Res3["environmentalConditionHistogramSet"]!["environmentalConditionHistogram"]![0]!["bin"]!.AsArray();
+
+        Assert.Equal("0.278", bins[0]!["binValue"]!.ToJsonString());
+        Assert.Equal("0", bins[1]!["binValue"]!.ToJsonString());
+        Assert.Equal("0.001", bins[2]!["binValue"]!.ToJsonString());
+        Assert.Equal("24", bins[23]!["binValue"]!.ToJsonString());
+        Assert.Empty(Schemas.Check(EuViewName.Res3, document.Res3));
+    }
+
+    [Fact]
+    public void AnAllZeroHistogram_ShouldDrawEmptyBars_WithoutError()
+    {
+        var zeros = new JsonArray(Enumerable.Range(1, 24).Select(_ => (JsonNode)JsonValue.Create(0)!).ToArray());
+        var origin = new ValueOrigin(Measured, "upload", true);
+
+        var chart = Assert.Single(LiveTrends.Histograms([Shown(TemperatureAttribute, zeros, origin)]));
+        var line = Assert.Single(ValueWords.Lines(AttributeFormsTests.Forms.For(TemperatureAttribute), zeros));
+        var document = EuViewMapper.Map(EuViewMapperTests.SeedPassport(sources => sources.Pack.Values[Histograms.TemperatureProperty] = Stored(zeros)), DppTestSeed.Answers);
+
+        Assert.All(chart.Bars, bar => Assert.Equal((0m, "0.0 h"), (bar.Width, bar.Hours)));
+        Assert.Equal("0.0 h in all", chart.Total);
+        Assert.Equal("0.0 h in 24 bands", line.Text);
+        Assert.Empty(document.Gaps);
+        Assert.Empty(Schemas.Check(EuViewName.Res3, document.Res3));
+    }
+
+    [Fact]
+    public void DecimalSeconds_ShouldBeAccepted_AndShown()
+    {
+        var seconds = TemperatureSeconds();
+        seconds[0] = 5400.5m; // 1.500139 h
+        var export = BmsExportUploadTests.Export("VPC9-0001");
+        WithHistograms(export, seconds.DeepClone().AsArray(), ChargeSeconds());
+        var origin = new ValueOrigin(Measured, "upload", true);
+
+        var entry = Assert.Single(new BmsExportFormat().Read(export).Entries);
+        var chart = LiveTrends.Histograms([Shown(TemperatureAttribute, seconds, origin)])[0];
+
+        Assert.Empty(new AttributeValueValidator(DppStoreTesting.Schemas).Validate(TemperatureAttribute, seconds));
+        Assert.Equal("5400.5", entry.Values[Histograms.TemperatureProperty]![0]!.ToJsonString());
+        Assert.Equal("1.5 h", chart.Bars[0].Hours);
+        Assert.Equal("300.5 h in all", chart.Total); // 300 h less band 1's 1 h, plus 1.500139 h
+    }
+
     internal static void WithStoredHistograms(PassportSources sources)
     {
         sources.Pack.Values[Histograms.TemperatureProperty] = Stored(TemperatureSeconds());
@@ -446,6 +588,90 @@ public sealed class HistogramsStoreTests(MongoFixture mongo)
         Assert.Equal(Exported, shown[0].Origin!.GeneratedAtUtc);
         Assert.Equal(2, LiveTrends.Histograms(shown).Count);
         Assert.DoesNotContain(anyone.Audiences.SelectMany(section => section.Values), value => Histograms.IsHistogram(value.Attribute.Property));
+    }
+
+    /// <summary>Review fix 2: an export measured before the stored histogram doesn't replace it; the other live values save as before.</summary>
+    [Fact]
+    public async Task AnOlderExportUploadedLate_ShouldKeepTheNewerHistogram_AndSaySo()
+    {
+        var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
+        var service = UploadServiceTests.Service(rig);
+        var newer = BmsExportUploadTests.Export(UploadServiceTests.Serial(rig)); // measured at Exported
+        HistogramsTests.WithHistograms(newer, HistogramsTests.TemperatureSeconds(), HistogramsTests.ChargeSeconds());
+        await service.RunAsync(PublicationTesting.Team, newer, "page", "newer.json", preview: false);
+        var smaller = HistogramsTests.TemperatureSeconds();
+        smaller[23] = 0;
+        var older = BmsExportUploadTests.Export(UploadServiceTests.Serial(rig));
+        older["metadata"]!["exportedAt"] = "2026-10-27T07:00:00Z";
+        HistogramsTests.WithHistograms(older, smaller, new JsonArray(Enumerable.Range(1, 20).Select(_ => (JsonNode)JsonValue.Create(60)!).ToArray()));
+        const string Kept = "older than the stored histogram (from 2026-10-28 07:40 UTC), kept the newer one";
+
+        var check = await service.RunAsync(PublicationTesting.Team, older, "page", "older.json", preview: true);
+        var saved = await service.RunAsync(PublicationTesting.Team, older, "page", "older.json", preview: false);
+
+        foreach (var report in new[] { check, saved })
+        {
+            var values = Assert.Single(report.Batteries).Values;
+            var temperature = Assert.Single(values, value => value.Key == Histograms.TemperatureProperty);
+            var charge = Assert.Single(values, value => value.Key == Histograms.StateOfChargeProperty);
+            Assert.Equal((KeyOutcome.Rejected, Kept), (temperature.Outcome, temperature.Message));
+            Assert.Equal((KeyOutcome.Rejected, Kept), (charge.Outcome, charge.Message));
+            Assert.Equal(KeyOutcome.Saved, Assert.Single(values, value => value.Key == "stateOfChargeSoC").Outcome); // other live values as before
+        }
+
+        var stored = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values;
+        Assert.True(JsonNode.DeepEquals(HistogramsTests.TemperatureSeconds(), stored[Histograms.TemperatureProperty].Value));
+        Assert.True(JsonNode.DeepEquals(HistogramsTests.ChargeSeconds(), stored[Histograms.StateOfChargeProperty].Value));
+        Assert.Equal(Exported, stored[Histograms.TemperatureProperty].GeneratedAtUtc);
+        Assert.Equal(new DateTime(2026, 10, 27, 7, 0, 0, DateTimeKind.Utc), stored["stateOfChargeSoC"].GeneratedAtUtc);
+        var keys = await LastKeysAsync(rig);
+        Assert.Equal((nameof(KeyOutcome.Rejected), Kept), (keys[Histograms.TemperatureProperty]["outcome"].AsString, keys[Histograms.TemperatureProperty]["message"].AsString));
+    }
+
+    [Fact]
+    public async Task AnExportOfTheSameTime_ShouldReplaceTheHistogram()
+    {
+        var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
+        var service = UploadServiceTests.Service(rig);
+        var first = BmsExportUploadTests.Export(UploadServiceTests.Serial(rig));
+        HistogramsTests.WithHistograms(first, HistogramsTests.TemperatureSeconds(), HistogramsTests.ChargeSeconds());
+        await service.RunAsync(PublicationTesting.Team, first, "page", "first.json", preview: false);
+        var larger = HistogramsTests.TemperatureSeconds();
+        larger[0] = 100_000;
+        var again = BmsExportUploadTests.Export(UploadServiceTests.Serial(rig));
+        HistogramsTests.WithHistograms(again, larger, HistogramsTests.ChargeSeconds());
+
+        var report = await service.RunAsync(PublicationTesting.Team, again, "page", "again.json", preview: false);
+
+        var temperature = Assert.Single(Assert.Single(report.Batteries).Values, value => value.Key == Histograms.TemperatureProperty);
+        Assert.Equal((KeyOutcome.Saved, string.Empty), (temperature.Outcome, temperature.Message));
+        Assert.True(JsonNode.DeepEquals(larger, (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values[Histograms.TemperatureProperty].Value));
+    }
+
+    /// <summary>Review fix 5: another cluster's user and a notified body read no live values, on the page or in the data.</summary>
+    [Fact]
+    public async Task AnotherClustersUserAndANotifiedBody_ShouldNotSeeTheHistograms_OnThePageOrInTheData()
+    {
+        var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
+        var export = BmsExportUploadTests.Export(UploadServiceTests.Serial(rig));
+        HistogramsTests.WithHistograms(export, HistogramsTests.TemperatureSeconds(), HistogramsTests.ChargeSeconds());
+        await UploadServiceTests.Service(rig).RunAsync(PublicationTesting.Team, export, "page", "export.json", preview: false);
+        var pages = PassportPagesTests.Pages(rig);
+        var published = (await SigningTesting.Passports(rig.Store).CurrentAsync(rig.PackId))!;
+        var own = Reader.With("north@example.com", ReaderRole.ClusterUser, BatteryTesting.North);
+
+        static bool HasHistograms(JsonObject passport) =>
+            passport["batteryPassportData"]?["performanceAndDurability"] is JsonObject performance
+            && (performance.ContainsKey(Histograms.TemperatureProperty) || performance.ContainsKey(Histograms.StateOfChargeProperty));
+
+        Assert.True(HasHistograms(PassportFilter.Cut(published.Passport, own, [BatteryTesting.North]))); // the battery's own cluster does
+        Assert.Contains((await pages.DetailAsync(own, PassportPagesTests.Identifier(rig)))!.Audiences.SelectMany(section => section.Values), value => Histograms.IsHistogram(value.Attribute.Property));
+        foreach (var reader in new[] { Reader.With("south@example.com", ReaderRole.ClusterUser, BatteryTesting.South), Reader.With("south.admin@example.com", ReaderRole.ClusterAdmin, BatteryTesting.South), Reader.With("nb@example.com", ReaderRole.NotifiedBody) })
+        {
+            var detail = await pages.DetailAsync(reader, PassportPagesTests.Identifier(rig));
+            Assert.DoesNotContain(detail?.Audiences.SelectMany(section => section.Values) ?? [], value => Histograms.IsHistogram(value.Attribute.Property));
+            Assert.False(HasHistograms(PassportFilter.Cut(published.Passport, reader, [BatteryTesting.North])), reader.Who);
+        }
     }
 
     private static async Task<Dictionary<string, BsonDocument>> LastKeysAsync(PublicationRig rig)
