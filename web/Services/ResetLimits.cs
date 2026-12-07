@@ -12,7 +12,7 @@ public enum PasswordResetOutcome
     /// <summary>Over the account's limit: nothing was made or mailed.</summary>
     Limited,
 
-    /// <summary>Over the limit, and the first time this hour: the audit log notes it.</summary>
+    /// <summary>Over the limit, and the first time this hour: the audit log noted it (nothing else was written).</summary>
     LimitedNoted,
 }
 
@@ -26,6 +26,6 @@ public static class ResetLimits
     public const int PerDay = 10;
     public const string LimitedEvent = "security.passwordReset.limited";
 
-    /// <summary>When the audit log last noted that the account was over the limit (one line per hour at most).</summary>
-    public const string NotedAtField = "resetLimitNotedAt";
+    /// <summary>The time (the app's clock) in the "limited" audit line's details; one line per account and hour at most.</summary>
+    public const string NotedAtField = "notedAt";
 }

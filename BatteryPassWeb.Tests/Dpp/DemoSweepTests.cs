@@ -195,6 +195,12 @@ public sealed class DemoSweepTests(MongoFixture mongo, ITestOutputHelper output)
             .ToList();
         Assert.True(routes.Count > 50, $"only {routes.Count} routes found");
 
+        // The sign-in pages (sign in, "Forgot password"), which anyone uses signed out: what a demo identity changes there,
+        // a visitor changes as well. Their own limits (G5c's reset limit, the sign-in lock) can make the visitor's repeat of
+        // the same request change nothing, so those routes are not held against the demo identity.
+        static bool SignInPage(RoutePattern pattern) =>
+            pattern.RawText is { } text && (text == "login" || text.StartsWith("login/", StringComparison.Ordinal));
+
         var address = app.Services.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
         using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { BaseAddress = new Uri(address), Timeout = TimeSpan.FromSeconds(60) };
 
@@ -239,7 +245,7 @@ public sealed class DemoSweepTests(MongoFixture mongo, ITestOutputHelper output)
                     }
 
                     // A change a visitor makes too (asking for a temporary password) is no demo identity's doing.
-                    if (demo.Changed && (await CallAsync(http, database, method, path + query, new Identity("visitor", null, null), candidate, pack.Id, serial, seed)).Changed is false)
+                    if (demo.Changed && !SignInPage(pattern) && (await CallAsync(http, database, method, path + query, new Identity("visitor", null, null), candidate, pack.Id, serial, seed)).Changed is false)
                     {
                         problems.Add($"{key}: the demo identity changed the database, status {(int)demo.Status}");
                     }

@@ -53,6 +53,27 @@ public sealed class ResetLimitTests(MongoFixture mongo)
     }
 
     [Fact]
+    public async Task ARequestOverTheLimit_ShouldChangeNothingStoredButTheAuditLog()
+    {
+        using var rig = await AccountRig.StartAsync(mongo);
+        for (var request = 0; request < 3; request++)
+        {
+            await ForgotAsync(rig);
+        }
+
+        async Task<string> StoredAsync() =>
+            string.Join("|", (await rig.Database.GetCollection<BsonDocument>("users").Find(FilterDefinition<BsonDocument>.Empty).ToListAsync()).Select(user => user.ToJson()))
+            + string.Join("|", (await rig.Database.GetCollection<BsonDocument>("passwordResetRequests").Find(FilterDefinition<BsonDocument>.Empty).ToListAsync()).Select(row => row.ToJson()));
+        var before = await StoredAsync();
+
+        await ForgotAsync(rig); // noted in the audit log
+        await ForgotAsync(rig); // not noted again
+
+        Assert.Equal(before, await StoredAsync());
+        Assert.Equal(1, await EventsAsync(rig, ResetLimits.LimitedEvent));
+    }
+
+    [Fact]
     public async Task TheLimit_ShouldBeNotedOncePerHour()
     {
         var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);

@@ -459,7 +459,8 @@ public sealed class AuthService
     /// <summary>
     /// "Forgot password": a one-time password for 60 minutes, mailed to the account. Nothing is stored, mailed or logged for
     /// an address with no account (weak spot W19), and an account gets at most <see cref="ResetLimits.PerHour"/> mails an
-    /// hour and <see cref="ResetLimits.PerDay"/> a day, whoever asks; a request above that makes and closes nothing.
+    /// hour and <see cref="ResetLimits.PerDay"/> a day, whoever asks; a request above that makes, closes and changes nothing
+    /// (only the audit log notes it, once an hour).
     /// </summary>
     public async Task<PasswordResetOutcome> CreatePasswordResetAsync(
         string email,
@@ -481,7 +482,7 @@ public sealed class AuthService
 
         if (await OverTheResetLimitAsync(normalizedEmail, cancellationToken))
         {
-            return await NoteResetLimitAsync(user, cancellationToken) ? PasswordResetOutcome.LimitedNoted : PasswordResetOutcome.Limited;
+            return await NoteResetLimitAsync(normalizedEmail, remoteIp, cancellationToken) ? PasswordResetOutcome.LimitedNoted : PasswordResetOutcome.Limited;
         }
 
         await IssueOneTimePasswordAsync(user, normalizedEmail, OneTimePasswordMail.Reset, remoteIp, start => start.AddMinutes(60), cancellationToken);
@@ -502,19 +503,45 @@ public sealed class AuthService
             || await resets.CountDocumentsAsync(Since(now.AddDays(-1)), cancellationToken: cancellationToken) >= ResetLimits.PerDay;
     }
 
-    /// <summary>Marks the account as over the limit; true the first time in an hour (the audit log notes it then only).</summary>
-    private async Task<bool> NoteResetLimitAsync(BsonDocument user, CancellationToken cancellationToken)
+    /// <summary>
+    /// The audit line for an account over its limit, at most one an hour (W19). The audit log itself is the record of the
+    /// last line, so a request over the limit changes nothing else in the database. Returns whether a line was written.
+    /// </summary>
+    private async Task<bool> NoteResetLimitAsync(string normalizedEmail, string remoteIp, CancellationToken cancellationToken)
     {
+        if (_audit is null)
+        {
+            return false;
+        }
+
         var now = _clock.GetUtcNow();
-        var noted = await _mongoContext.Database!.GetCollection<BsonDocument>("users").UpdateOneAsync(
-            Builders<BsonDocument>.Filter.And(
-                Builders<BsonDocument>.Filter.Eq("_id", user["_id"]),
-                Builders<BsonDocument>.Filter.Or(
-                    Builders<BsonDocument>.Filter.Exists(ResetLimits.NotedAtField, false),
-                    Builders<BsonDocument>.Filter.Lte(ResetLimits.NotedAtField, now.AddHours(-1).ToString("O")))),
-            Builders<BsonDocument>.Update.Set(ResetLimits.NotedAtField, now.ToString("O")),
+        var noted = await _mongoContext.Database!.GetCollection<BsonDocument>("applicationAuditEvents")
+            .Find(Builders<BsonDocument>.Filter.And(
+                Builders<BsonDocument>.Filter.Eq("eventType", ResetLimits.LimitedEvent),
+                Builders<BsonDocument>.Filter.Eq("entityId", normalizedEmail),
+                Builders<BsonDocument>.Filter.Gt("metadata." + ResetLimits.NotedAtField, now.AddHours(-1).ToString("O"))))
+            .AnyAsync(cancellationToken);
+        if (noted)
+        {
+            return false;
+        }
+
+        await _audit.AppendApplicationAuditEventAsync(
+            ResetLimits.LimitedEvent,
+            normalizedEmail,
+            "anonymous",
+            "login",
+            $"Password reset asked for too often: no more mails to this account for now (at most {ResetLimits.PerHour} an hour, {ResetLimits.PerDay} a day).",
+            new BsonDocument
+            {
+                ["email"] = normalizedEmail,
+                ["remoteIp"] = remoteIp,
+                [ResetLimits.NotedAtField] = now.ToString("O"),
+            },
+            "account",
+            normalizedEmail,
             cancellationToken: cancellationToken);
-        return noted.ModifiedCount > 0;
+        return true;
     }
 
     /// <summary>

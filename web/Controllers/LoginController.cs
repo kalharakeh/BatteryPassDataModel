@@ -92,19 +92,17 @@ public class LoginController : Controller
             remoteIp,
             RequestBaseUrl(),
             cancellationToken);
-        // Weak spot W19: an address with no account leaves no audit line, and an account over its limit one line an hour.
-        var account = email.Trim().ToLowerInvariant();
-        if (outcome is PasswordResetOutcome.Issued or PasswordResetOutcome.LimitedNoted)
+        // Weak spot W19: an address with no account leaves no audit line; an account over its limit got its one line an
+        // hour from the service.
+        if (outcome == PasswordResetOutcome.Issued)
         {
-            var issued = outcome == PasswordResetOutcome.Issued;
+            var account = email.Trim().ToLowerInvariant();
             await _applicationAuditService.AppendApplicationAuditEventAsync(
-                issued ? "security.passwordReset.requested" : ResetLimits.LimitedEvent,
+                "security.passwordReset.requested",
                 account,
                 "anonymous",
                 "login",
-                issued
-                    ? "Password reset requested."
-                    : $"Password reset asked for too often: no more mails to this account for now (at most {ResetLimits.PerHour} an hour, {ResetLimits.PerDay} a day).",
+                "Password reset requested.",
                 new BsonDocument
                 {
                     ["email"] = account,
