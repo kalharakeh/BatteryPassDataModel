@@ -153,7 +153,7 @@ Answers are never cached. A passport that isn't published answers 404 with `{"er
 | Token | Reads | Writes |
 |---|---|---|
 | A cluster's "Read" token | that cluster's batteries, as its customer user would | nothing |
-| A cluster's "Read and write live values" token | the same | the live values (#63, #83, #87, E1–E4) and uploads of live values, for that cluster's batteries |
+| A cluster's "Read and write live values" token | the same | the live values (#63, #83, #87, E1–E4, E21, E22) and uploads of live values, for that cluster's batteries |
 | The team's "Full access" token | every battery | creating batteries (from a released, available serial number), publishing, live values, uploads |
 | The demo data's "Demo team (full access)" token | every demo battery; a battery that isn't demo is answered as an unknown ID | creating demo batteries from the demo spares, publishing them; nothing on a battery that isn't demo |
 | Any token | — | never a status change or repair (made on the battery's page only), and never releasing battery IDs |
