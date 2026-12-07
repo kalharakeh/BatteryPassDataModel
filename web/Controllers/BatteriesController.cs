@@ -65,6 +65,24 @@ public sealed class BatteriesController(BatteryPages pages, DocumentService docu
             : File(EuRegistrationFile.Zip(items, day), "application/zip", EuRegistrationFile.ZipName(day));
     }
 
+    /// <summary>The page to paste the dashboard's export of Registry IDs into (R4c). The team only.</summary>
+    [HttpGet("registry-ids")]
+    public IActionResult RegistryIds() =>
+        View("RegistryIds", new RegistryIdsPage(pages.TodayText, string.Empty, null));
+
+    /// <summary>
+    /// Sets the Registry IDs of the pasted export (R4c) and shows what matched and what didn't. What can't be used changes
+    /// nothing; the text stays in the box when no ID was set, so it can be put right and pasted again.
+    /// </summary>
+    [HttpPost("registry-ids")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RegistryIds([FromForm] string? pasted, [FromForm] string? registeredOn, CancellationToken cancellationToken)
+    {
+        var result = await pages.RecordRegistryIdsAsync(Who, pasted, registeredOn, cancellationToken);
+        Response.Headers.CacheControl = "private, no-store";
+        return View("RegistryIds", new RegistryIdsPage(registeredOn is { Length: > 0 } ? registeredOn.Trim() : pages.TodayText, result.Set > 0 ? string.Empty : pasted ?? string.Empty, result));
+    }
+
     /// <summary>
     /// Finding R08: removes the passport of a battery marked for deletion (recycled or exported), with its earlier ones, once its ID is typed. Its addresses then
     /// answer that it no longer exists; one audit entry stays.

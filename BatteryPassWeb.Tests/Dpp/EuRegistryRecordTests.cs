@@ -69,10 +69,10 @@ public sealed class EuRegistryRecordTests(MongoFixture mongo)
     }
 
     [Theory]
-    [InlineData("", "EU-1", "Give the day it was registered: today or a day before.")]
-    [InlineData("2 Nov 2026", "EU-1", "Give the day it was registered: today or a day before.")]
-    [InlineData("2999-01-01", "EU-1", "Give the day it was registered: today or a day before.")]
-    [InlineData("2026-11-02", "  ", "Type the registration ID the Registry gave, up to 200 characters.")]
+    [InlineData("", "https://registry.example/ids/1", "Give the day it was registered: today or a day before.")]
+    [InlineData("2 Nov 2026", "https://registry.example/ids/1", "Give the day it was registered: today or a day before.")]
+    [InlineData("2999-01-01", "https://registry.example/ids/1", "Give the day it was registered: today or a day before.")]
+    [InlineData("2026-11-02", "  ", RegistryIdPaste.TypeAnId)]
     public async Task Recording_ShouldAskForADayAndAnId(string on, string id, string problem)
     {
         var rig = await PublicationTesting.PublishedRigAsync(mongo);

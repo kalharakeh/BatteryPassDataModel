@@ -55,6 +55,7 @@
                 <text> · </text><a href="/admin/batteries/registration-file" download>Download the EU upload files</a>
                 <text>(a zip with @Model.RegistrationFiles files of up to 50, in order)</text>
             }
+            <text> · </text><a href="/admin/batteries/registry-ids">Paste the Registry IDs</a>
             @if (Model.RegistrationSkipped > 0)
             {
                 <br /><span data-registration-skipped>@Words.Count(Model.RegistrationSkipped, "battery", "batteries") can't go in the file: the battery ID isn't a web address starting with https://.</span>

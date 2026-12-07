@@ -23,7 +23,7 @@ public sealed class EuRegistryScopeTests(MongoFixture mongo)
         Assert.Equal(0, (await pages.TeamListAsync(null)).NotInTheRegistry);
         var batch = await pages.RegistrationItemsAsync();
         Assert.Equal((0, 0), (batch.Items.Count, batch.Skipped)); // not even counted as skipped
-        Assert.Equal("Only a battery with an active passport, outside the demo, is recorded in the EU registry.", await pages.RecordRegistryAsync("team@example.com", rig.PackId, "2026-10-01", "EU-1"));
+        Assert.Equal("Only a battery with an active passport, outside the demo, is recorded in the EU registry.", await pages.RecordRegistryAsync("team@example.com", rig.PackId, "2026-10-01", "https://registry.example/ids/1"));
     }
 
     [Fact]
@@ -32,8 +32,8 @@ public sealed class EuRegistryScopeTests(MongoFixture mongo)
         var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
         var pages = Pages(rig); // the rig's clock shows 29 Oct 2026, 08:00
 
-        Assert.Equal("Give the day it was registered: today or a day before.", await pages.RecordRegistryAsync("team@example.com", rig.PackId, "2026-10-30", "EU-1"));
-        Assert.Null(await pages.RecordRegistryAsync("team@example.com", rig.PackId, "2026-10-29", "EU-1"));
+        Assert.Equal("Give the day it was registered: today or a day before.", await pages.RecordRegistryAsync("team@example.com", rig.PackId, "2026-10-30", "https://registry.example/ids/1"));
+        Assert.Null(await pages.RecordRegistryAsync("team@example.com", rig.PackId, "2026-10-29", "https://registry.example/ids/1"));
 
         Assert.Equal(DppStoreTesting.Now.UtcDateTime, (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Registry!.RecordedAtUtc);
         Assert.Equal("2026-10-29", (await pages.BatteryAsync(rig.PackId))!.Registry!.Today);

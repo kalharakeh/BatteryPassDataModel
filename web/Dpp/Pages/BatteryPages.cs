@@ -494,46 +494,164 @@ public sealed class BatteryPages(
             return TestBatteryNotRegistered;
         }
 
-        var today = DateOnly.FromDateTime(Now);
-        if (!DateOnly.TryParseExact(registeredOn?.Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var on) || on > today)
+        if (RegisteredDay(registeredOn) is not { } on)
         {
-            return "Give the day it was registered: today or a day before.";
+            return DayProblem;
         }
 
         var id = registrationId?.Trim() ?? string.Empty;
-        if (id.Length is 0 or > 200)
+        if (!RegistryIdPaste.IsRegistryId(id))
         {
-            return "Type the registration ID the Registry gave, up to 200 characters.";
+            return RegistryIdPaste.TypeAnId;
         }
 
+        await SaveRegistryRecordAsync(who, pack, on, id, pasted: false, cancellationToken);
+        return null;
+    }
+
+    /// <summary>The day a registration happened, as typed (yyyy-MM-dd): today or before; null when it isn't.</summary>
+    private string? RegisteredDay(string? registeredOn) =>
+        DateOnly.TryParseExact(registeredOn?.Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var on) && on <= DateOnly.FromDateTime(Now)
+            ? on.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
+            : null;
+
+    public const string DayProblem = "Give the day it was registered: today or a day before.";
+
+    /// <summary>Today's day as the registry forms offer it (the app's clock).</summary>
+    public string TodayText => Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Keeps the registration (R02, R4c) and logs it with what it was before: one audit entry per battery.</summary>
+    private async Task SaveRegistryRecordAsync(string who, BatteryPack pack, string on, string id, bool pasted, CancellationToken cancellationToken)
+    {
         var record = new RegistryRecord
         {
-            RegisteredOn = on.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            RegisteredOn = on,
             RegistrationId = id,
             RecordedBy = who,
             RecordedAtUtc = Now,
         };
-        await store.SetRegistryAsync(packId, record, cancellationToken);
+        await store.SetRegistryAsync(pack.Id, record, cancellationToken);
         var before = pack.Registry;
+        var via = pasted ? " (pasted from the dashboard's export)" : string.Empty;
         await audit.AppendApplicationAuditEventAsync(
             RegistryRecordedEvent,
             who,
             "admin",
             "admin-ui",
             before is null
-                ? $"Battery {Text(pack, "batterySerialNumber") ?? packId}: recorded in the EU registry on {record.RegisteredOn}, ID {record.RegistrationId}."
-                : $"Battery {Text(pack, "batterySerialNumber") ?? packId}: EU registry record corrected to {record.RegisteredOn}, ID {record.RegistrationId} (was {before.RegisteredOn}, ID {before.RegistrationId}).",
+                ? $"Battery {Text(pack, "batterySerialNumber") ?? pack.Id}: recorded in the EU registry on {record.RegisteredOn}, Registry ID {record.RegistrationId}{via}."
+                : $"Battery {Text(pack, "batterySerialNumber") ?? pack.Id}: EU registry record corrected to {record.RegisteredOn}, Registry ID {record.RegistrationId} (was {before.RegisteredOn}, ID {before.RegistrationId}){via}.",
             new BsonDocument
             {
                 ["registeredOn"] = record.RegisteredOn,
                 ["registrationId"] = record.RegistrationId,
+                ["pasted"] = pasted,
                 ["before"] = before is null ? BsonNull.Value : new BsonDocument { ["registeredOn"] = before.RegisteredOn, ["registrationId"] = before.RegistrationId },
             },
             entityType: "dpp-pack",
-            entityId: packId,
+            entityId: pack.Id,
             batteryId: Text(pack, "uniqueProductIdentifier") ?? string.Empty,
             cancellationToken: CancellationToken.None);
-        return null;
+    }
+
+    /// <summary>
+    /// Sets the Registry IDs of a pasted export (R4c): each line's UPI is matched to a battery here, and a battery in the
+    /// registry's scope with no Registry ID yet gets the line's ID and <paramref name="registeredOn"/>. A line that can't be
+    /// used changes nothing and is listed with its reason: a UPI no battery has (another site's included), a test, demo or
+    /// unpublished battery, a battery that already has another ID, an ID another battery has, a line that can't be read.
+    /// A bad day, no lines or too many change nothing at all. Each ID set has its audit entry.
+    /// </summary>
+    public async Task<RegistryPasteResult> RecordRegistryIdsAsync(string who, string? pasted, string? registeredOn, CancellationToken cancellationToken = default)
+    {
+        if (RegisteredDay(registeredOn) is not { } on)
+        {
+            return new RegistryPasteResult(DayProblem, []);
+        }
+
+        var parsed = RegistryIdPaste.Parse(pasted);
+        if (parsed.Count == 0)
+        {
+            return new RegistryPasteResult(RegistryIdPaste.NothingPasted, []);
+        }
+
+        if (parsed.Count > RegistryIdPaste.MostLines)
+        {
+            return new RegistryPasteResult(RegistryIdPaste.TooManyLines, []);
+        }
+
+        var (rows, _) = await RowsAsync(cancellationToken);
+        var byUpi = new Dictionary<string, BatteryRow>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in rows.Where(row => row.Identifier.Length > 0))
+        {
+            // Two rows with one ID can't be told apart by it: the one with an active passport is the battery.
+            if (!byUpi.TryGetValue(row.Identifier, out var known) || (known.Active is null && row.Active is not null))
+            {
+                byUpi[row.Identifier] = row;
+            }
+        }
+
+        var current = rows.Where(row => row.Registry is not null).ToDictionary(row => row.PackId, row => row.Registry!.RegistrationId, StringComparer.Ordinal);
+        var owners = new Dictionary<string, string>(StringComparer.Ordinal); // a Registry ID, and the battery that has it
+        foreach (var (packId, id) in current)
+        {
+            owners.TryAdd(id, packId);
+        }
+
+        var lines = new List<RegistryPasteLine>();
+        foreach (var line in parsed)
+        {
+            if (line.Problem is not null)
+            {
+                lines.Add(new RegistryPasteLine(line.Number, line.Upi ?? string.Empty, line.RegistryId, RegistryPasteOutcome.NotChanged, line.Problem));
+                continue;
+            }
+
+            var upi = line.Upi!;
+            var id = line.RegistryId!;
+            RegistryPasteLine Line(RegistryPasteOutcome outcome, string message) => new(line.Number, upi, id, outcome, message);
+            // A bare item ("UN778474481-VPC8C05-00001") is read as this site's own battery ID; another site's address never is.
+            var row = byUpi.GetValueOrDefault(upi)
+                ?? (Identifiers.IdentifierForms.IsItem(upi) ? byUpi.Values.FirstOrDefault(each => string.Equals(Identifiers.IdentifierForms.Short(each.Identifier), upi, StringComparison.OrdinalIgnoreCase)) : null);
+            if (row is null)
+            {
+                lines.Add(Line(RegistryPasteOutcome.NotChanged, "No battery has this UPI."));
+            }
+            else if (row.IsDemo)
+            {
+                lines.Add(Line(RegistryPasteOutcome.NotChanged, RegistryIdPaste.DemoBattery));
+            }
+            else if (Identifiers.IdentifierForms.IsTest(row.Identifier))
+            {
+                lines.Add(Line(RegistryPasteOutcome.NotChanged, TestBatteryNotRegistered));
+            }
+            else if (row.Active is null)
+            {
+                lines.Add(Line(RegistryPasteOutcome.NotChanged, RegistryIdPaste.NoActivePassport));
+            }
+            else if (current.TryGetValue(row.PackId, out var has))
+            {
+                lines.Add(string.Equals(has, id, StringComparison.Ordinal)
+                    ? Line(RegistryPasteOutcome.Unchanged, "Already recorded with this ID. Nothing changed.")
+                    : Line(RegistryPasteOutcome.NotChanged, $"Already recorded with another ID ({has}). Nothing changed; correct it on the battery's page."));
+            }
+            else if (owners.ContainsKey(id))
+            {
+                lines.Add(Line(RegistryPasteOutcome.NotChanged, RegistryIdPaste.IdOnAnotherBattery));
+            }
+            else if (await store.GetAsync<BatteryPack>(row.PackId, cancellationToken) is not { Registry: null } pack)
+            {
+                lines.Add(Line(RegistryPasteOutcome.NotChanged, "This battery was recorded or removed a moment ago. Nothing changed."));
+            }
+            else
+            {
+                await SaveRegistryRecordAsync(who, pack, on, id, pasted: true, cancellationToken);
+                current[row.PackId] = id;
+                owners[id] = row.PackId;
+                lines.Add(Line(RegistryPasteOutcome.Set, $"Registry ID set for battery {row.SerialNumber}."));
+            }
+        }
+
+        return new RegistryPasteResult(null, lines);
     }
 
     /// <summary>
