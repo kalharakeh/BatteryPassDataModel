@@ -398,6 +398,10 @@
 
             <div data-section="values" hidden="@Hidden("values")" id="values">
                 @await Html.PartialAsync("~/Views/ProductData/_RecordEditor.cshtml", Model.Editor)
+                @if (Model.ServiceProviderHint is { } providerHint)
+                {
+                    <p class="bp-battery-fixed-note">@providerHint</p>
+                }
                 @if (publication.IsPublished)
                 {
                     <p class="bp-battery-fixed-note">The serial number, manufacturing date and warranty are fixed now that the passport is published; they're shown at the top.</p>

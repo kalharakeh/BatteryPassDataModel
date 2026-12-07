@@ -237,6 +237,9 @@ public sealed record BatteryPage(
     /// <summary>The "EU registry" section (finding R02), for a published real battery only; null for drafts and demo batteries.</summary>
     public RegistryCardView? Registry { get; init; }
 
+    /// <summary>R06: a soft hint under the values when #13 says "None" or is empty; null otherwise. It blocks nothing.</summary>
+    public string? ServiceProviderHint { get; init; }
+
     /// <summary>Whether the battery's EU view passes the EU's checks, and what it lacks (decision 94, package R2); null when it can't be read.</summary>
     public BatteryPassWeb.Dpp.EuView.EuViewCheck? EuView { get; init; }
 
@@ -961,8 +964,17 @@ public sealed class BatteryPages(
             Registry = InRegistryScope(active is not null, await new DemoBoundary(store, clusters).InsideAsync(pack, cancellationToken), Text(pack, "uniqueProductIdentifier"))
                 ? new RegistryCardView($"{href}/registry", pack.Registry, Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))
                 : null,
+            ServiceProviderHint = SaysNone(Text(pack, PackCreationService.ServiceProviderKey)) ? ServiceProviderHintWords : null,
         };
     }
+
+    /// <summary>R06 (decision 77): what the battery page says when #13 says "None"; the provider is the one new batteries get.</summary>
+    public static readonly string ServiceProviderHintWords =
+        $"The EU asks for the provider who keeps a back-up copy of the passport; {PackCreationService.DefaultServiceProvider} keeps it.";
+
+    /// <summary>#13 empty, or "None" in any form ("None (self-hosted by …)" included).</summary>
+    private static bool SaysNone(string? provider) =>
+        string.IsNullOrWhiteSpace(provider) || provider.Trim().StartsWith("None", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The pack values the battery page edits: all four while the passport is a draft; once published, only those not
