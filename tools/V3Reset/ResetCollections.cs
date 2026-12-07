@@ -64,6 +64,7 @@ public static class ResetCollections
         ["passwordResetRequests"] = CollectionFate.Cleared,
         ["signInAttempts"] = CollectionFate.Cleared, // finding W4: the count of wrong passwords and the locks
         ["restrictedReads"] = CollectionFate.Cleared, // finding R11: the keys that keep one log entry per reader and day
+        ["guestGrants"] = CollectionFate.Cleared, // R13: guest access names test batteries, which the reset empties
         ["users"] = CollectionFate.Reviewed,
         ["clusterMemberships"] = CollectionFate.Reviewed,
         ["clusters"] = CollectionFate.Reviewed,

@@ -29,14 +29,24 @@ public sealed class DemoBoundary(DppStore store, ClusterRepository clusters)
     public async Task<bool> ClusterIsDemoOrNoneAsync(string? clusterId, CancellationToken cancellationToken = default) =>
         string.IsNullOrWhiteSpace(clusterId) || ClusterRepository.IsDemo(await clusters.GetClusterByIdAsync(clusterId, cancellationToken));
 
-    /// <summary>The reader as it counts on this battery (<see cref="DemoScope.On"/>).</summary>
-    public async Task<Reader> OnAsync(Reader reader, BatteryPack pack, CancellationToken cancellationToken = default) =>
-        reader.DemoOnly ? DemoScope.On(reader, await InsideAsync(pack, cancellationToken)) : reader;
+    /// <summary>
+    /// The reader as it counts on this battery: a guest's grant first (<see cref="GuestAccess.On"/>, R13), then the demo's
+    /// boundary (<see cref="DemoScope.On"/>), so a demo guest stays a visitor outside the demo.
+    /// </summary>
+    public async Task<Reader> OnAsync(Reader reader, BatteryPack pack, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pack);
+        reader = GuestAccess.On(reader, pack.Id);
+        return reader.DemoOnly ? DemoScope.On(reader, await InsideAsync(pack, cancellationToken)) : reader;
+    }
 
-    public async Task<Reader> OnAsync(Reader reader, string packId, CancellationToken cancellationToken = default) =>
-        !reader.DemoOnly ? reader
-        : await store.GetAsync<BatteryPack>(packId, cancellationToken) is { } pack ? await OnAsync(reader, pack, cancellationToken)
-        : DemoScope.On(reader, false);
+    public async Task<Reader> OnAsync(Reader reader, string packId, CancellationToken cancellationToken = default)
+    {
+        reader = GuestAccess.On(reader, packId);
+        return !reader.DemoOnly ? reader
+            : await store.GetAsync<BatteryPack>(packId, cancellationToken) is { } pack ? DemoScope.On(reader, await InsideAsync(pack, cancellationToken))
+            : DemoScope.On(reader, false);
+    }
 
     /// <summary>Whether the reader's roles count on this battery (<see cref="DemoScope.Reaches(Reader, bool)"/>).</summary>
     public async Task<bool> ReachesAsync(Reader reader, BatteryPack pack, CancellationToken cancellationToken = default) =>

@@ -598,7 +598,9 @@ public sealed class AuthService : IDisposable, IAsyncDisposable
     /// one-time password of the account. An account that already has a password is never invited: that would be a reset
     /// started by someone else.
     /// </summary>
-    public async Task<InvitationOutcome> InviteAsync(string email, CancellationToken cancellationToken = default)
+    /// <param name="guest">For a guest (R13): the mail says guest access to named batteries until a date (<c>kind: "guest-invite"</c>);
+    /// the stored one-time password is G5's invitation all the same.</param>
+    public async Task<InvitationOutcome> InviteAsync(string email, CancellationToken cancellationToken = default, GuestInvitation? guest = null)
     {
         if (_mongoContext.Database == null
             || string.IsNullOrWhiteSpace(email)
@@ -627,6 +629,10 @@ public sealed class AuthService : IDisposable, IAsyncDisposable
 
         var issued = await CreateOneTimePasswordAsync(
             user, ClusterRepository.NormalizeEmail(BsonHelpers.GetString(user, "email")), OneTimePasswordMail.Invite, string.Empty, _ => validUntil, cancellationToken);
+        if (guest is not null)
+        {
+            issued = issued with { Mail = issued.Mail with { Kind = OneTimePasswordMail.GuestInvite, AccessUntil = guest.AccessUntil, Batteries = guest.Batteries } };
+        }
         // A password chosen between the two writes above closed every one-time password made before it; one made after it
         // is closed here, before any mail goes out.
         if (!await users.Find(stillWithoutPassword).AnyAsync(cancellationToken))

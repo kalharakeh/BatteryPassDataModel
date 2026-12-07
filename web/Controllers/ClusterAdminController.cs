@@ -78,7 +78,7 @@ public class ClusterAdminController : Controller
     public IActionResult Passports() => Redirect("/registry");
 
     [HttpGet("users")]
-    public async Task<IActionResult> Users([FromQuery] string? error, CancellationToken cancellationToken)
+    public async Task<IActionResult> Users([FromQuery] string? error, CancellationToken cancellationToken, [FromServices] BatteryPassWeb.Dpp.Pages.GuestPages? guests = null)
     {
         var managedClusterIds = await ManagedClusterIdsAsync(cancellationToken);
         var clusters = await _clusterRepository.ListClustersAsync(cancellationToken);
@@ -152,6 +152,12 @@ public class ClusterAdminController : Controller
                         BsonHelpers.GetString(user, ClusterRepository.CreatedInClusterField))))
             .Select(user => BsonHelpers.GetString(user, "email"))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // R13: the guests of these customers, apart from their users, and the batteries a grant may name.
+        if (guests is not null)
+        {
+            ViewData[BatteryPassWeb.Dpp.Pages.GuestPages.ViewKey] = await guests.ForAsync(managedClusterIds, cancellationToken);
+        }
+
         ViewData["StatusMessage"] = TempData["StatusMessage"]?.ToString() ?? string.Empty;
         ViewData["ErrorMessage"] = TempData["ErrorMessage"]?.ToString()
             ?? (string.IsNullOrWhiteSpace(error) ? string.Empty : Uri.UnescapeDataString(error));

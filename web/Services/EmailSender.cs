@@ -14,7 +14,19 @@ public sealed record OneTimePasswordMail(string Kind, string Email, string Name,
 {
     public const string Invite = "invite";
     public const string Reset = "reset";
+
+    /// <summary>An invitation for a guest (R13): the same one-time password, worded as access to named batteries until a date.</summary>
+    public const string GuestInvite = "guest-invite";
+
+    /// <summary>A guest invitation's last day of access; null for every other mail.</summary>
+    public DateOnly? AccessUntil { get; init; }
+
+    /// <summary>A guest invitation's batteries, by serial number; null for every other mail.</summary>
+    public IReadOnlyList<string>? Batteries { get; init; }
 }
+
+/// <summary>What a guest invitation says besides G5's invitation (R13): until when, and which batteries.</summary>
+public sealed record GuestInvitation(DateOnly AccessUntil, IReadOnlyList<string> Batteries);
 
 public interface IEmailSender
 {
@@ -85,6 +97,15 @@ public sealed class PowerAutomateEmailSender : IEmailSender
             validUntil = mail.ValidUntil.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture),
             signInUrl = string.IsNullOrWhiteSpace(mail.SignInUrl) ? SignInUrl() : mail.SignInUrl,
         });
+        if (mail.Kind == OneTimePasswordMail.GuestInvite)
+        {
+            // R13: a guest invitation adds the last day of access and the batteries; every field above stays as it is.
+            var guest = System.Text.Json.Nodes.JsonNode.Parse(payload)!.AsObject();
+            guest["accessUntil"] = mail.AccessUntil?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+            guest["batteries"] = string.Join(", ", mail.Batteries ?? []);
+            payload = guest.ToJsonString();
+        }
+
         request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
 
         using var response = await _httpClient.SendAsync(request, cancellationToken);

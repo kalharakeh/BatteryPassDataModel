@@ -501,6 +501,8 @@ public sealed class ClusterRepository
             .DeleteOneAsync(Builders<BsonDocument>.Filter.Eq("clusterId", NormalizeClusterId(clusterId)), cancellationToken);
         await _mongoContext.Database.GetCollection<BsonDocument>("clusterMemberships")
             .DeleteManyAsync(Builders<BsonDocument>.Filter.Eq("clusterId", NormalizeClusterId(clusterId)), cancellationToken);
+        await _mongoContext.Database.GetCollection<BsonDocument>(BatteryPassWeb.Dpp.Access.GuestGrants.Collection) // R13: its guests' grants go with it
+            .DeleteManyAsync(Builders<BsonDocument>.Filter.Eq("ClusterId", NormalizeClusterId(clusterId)), cancellationToken);
     }
 
     public async Task UpsertClusterMembershipAsync(string email, string clusterId, string role, CancellationToken cancellationToken = default)
@@ -540,6 +542,8 @@ public sealed class ClusterRepository
             .DeleteManyAsync(MembershipsOf(email), new DeleteOptions { Collation = IgnoreCase }, cancellationToken);
         await _mongoContext.Database.GetCollection<BsonDocument>("users")
             .DeleteOneAsync(await UserFilterAsync(email, cancellationToken), cancellationToken);
+        await _mongoContext.Database.GetCollection<BsonDocument>(BatteryPassWeb.Dpp.Access.GuestGrants.Collection) // R13: a new account at the address starts without them
+            .DeleteManyAsync(Builders<BsonDocument>.Filter.Eq("Email", NormalizeEmail(email)), cancellationToken);
     }
 
     /// <summary>"North User is no longer in Customer North.": what removing a membership did, by name (finding U29).</summary>

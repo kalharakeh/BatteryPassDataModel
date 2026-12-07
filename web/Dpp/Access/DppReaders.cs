@@ -8,7 +8,7 @@ namespace BatteryPassWeb.Dpp.Access;
 /// Who is reading (design 5.2): a sign-in or an API token as a <see cref="Reader"/>, with its app-wide roles and the
 /// clusters it belongs to. Pages, the API and document downloads all ask here, then apply <see cref="AudienceRules"/>.
 /// </summary>
-public sealed class DppReaders(ClusterRepository clusters)
+public sealed class DppReaders(ClusterRepository clusters, GuestGrants? guests = null)
 {
     /// <summary>The app-wide roles the team gives on the Users page, as readers. Any other role gives nothing extra.</summary>
     public static IReadOnlyDictionary<string, ReaderRole> AppRoles { get; } = new Dictionary<string, ReaderRole>(StringComparer.OrdinalIgnoreCase)
@@ -61,8 +61,13 @@ public sealed class DppReaders(ClusterRepository clusters)
                 : ReaderRole.ClusterUser);
         }
 
-        // A demo account's roles and memberships count only on demo batteries (finding R03, DemoScope).
-        return new Reader(roles, clusterIds, email) { DemoOnly = ClusterRepository.IsDemo(account) };
+        // A demo account's roles and memberships count only on demo batteries (finding R03, DemoScope). A guest's open
+        // grants are read now too, so an ended or expired grant, or a battery handed over, counts at once (R13).
+        return new Reader(roles, clusterIds, email)
+        {
+            DemoOnly = ClusterRepository.IsDemo(account),
+            Guest = guests is null ? null : await guests.ReachForAsync(email, cancellationToken),
+        };
     }
 
     /// <summary>

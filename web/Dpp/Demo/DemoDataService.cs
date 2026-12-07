@@ -396,6 +396,14 @@ public sealed class DemoDataService(
             Count("batteries");
         }
 
+        // Guest access (R13): a demo account's grants go; any other grant loses the demo batteries it named.
+        await Collection(BatteryPassWeb.Dpp.Access.GuestGrants.Collection).DeleteManyAsync(Builders<BsonDocument>.Filter.Eq("IsDemo", true), cancellationToken);
+        if (demoPacks.Count > 0)
+        {
+            await Collection(BatteryPassWeb.Dpp.Access.GuestGrants.Collection).UpdateManyAsync(
+                Builders<BsonDocument>.Filter.In("PackIds", demoPacks), Builders<BsonDocument>.Update.PullAll("PackIds", demoPacks), cancellationToken: cancellationToken);
+        }
+
         // The demo uploads go with them (step 5d); a real upload naming a demo battery stays in the log.
         await Collection(DppStore.Uploads).DeleteManyAsync(Builders<BsonDocument>.Filter.Eq("IsDemo", true), cancellationToken);
 

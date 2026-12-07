@@ -66,6 +66,7 @@ public static class RegistryList
     {
         ArgumentNullException.ThrowIfNull(reader);
         ArgumentNullException.ThrowIfNull(row);
+        reader = GuestAccess.On(reader, row.PackId); // a guest's named battery, as its cluster's users see it (R13)
         // An active, invalid or marked-for-deletion passport is listed (decision 34): market surveillance finds what it
         // flagged, and the cluster still owns the battery. An inactive battery continues on its new passport (step 4c).
         return (row.Active is not null || row.Latest?.DppStatus is DppStatuses.Invalid or DppStatuses.MarkedForDeletion)
@@ -76,14 +77,18 @@ public static class RegistryList
     public static bool ShowsClusters(Reader reader)
     {
         ArgumentNullException.ThrowIfNull(reader);
-        return reader.Roles.Contains(ReaderRole.Team) || reader.ClusterIds.Count > 0;
+        return reader.Roles.Contains(ReaderRole.Team) || reader.ClusterIds.Count > 0 || GuestAccess.IsGuest(reader);
     }
+
+    /// <summary>What the Registry says to a guest who belongs to no customer (R13).</summary>
+    public const string GuestScope = "The batteries shared with you as a guest.";
 
     public static string Scope(Reader reader)
     {
         ArgumentNullException.ThrowIfNull(reader);
         return EveryPublishedBattery.Any(reader.Roles.Contains) ? "Every published battery passport."
             : reader.ClusterIds.Count > 0 ? "Your published batteries."
+            : GuestAccess.IsGuest(reader) ? GuestScope
             : "No batteries are shared with your account yet. Ask your customer admin or the manufacturer's team.";
     }
 
@@ -101,7 +106,7 @@ public static class RegistryList
             // Case-blind, as the rights check (H1 round two): an old battery stored with capitals keeps its "Manage" link.
             ManagedClusterIds = editor is { Kind: SenderKind.ClusterAdmin } ? editor.ClusterIds.ToHashSet(StringComparer.OrdinalIgnoreCase) : new HashSet<string>(StringComparer.OrdinalIgnoreCase),
             BatteryStatusShown = batteries.Rows
-                .Where(row => AudienceRules.MaySeePurchaserData(reader, row.ClusterId is { } cluster ? [cluster] : []))
+                .Where(row => AudienceRules.MaySeePurchaserData(GuestAccess.On(reader, row.PackId), row.ClusterId is { } cluster ? [cluster] : []))
                 .Select(row => row.PackId)
                 .ToHashSet(StringComparer.Ordinal),
         };

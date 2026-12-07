@@ -40,6 +40,7 @@ public sealed class ResetCollectionsTests
     [InlineData("passwordResetRequests", CollectionFate.Cleared)]
     [InlineData("signInAttempts", CollectionFate.Cleared)]
     [InlineData("restrictedReads", CollectionFate.Cleared)]
+    [InlineData("guestGrants", CollectionFate.Cleared)] // R13
     [InlineData("users", CollectionFate.Reviewed)]
     [InlineData("apiTokens", CollectionFate.Reviewed)]
     [InlineData("applicationAuditEvents", CollectionFate.Kept)]

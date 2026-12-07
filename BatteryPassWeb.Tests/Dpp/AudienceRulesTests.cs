@@ -12,6 +12,7 @@ public sealed class AudienceRulesTests
     [
         "anonymous", "own-cluster-user", "own-cluster-admin", "other-cluster", "team", "notified-body",
         "market-surveillance", "commission", "li-repair", "li-recycling", "li-treatment", "eu-registry",
+        "guest-named-battery", "guest-other-battery",
     ];
 
     public static TheoryData<string, int> EveryReaderAndAttribute()
@@ -81,7 +82,9 @@ public sealed class AudienceRulesTests
         "team" or "market-surveillance" => true,
         "eu-registry" => true, // R3, decision 94: all four levels, as the EU's combined example carries them, until E3 is answered
         "anonymous" or "other-cluster" => attribute.Audience == Audience.Public,
+        "guest-other-battery" => attribute.Audience == Audience.Public, // R13: a guest is a visitor on a battery not named
         "own-cluster-user" or "own-cluster-admin" => attribute.Audience is Audience.Public or Audience.Purchaser or Audience.Shared,
+        "guest-named-battery" => attribute.Audience is Audience.Public or Audience.Purchaser or Audience.Shared, // R13: as the battery's cluster user
         "notified-body" => attribute.Audience is Audience.Public or Audience.Shared or Audience.Authorities, // R05: the model's restricted data too (the owner, 11 Nov 2026)
         "commission" => attribute.Audience is Audience.Public or Audience.Shared or Audience.Authorities,
         "li-repair" => attribute.Audience == Audience.Public || attribute.Number is 43 or 45 or 46 or 47 or 48,
@@ -104,6 +107,8 @@ public sealed class AudienceRulesTests
         "li-recycling" => Reader.With("recycling@example.com", ReaderRole.LiRecycling),
         "li-treatment" => Reader.With("treatment@example.com", ReaderRole.LiTreatment),
         "eu-registry" => DppReaders.EuRegistry("ORG-TEST-1"),
+        "guest-named-battery" => GuestAccess.On(GuestAccessTests.Guest(), GuestAccessTests.NamedPack),
+        "guest-other-battery" => GuestAccess.On(GuestAccessTests.Guest(), GuestAccessTests.OtherPack),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 }

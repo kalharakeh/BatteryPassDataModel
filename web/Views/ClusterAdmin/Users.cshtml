@@ -259,6 +259,11 @@
         }
     </section>
 
+    @if (ViewData[BatteryPassWeb.Dpp.Pages.GuestPages.ViewKey] is BatteryPassWeb.Dpp.Pages.GuestsView guests)
+    {
+        @await Html.PartialAsync("_Guests", guests)
+    }
+
     @await Html.PartialAsync("_ConfirmModal")
 </main>
 

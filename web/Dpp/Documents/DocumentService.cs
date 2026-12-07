@@ -302,9 +302,10 @@ public sealed class DocumentService(
         var packId = owner == TargetKind.Pack ? ownerId : null;
 
         // A demo reader reads a real record's documents as a visitor (finding R03).
+        // A guest reads a named battery's documents, and those of its batch and model, as the battery's cluster user (R13).
         reader = owner == TargetKind.Pack
             ? await demo.OnAsync(reader, ownerId, cancellationToken)
-            : DemoScope.On(reader, owner == TargetKind.Model
+            : DemoScope.On(owner == TargetKind.Model ? GuestAccess.OnModel(reader, ownerId) : GuestAccess.OnBatch(reader, ownerId), owner == TargetKind.Model
                 ? (await store.GetAsync<BatteryModel>(ownerId, cancellationToken))?.IsDemo == true
                 : await store.GetAsync<ProductionBatch>(ownerId, cancellationToken) is { IsDemo: true } batch
                     && (await store.GetAsync<BatteryModel>(batch.ModelId, cancellationToken))?.IsDemo == true);

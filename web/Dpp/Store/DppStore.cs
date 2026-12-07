@@ -677,6 +677,16 @@ public sealed class DppStore
             pack => pack.Id == packId,
             Builders<BatteryPack>.Update.Set(pack => pack.ClusterId, string.IsNullOrWhiteSpace(clusterId) ? null : ClusterRepository.NormalizeClusterId(clusterId)), // finding W13
             cancellationToken: cancellationToken);
+        if (result.MatchedCount == 1 && _database is not null)
+        {
+            // R13: a battery that leaves its customer drops out of every guest grant on that customer at once, and stays out.
+            var now = string.IsNullOrWhiteSpace(clusterId) ? string.Empty : ClusterRepository.NormalizeClusterId(clusterId);
+            await _database.GetCollection<BsonDocument>(Access.GuestGrants.Collection).UpdateManyAsync(
+                Builders<BsonDocument>.Filter.And(Builders<BsonDocument>.Filter.Eq("PackIds", packId), Builders<BsonDocument>.Filter.Ne("ClusterId", now)),
+                Builders<BsonDocument>.Update.Pull("PackIds", packId),
+                cancellationToken: cancellationToken);
+        }
+
         return result.MatchedCount == 1;
     }
 

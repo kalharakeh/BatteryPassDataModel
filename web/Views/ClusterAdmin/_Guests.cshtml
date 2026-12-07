@@ -1,0 +1,137 @@
+@model BatteryPassWeb.Dpp.Pages.GuestsView
+@{
+    // R13 (decision 77): guests read named batteries of a customer until an end date, as its users do; they join no customer.
+    string Batteries(IEnumerable<BatteryPassWeb.Dpp.Pages.GuestBattery> batteries) =>
+        batteries.Any() ? string.Join(", ", batteries.Select(battery => battery.Serial)) : "No batteries";
+}
+
+<section class="bp-card bp-console-form-card bp-tab-intro mt-4" id="guests">
+    <div>
+        <h2>Guests</h2>
+        <p>People outside your customer, such as a workshop or a consultant you hire. A guest sees only the batteries you choose, as your users see them, until the last day you set. They see nothing else and change nothing.</p>
+    </div>
+    <div class="bp-tab-intro-actions">
+        <span class="bp-counts">@Model.Rows.Count(row => row.Open) active</span>
+        <button type="button" class="bp-primary-button" data-open-dialog="add-guest-dialog" disabled="@(Model.Choices.Count == 0)">Give guest access</button>
+    </div>
+</section>
+
+<dialog id="add-guest-dialog" class="bp-modal-panel bp-dialog bp-dialog-wide bp-console-form-card" aria-labelledby="add-guest-title">
+    <form method="post" action="/cluster-admin/guests/grant" class="bp-dialog-form">
+        @Html.AntiForgeryToken()
+        <div>
+            <h2 id="add-guest-title">Give guest access</h2>
+            <p class="bp-help-text mb-0">We e-mail a new person an invitation with a one-time password; it works for 7 days. If the person already has an account, no e-mail is sent and their name and password stay as they are. Access ends at midnight after the last day.</p>
+        </div>
+        <div class="bp-field-pairs">
+            <label>
+                Name
+                <input type="text" name="name" placeholder="Display name" />
+            </label>
+            <label>
+                Email
+                <input type="email" name="email" placeholder="guest@example.test" required />
+            </label>
+            <label>
+                Customer
+                <span class="bp-select-shell">
+                    <select name="clusterId" required>
+                        @foreach (var choice in Model.Choices)
+                        {
+                            <option value="@choice.ClusterId">@choice.ClusterName</option>
+                        }
+                    </select>
+                </span>
+            </label>
+            <label>
+                Last day
+                <input type="date" name="endDate" min="@Model.MinDate" max="@Model.MaxDate" required />
+                <small class="text-secondary">At most a year ahead.</small>
+            </label>
+        </div>
+        @foreach (var choice in Model.Choices)
+        {
+            <fieldset class="bp-subcard">
+                <legend>Batteries of @choice.ClusterName</legend>
+                @foreach (var battery in choice.Batteries)
+                {
+                    <label class="d-block"><input type="checkbox" name="packId" value="@battery.PackId" /> @battery.Serial <small class="text-secondary">@battery.Model</small></label>
+                }
+            </fieldset>
+        }
+        <div class="bp-dialog-actions">
+            <button type="submit" formmethod="dialog" formnovalidate class="bp-secondary-button">Cancel</button>
+            <button type="submit" class="bp-primary-button">Give guest access</button>
+        </div>
+    </form>
+</dialog>
+
+<section class="bp-card bp-list-card mt-4" aria-label="Guests">
+    <div class="bp-list-tools">
+        <h2>Your guests</h2>
+    </div>
+    @if (Model.Rows.Count == 0)
+    {
+        <p class="bp-list-empty">No guests yet.</p>
+    }
+    else
+    {
+        <div class="bp-list-head" aria-hidden="true"><span>Guest</span><span>Batteries</span><span>Access</span><span></span></div>
+    }
+    @foreach (var row in Model.Rows)
+    {
+        <details class="bp-row" data-open-guest="@row.Id">
+            <summary>
+                <span class="bp-row-title"><strong>@row.Name</strong><small>@row.Email · @row.ClusterName</small></span>
+                <span><span class="bp-row-label">Batteries</span>@Batteries(row.Batteries)</span>
+                <span><span class="bp-row-label">Access</span>@row.State</span>
+                <span class="bp-row-open"><span class="is-open">Open</span><span class="is-close">Close</span></span>
+            </summary>
+            <div class="bp-row-panel bp-console-form-card">
+                @if (!row.Open)
+                {
+                    <p class="text-secondary mb-0">This guest access has ended. Give it again if they need it.</p>
+                }
+                else
+                {
+                    if (row.MayResend)
+                    {
+                    <section class="bp-subcard">
+                        <h3>Invitation</h3>
+                        <p class="text-secondary mb-0">A new invitation replaces the one-time password of the earlier e-mail.</p>
+                        <form method="post" action="/cluster-admin/guests/send-invitation">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@row.Id" />
+                            <div><button type="submit" class="bp-secondary-button bp-button-compact">Send a new invitation</button></div>
+                        </form>
+                    </section>
+                    }
+                    <section class="bp-subcard">
+                        <h3>Batteries and last day</h3>
+                        <form method="post" action="/cluster-admin/guests/change">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@row.Id" />
+                            @foreach (var battery in Model.ChangeChoices(row))
+                            {
+                                <label class="d-block"><input type="checkbox" name="packId" value="@battery.PackId" checked="@row.Batteries.Any(named => named.PackId == battery.PackId)" /> @battery.Serial <small class="text-secondary">@battery.Model</small></label>
+                            }
+                            <label>
+                                Last day
+                                <input type="date" name="endDate" value="@row.EndDate" min="@Model.MinDate" max="@Model.MaxDate" required />
+                            </label>
+                            <div><button type="submit" class="bp-primary-button bp-button-compact">Save</button></div>
+                        </form>
+                    </section>
+                    <section class="bp-subcard">
+                        <h3>End access</h3>
+                        <form method="post" action="/cluster-admin/guests/end">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@row.Id" />
+                            <div><button type="submit" class="bp-danger-button bp-button-compact" data-confirm-action data-confirm-title="End guest access" data-confirm-message="End @row.Name's access now? They no longer see these batteries." data-confirm-submit="End access">End access now</button></div>
+                        </form>
+                    </section>
+                }
+            </div>
+        </details>
+    }
+</section>

@@ -63,6 +63,8 @@ public static class DppServiceCollectionExtensions
         services.AddSingleton<LiveTrends>();
         services.AddSingleton<BatteryPages>();
         services.AddSingleton<ClusterBatteryPages>();
+        services.AddSingleton<GuestGrants>(); // guest access to named batteries until an end date (R13)
+        services.AddSingleton<GuestPages>();
         services.AddSingleton<DppReaders>();
         services.AddSingleton<DemoBoundary>(); // what is inside the demo (finding R03)
         services.AddSingleton<ReaderPages>();
