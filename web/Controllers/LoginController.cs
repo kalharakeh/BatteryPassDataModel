@@ -87,25 +87,34 @@ public class LoginController : Controller
         }
 
         var remoteIp = HttpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty;
-        await _authService.CreatePasswordResetAsync(
+        var outcome = await _authService.CreatePasswordResetAsync(
             email,
             remoteIp,
             RequestBaseUrl(),
             cancellationToken);
-        await _applicationAuditService.AppendApplicationAuditEventAsync(
-            "security.passwordReset.requested",
-            string.IsNullOrWhiteSpace(email) ? "anonymous" : email.Trim().ToLowerInvariant(),
-            "anonymous",
-            "login",
-            "Password reset requested.",
-            new BsonDocument
-            {
-                ["email"] = string.IsNullOrWhiteSpace(email) ? string.Empty : email.Trim().ToLowerInvariant(),
-                ["remoteIp"] = remoteIp
-            },
-            "account",
-            string.IsNullOrWhiteSpace(email) ? "anonymous" : email.Trim().ToLowerInvariant(),
-            cancellationToken: cancellationToken);
+        // Weak spot W19: an address with no account leaves no audit line, and an account over its limit one line an hour.
+        var account = email.Trim().ToLowerInvariant();
+        if (outcome is PasswordResetOutcome.Issued or PasswordResetOutcome.LimitedNoted)
+        {
+            var issued = outcome == PasswordResetOutcome.Issued;
+            await _applicationAuditService.AppendApplicationAuditEventAsync(
+                issued ? "security.passwordReset.requested" : ResetLimits.LimitedEvent,
+                account,
+                "anonymous",
+                "login",
+                issued
+                    ? "Password reset requested."
+                    : $"Password reset asked for too often: no more mails to this account for now (at most {ResetLimits.PerHour} an hour, {ResetLimits.PerDay} a day).",
+                new BsonDocument
+                {
+                    ["email"] = account,
+                    ["remoteIp"] = remoteIp
+                },
+                "account",
+                account,
+                cancellationToken: cancellationToken);
+        }
+
         TempData["ForgotPasswordMessage"] = ForgotPasswordAnswer;
         return Redirect("/login");
     }

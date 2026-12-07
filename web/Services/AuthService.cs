@@ -456,7 +456,12 @@ public sealed class AuthService
     /// <summary>The app's clock (the users lists compare an invitation's end with it).</summary>
     public DateTimeOffset UtcNow => _clock.GetUtcNow();
 
-    public async Task CreatePasswordResetAsync(
+    /// <summary>
+    /// "Forgot password": a one-time password for 60 minutes, mailed to the account. Nothing is stored, mailed or logged for
+    /// an address with no account (weak spot W19), and an account gets at most <see cref="ResetLimits.PerHour"/> mails an
+    /// hour and <see cref="ResetLimits.PerDay"/> a day, whoever asks; a request above that makes and closes nothing.
+    /// </summary>
+    public async Task<PasswordResetOutcome> CreatePasswordResetAsync(
         string email,
         string remoteIp,
         string requestBaseUrl,
@@ -464,27 +469,52 @@ public sealed class AuthService
     {
         if (_mongoContext.Database == null || string.IsNullOrWhiteSpace(email) || !EmailAddressRule.IsClean(email))
         {
-            return;
+            return PasswordResetOutcome.NoAccount;
         }
 
         var normalizedEmail = email.Trim().ToLowerInvariant();
-        var now = _clock.GetUtcNow();
         var user = await ClusterRepository.FindUserAsync(_mongoContext.Database, normalizedEmail, cancellationToken);
         if (user == null)
         {
-            await _mongoContext.Database.GetCollection<BsonDocument>("passwordResetRequests").InsertOneAsync(new BsonDocument
-            {
-                ["email"] = normalizedEmail,
-                ["remoteIp"] = remoteIp,
-                ["requestedAt"] = now.ToString("O"),
-                ["expiresAt"] = now.AddMinutes(60).ToString("O"),
-                ["usedAt"] = BsonNull.Value,
-                ["status"] = "account-not-found"
-            }, cancellationToken: cancellationToken);
-            return;
+            return PasswordResetOutcome.NoAccount;
+        }
+
+        if (await OverTheResetLimitAsync(normalizedEmail, cancellationToken))
+        {
+            return await NoteResetLimitAsync(user, cancellationToken) ? PasswordResetOutcome.LimitedNoted : PasswordResetOutcome.Limited;
         }
 
         await IssueOneTimePasswordAsync(user, normalizedEmail, OneTimePasswordMail.Reset, remoteIp, start => start.AddMinutes(60), cancellationToken);
+        return PasswordResetOutcome.Issued;
+    }
+
+    /// <summary>Whether the account already had its reset mails for this hour or this day (invitations don't count).</summary>
+    private async Task<bool> OverTheResetLimitAsync(string normalizedEmail, CancellationToken cancellationToken)
+    {
+        var now = _clock.GetUtcNow();
+        var resets = _mongoContext.Database!.GetCollection<BsonDocument>("passwordResetRequests");
+        FilterDefinition<BsonDocument> Since(DateTimeOffset start) => Builders<BsonDocument>.Filter.And(
+            Builders<BsonDocument>.Filter.Eq("email", normalizedEmail),
+            Builders<BsonDocument>.Filter.Ne("kind", OneTimePasswordMail.Invite),
+            Builders<BsonDocument>.Filter.Ne("status", "account-not-found"),
+            Builders<BsonDocument>.Filter.Gt("requestedAt", start.ToString("O")));
+        return await resets.CountDocumentsAsync(Since(now.AddHours(-1)), cancellationToken: cancellationToken) >= ResetLimits.PerHour
+            || await resets.CountDocumentsAsync(Since(now.AddDays(-1)), cancellationToken: cancellationToken) >= ResetLimits.PerDay;
+    }
+
+    /// <summary>Marks the account as over the limit; true the first time in an hour (the audit log notes it then only).</summary>
+    private async Task<bool> NoteResetLimitAsync(BsonDocument user, CancellationToken cancellationToken)
+    {
+        var now = _clock.GetUtcNow();
+        var noted = await _mongoContext.Database!.GetCollection<BsonDocument>("users").UpdateOneAsync(
+            Builders<BsonDocument>.Filter.And(
+                Builders<BsonDocument>.Filter.Eq("_id", user["_id"]),
+                Builders<BsonDocument>.Filter.Or(
+                    Builders<BsonDocument>.Filter.Exists(ResetLimits.NotedAtField, false),
+                    Builders<BsonDocument>.Filter.Lte(ResetLimits.NotedAtField, now.AddHours(-1).ToString("O")))),
+            Builders<BsonDocument>.Update.Set(ResetLimits.NotedAtField, now.ToString("O")),
+            cancellationToken: cancellationToken);
+        return noted.ModifiedCount > 0;
     }
 
     /// <summary>
