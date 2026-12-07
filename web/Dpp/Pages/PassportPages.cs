@@ -344,7 +344,7 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
             recycled)
         {
             AnotherCustomers = clusters.Count > 0 && who.ClusterIds.Count > 0 && !who.ClusterIds.Any(clusters.Contains),
-            KeyFigures = KeyFigures.From(number => Find(everyone, AttributeCatalog.ByNumber(number)), Words, carbon, recycled),
+            KeyFigures = KeyFigures.From(number => Find(everyone, AttributeCatalog.ByNumber(number)), Words, carbon),
             PublicData = PublicPassport.Data(everyone, reader.PublicProof(version, everyone)),
             EuPublicData = euPublic,
             EuPublicProof = reader.EuPublicProof(version, euPublic),

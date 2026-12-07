@@ -677,7 +677,11 @@ public sealed class BatteryPages(
             .ThenBy(choice => choice.SiteName, StringComparer.OrdinalIgnoreCase)
             .ToArray();
         var operators = (await store.ListAsync<EconomicOperator>(cancellationToken)).OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToArray();
-        var empty = new Dictionary<string, AttributeValue>(StringComparer.Ordinal);
+        // #13 starts filled in with the default the app gives anyway (the owner, 7 Dec 2026), so nobody has to type it.
+        var empty = new Dictionary<string, AttributeValue>(StringComparer.Ordinal)
+        {
+            [PackCreationService.ServiceProviderKey] = new() { Value = System.Text.Json.Nodes.JsonValue.Create(PackCreationService.DefaultServiceProvider), GeneratedAtUtc = Now, Source = "system" },
+        };
         var sections = await editor.SectionsAsync(TargetKind.Pack, string.Empty, empty, ModelAnswers.NotAnswered, state?.Post, state?.Save.Refusals(editor.Forms), cancellationToken);
         var values = new RecordEditorView(TargetKind.Pack, string.Empty, string.Empty, "/admin/batteries", "/admin/batteries", sections, [], 0, editor.Forms.Languages, string.Empty, new RemovalView(string.Empty, null));
         return new NewBatteryPage(choices, operators, await ClustersAsync(cancellationToken), values, batchId, operatorId, clusterId, links.IsConfigured)

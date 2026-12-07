@@ -39,7 +39,7 @@ public sealed class KeyFiguresTests(MongoFixture mongo)
     [Fact]
     public void TheFigures_ShouldReadTheFilesValues_InWordsAReaderKnows()
     {
-        var figures = KeyFigures.From(number => Compact7M.GetValueOrDefault(number), Words, [], [new ChartPart("Nickel", 30, "%")]);
+        var figures = KeyFigures.From(number => Compact7M.GetValueOrDefault(number), Words, []);
 
         Assert.Equal(["Capacity and voltage", "Power", "Expected lifetime", "Round-trip efficiency"], figures.Using.Select(figure => figure.Label));
         Assert.Equal(new KeyFigure("battery", "Capacity and voltage", "140 Ah", "at 400 V", "Works between 320 and 460 V", 57), figures.Using[0]);
@@ -47,8 +47,7 @@ public sealed class KeyFiguresTests(MongoFixture mongo)
         Assert.Equal(new KeyFigure("reuse", "Expected lifetime", "3,000", "cycles", "Tested at 0.5 C · warranty 8 years", 82), figures.Using[2]);
         Assert.Equal("90 % at half its cycle life", figures.Using[3].Under);
         Assert.Equal(("64", "Class B"), (figures.Carbon!.Value, figures.CarbonClass));
-        Assert.Equal(38m, figures.Renewable);
-        Assert.Equal(("value-71", "value-30", 49), (figures.Using[3].Anchor, figures.Carbon.Anchor, figures.RecycledNumber)); // where the detail page's links land
+        Assert.Equal(("value-71", "value-30"), (figures.Using[3].Anchor, figures.Carbon.Anchor)); // where the detail page's links land
         Assert.Equal(new KeyFigure("flask", "Chemistry", "Li-ion NMC", null, "Critical raw materials: cobalt, lithium", 41), figures.Safety[0]);
         Assert.Equal(new KeyFigure("thermo", "Storage and fire", "−20 to 45 °C", "when idle", "In a fire: water (fire class B)", 88), figures.Safety[1]);
     }
@@ -56,13 +55,13 @@ public sealed class KeyFiguresTests(MongoFixture mongo)
     [Fact]
     public void AFigureWithoutItsValue_ShouldNotShow()
     {
-        var figures = KeyFigures.From(number => number == 57 ? Compact7M[57] : null, _ => null, [], []);
+        var figures = KeyFigures.From(number => number == 57 ? Compact7M[57] : null, _ => null, []);
 
         Assert.Equal(new KeyFigure("battery", "Capacity and voltage", "140 Ah", null, null, 57), Assert.Single(figures.Using));
         Assert.Null(figures.Carbon);
         Assert.Empty(figures.Safety);
         Assert.True(figures.Any);
-        Assert.False(KeyFigures.From(_ => null, _ => null, [], []).Any);
+        Assert.False(KeyFigures.From(_ => null, _ => null, []).Any);
     }
 
     [Fact]
@@ -79,7 +78,6 @@ public sealed class KeyFiguresTests(MongoFixture mongo)
         Assert.Equal(summary.Using, purchaser.Using);
         Assert.Equal(summary.Safety, purchaser.Safety);
         Assert.Equal(summary.Carbon, purchaser.Carbon);
-        Assert.Equal(summary.Recycled, purchaser.Recycled);
         Assert.DoesNotContain(summary.Using.Concat(summary.Safety), figure => figure.Label.Contains("charge", StringComparison.OrdinalIgnoreCase) && figure.Label != "Power"); // no state of charge (#63, purchaser data)
     }
 
@@ -91,7 +89,7 @@ public sealed class KeyFiguresTests(MongoFixture mongo)
         var figures = page.KeyFigures!;
         var entries = page.Sections.Concat(page.Audiences).SelectMany(section => section.Values).Select(value => KeyFigures.Anchor(value.Attribute.Number)).ToHashSet();
 
-        var anchors = figures.Using.Concat(figures.Safety).Append(figures.Carbon).OfType<KeyFigure>().Select(figure => figure.Anchor).Append(KeyFigures.Anchor(figures.RecycledNumber)).ToArray();
+        var anchors = figures.Using.Concat(figures.Safety).Append(figures.Carbon).OfType<KeyFigure>().Select(figure => figure.Anchor).ToArray();
 
         Assert.NotEmpty(anchors);
         Assert.All(anchors, anchor => Assert.Contains(anchor, entries));
@@ -127,5 +125,7 @@ public sealed class KeyFiguresTests(MongoFixture mongo)
             && detail.IndexOf("_KeyFigures", StringComparison.Ordinal) < detail.IndexOf("_PassportTabs", StringComparison.Ordinal)); // under the hero
         Assert.Contains("<span class=\"bp-summary-title\" id=\"key-figures-title\">Key figures</span>", card, StringComparison.Ordinal);
         Assert.Contains("<div class=\"bp-kf-stack\" role=\"img\"", card, StringComparison.Ordinal); // one bar instead of the pie
+        Assert.DoesNotContain("Recycled content", card, StringComparison.Ordinal); // the owner, 7 Dec 2026: not a key figure
+        Assert.DoesNotContain("Renewable content", card, StringComparison.Ordinal);
     }
 }

@@ -44,6 +44,15 @@ public sealed class PackCreationService(
 
     public const string AuditEventType = "dpp.pack-created";
 
+    /// <summary>
+    /// The third party service provider (#13) a new battery gets when none is given (the owner, 7 Dec 2026: always
+    /// Scania Industrial Batteries, so nobody has to type it). A battery's new linked passport carries its first one's.
+    /// </summary>
+    public const string DefaultServiceProvider = "Scania Industrial Batteries";
+
+    /// <summary>#13's key.</summary>
+    public const string ServiceProviderKey = "thirdPartyServiceProvider";
+
     /// <summary>The start of the refusal when the serial number can't make a battery ID (6d).</summary>
     public const string CantGetId = "the battery can't get its battery ID";
 
@@ -127,6 +136,11 @@ public sealed class PackCreationService(
         foreach (var (key, value) in evaluation.Accepted)
         {
             pack.Values[key] = Stored(value, now, request.Source, sender.Who);
+        }
+
+        if (request.PredecessorPackId is null && !pack.Values.ContainsKey(ServiceProviderKey))
+        {
+            pack.Values[ServiceProviderKey] = Stored(JsonValue.Create(DefaultServiceProvider), now, "system", sender.Who);
         }
 
         // #6 (step 6d): a battery takes a released ID, picked in one step so that no one else can; a battery's new passport

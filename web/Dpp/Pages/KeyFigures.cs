@@ -15,7 +15,8 @@ public sealed record KeyFigure(string Icon, string Label, string Value, string? 
 /// <summary>
 /// "Key figures" (redesign R5, the owner's item 4, decision 37): the public values a reader wants first, as tiles, on the
 /// public summary and on the detail page under the hero. They replace the summary's "Summary report" card (power, carbon
-/// pie, recycled content). Public attributes only, read from the passport as everyone sees it, so the card is the same
+/// pie, recycled content). Recycled and renewable content aren't key figures (the owner, 7 Dec 2026: all zero for the
+/// Core); they stay in the passport's Circularity section. Public attributes only, read from the passport as everyone sees it, so the card is the same
 /// for every reader on both pages. Nothing is worked out: power is the stored watts shown in kW. A tile shows only when
 /// its main value is there.
 /// </summary>
@@ -24,8 +25,6 @@ public sealed record KeyFigures(
     KeyFigure? Carbon,
     string? CarbonClass,
     IReadOnlyList<ChartPart> CarbonStages,
-    IReadOnlyList<ChartPart> Recycled,
-    decimal? Renewable,
     IReadOnlyList<KeyFigure> Safety)
 {
     /// <summary>The carbon stages' colours, in the order of <see cref="CarbonStages"/> (the old pie's).</summary>
@@ -34,17 +33,12 @@ public sealed record KeyFigures(
     /// <summary>A value's entry in the detail page's data sections (its id there).</summary>
     public static string Anchor(int number) => $"value-{number}";
 
-    /// <summary>Where the recycled content tile links: the first share the passport has (#49 to #52), else the renewable share.</summary>
-    public int RecycledNumber => Recycled.Count > 0 ? RecycledFirst : 53;
-
-    private int RecycledFirst { get; init; } = 49;
-
     /// <summary>Whether there is anything to show.</summary>
-    public bool Any => Using.Count > 0 || Carbon is not null || Recycled.Count > 0 || Renewable is not null || Safety.Count > 0;
+    public bool Any => Using.Count > 0 || Carbon is not null || Safety.Count > 0;
 
     /// <param name="find">A public attribute's value in the passport, by its number.</param>
     /// <param name="words">A public attribute's first line in words, by its number (e.g. #19's "8 years").</param>
-    public static KeyFigures From(Func<int, JsonNode?> find, Func<int, string?> words, IReadOnlyList<ChartPart> carbonStages, IReadOnlyList<ChartPart> recycled)
+    public static KeyFigures From(Func<int, JsonNode?> find, Func<int, string?> words, IReadOnlyList<ChartPart> carbonStages)
     {
         ArgumentNullException.ThrowIfNull(find);
         ArgumentNullException.ThrowIfNull(words);
@@ -105,7 +99,6 @@ public sealed record KeyFigures(
         }
 
         var carbonClass = find(35) is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
-        var firstShare = new[] { 49, 50, 51, 52 }.FirstOrDefault(number => Number(number, "percentageValue") is not null, 49);
-        return new KeyFigures(used, carbon, carbonClass, carbonStages, recycled, Number(53, "percentageValue"), safety) { RecycledFirst = firstShare };
+        return new KeyFigures(used, carbon, carbonClass, carbonStages, safety);
     }
 }

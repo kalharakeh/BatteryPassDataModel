@@ -21,7 +21,7 @@
                 }
             </div>
         }
-        @if (Model.Carbon is not null || Model.Recycled.Count > 0 || Model.Renewable is not null)
+        @if (Model.Carbon is not null)
         {
             <p class="bp-kf-group">Environment</p>
             <div class="bp-kf-grid">
@@ -49,25 +49,6 @@
                                     <li><i style="background:@KeyFigures.StageColours[index]"></i>@Model.CarbonStages[index].Label <b>@ValueWords.Number(Model.CarbonStages[index].Value)</b></li>
                                 }
                             </ul>
-                        }
-                    </div>
-                }
-                @if (Model.Recycled.Count > 0 || Model.Renewable is not null)
-                {
-                    <div class="bp-kf is-wide">
-                        @await Html.PartialAsync("_KeyFigureLabel", ("recycle", "Recycled content", KeyFigures.Anchor(Model.RecycledNumber)))
-                        @if (Model.Recycled.Count > 0)
-                        {
-                            <div class="bp-kf-bars">
-                                @foreach (var share in Model.Recycled)
-                                {
-                                    <span>@share.Label</span><span class="bp-kf-track"><span style="width:@(Math.Clamp(share.Value, 0, 100).ToString("0.##", CultureInfo.InvariantCulture))%"></span></span><b>@ValueWords.Number(share.Value) %</b>
-                                }
-                            </div>
-                        }
-                        @if (Model.Renewable is { } renewable)
-                        {
-                            <p class="bp-kf-sub mt-2">Renewable content <strong>@ValueWords.Number(renewable) %</strong></p>
                         }
                     </div>
                 }

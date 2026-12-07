@@ -34,6 +34,19 @@ public sealed class PackCreationServiceTests(MongoFixture mongo)
     }
 
     [Fact]
+    public async Task WithoutAServiceProvider_TheBatteryShouldGetScaniaIndustrialBatteries_AndATypedOneShouldStay()
+    {
+        var (store, service, seed) = await ServiceAsync();
+
+        var given = await service.CreateAsync(Team, NewPack(seed, ("batterySerialNumber", "\"VPC9-0011\"")));
+        var typed = await service.CreateAsync(Team, NewPack(seed, ("batterySerialNumber", "\"VPC9-0012\""), ("thirdPartyServiceProvider", "\"Other Hosting AB\"")));
+
+        var first = (await store.GetAsync<BatteryPack>(given.Pack!.Id))!.Values["thirdPartyServiceProvider"];
+        Assert.Equal(("Scania Industrial Batteries", "system"), (first.Value.GetValue<string>(), first.Source));
+        Assert.Equal("Other Hosting AB", (await store.GetAsync<BatteryPack>(typed.Pack!.Id))!.Values["thirdPartyServiceProvider"].Value.GetValue<string>());
+    }
+
+    [Fact]
     public async Task WithoutAnAppBaseUrl_PackCreationShouldStopWithAClearMessage()
     {
         var (store, context, seed) = await DppStoreTesting.SeededStoreAsync(mongo);
