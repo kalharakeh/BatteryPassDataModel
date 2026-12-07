@@ -195,11 +195,11 @@ public sealed class DemoSweepTests(MongoFixture mongo, ITestOutputHelper output)
             .ToList();
         Assert.True(routes.Count > 50, $"only {routes.Count} routes found");
 
-        // The sign-in pages (sign in, "Forgot password"), which anyone uses signed out: what a demo identity changes there,
-        // a visitor changes as well. Their own limits (G5c's reset limit, the sign-in lock) can make the visitor's repeat of
-        // the same request change nothing, so those routes are not held against the demo identity.
+        // The two signed-out forms, sign in and "Forgot password": what a demo identity changes there, a visitor changes as
+        // well. Their own limits (G5c's reset limit, the sign-in lock) can make the visitor's repeat of the same request
+        // change nothing, so these two routes are not held against the demo identity. Every other route still is.
         static bool SignInPage(RoutePattern pattern) =>
-            pattern.RawText is { } text && (text == "login" || text.StartsWith("login/", StringComparison.Ordinal));
+            pattern.RawText is "login" or "login/forgot-password";
 
         var address = app.Services.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
         using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { BaseAddress = new Uri(address), Timeout = TimeSpan.FromSeconds(60) };
