@@ -46,7 +46,7 @@ public static partial class RegistryIdPaste
     /// <summary>The most lines one paste may hold (the EU takes 100 batteries a file).</summary>
     public const int MostLines = 1000;
 
-    public const string TypeAnId = "Type the Registry ID the Registry gave: a URI such as https://… or urn:…, up to 200 characters.";
+    public const string TypeAnId = "Type the Registry ID the Registry gave: an https://, http:// or urn: address, up to 200 characters.";
 
     public const string NothingPasted = "Paste the lines of the dashboard's export first: a UPI and a Registry ID on each line.";
 
@@ -54,7 +54,11 @@ public static partial class RegistryIdPaste
 
     public const string NeedsTwoParts = "Needs a UPI and a Registry ID on one line, separated by a tab, a semicolon or a comma.";
 
-    public const string NotAUri = "The Registry ID isn't a URI: a web address or URN with no spaces, up to 200 characters.";
+    public const string NotAUri = "The Registry ID isn't an https://, http:// or urn: address with no spaces, up to 200 characters.";
+
+    public const string MoreThanTwoParts = "Has more than two parts, so it was not cut. If the Registry ID contains a comma, paste the lines separated by a tab.";
+
+    public const string RecordedAMomentAgo = "Already recorded a moment ago, so it was not overwritten. Nothing changed.";
 
     public const string DemoBattery = "A demo battery is never registered.";
 
@@ -63,20 +67,23 @@ public static partial class RegistryIdPaste
     public const string IdOnAnotherBattery = "This Registry ID is already recorded for another battery. Nothing changed.";
 
     /// <summary>
-    /// True for a registry ID the app takes: a URI with a scheme of at least two letters (<c>https:…</c>, <c>urn:…</c>), no
-    /// space or control character, up to <see cref="LongestId"/> characters. Text without a scheme, such as "EU-REG-1" or a
-    /// path, isn't one.
+    /// True for a registry ID the app takes: a URI whose scheme is https, http or urn (in any capitals), no space or
+    /// control character, up to <see cref="LongestId"/> characters. Text without a scheme, such as "EU-REG-1" or a path, and
+    /// any other scheme (javascript:, data:, file:, …) isn't one.
     /// </summary>
     public static bool IsRegistryId(string? text) =>
         text is { Length: > 0 and <= LongestId }
         && Scheme().IsMatch(text)
         && Uri.TryCreate(text, UriKind.Absolute, out var uri)
-        && uri.Scheme != Uri.UriSchemeFile;
+        && uri.Scheme is "https" or "http" or "urn";
 
     /// <summary>
     /// The lines of a pasted export, numbered as pasted: blank lines are skipped; a first line with no web address in it
-    /// is a header and is skipped; for each other line the first two parts (split by a tab, else a semicolon, else a
-    /// comma; quotes and spaces around a part dropped; more parts ignored) are the UPI and the registry ID.
+    /// is a header and is skipped (a first line that starts with a web address or a battery ID this app knows is a
+    /// battery's); for each other line the first two parts (split by a tab, else a semicolon, else a comma; quotes and
+    /// spaces around a part dropped; a trailing empty part ignored) are the UPI and the registry ID. A tab or semicolon
+    /// line may have more parts, which are ignored; a comma line with more than two isn't cut but listed as not used,
+    /// since the ID may hold a comma.
     /// </summary>
     public static IReadOnlyList<PastedLine> Parse(string? text)
     {
@@ -93,18 +100,28 @@ public static partial class RegistryIdPaste
             }
 
             var separator = line.Contains('\t', StringComparison.Ordinal) ? '\t' : line.Contains(';', StringComparison.Ordinal) ? ';' : ',';
-            var parts = line.Split(separator).Select(part => part.Trim().Trim('"').Trim()).ToArray();
+            var cells = line.Split(separator).Select(part => part.Trim().Trim('"').Trim()).ToList();
+            while (cells.Count > 0 && cells[^1].Length == 0)
+            {
+                cells.RemoveAt(cells.Count - 1);
+            }
 
-            // A first line is the header (column names) unless it holds a web address or a Registry ID: a line such as
-            // "UN778474481-VPC8C05-00001,urn:…" is a battery's, not a header.
-            var header = first && !line.Contains("://", StringComparison.Ordinal) && !parts.Any(IsRegistryId);
+            var parts = cells.ToArray();
+
+            // A first line is the header (column names) unless its first cell is a web address or a battery ID this app
+            // knows: "UN778474481-VPC8C05-00001,EU-REG-1" is a battery's line, listed as not used if its ID is bad.
+            var header = first && !(parts.Length > 0 && (parts[0].Contains("://", StringComparison.Ordinal) || Identifiers.IdentifierForms.IsAppId(parts[0])));
             first = false;
             if (header)
             {
                 continue;
             }
 
-            if (parts.Length < 2 || parts[0].Length == 0 || parts[1].Length == 0)
+            if (separator == ',' && parts.Length > 2)
+            {
+                lines.Add(new PastedLine(number, parts[0], null, MoreThanTwoParts));
+            }
+            else if (parts.Length < 2 || parts[0].Length == 0 || parts[1].Length == 0)
             {
                 lines.Add(new PastedLine(number, parts.Length > 0 && parts[0].Length > 0 ? parts[0] : null, null, NeedsTwoParts));
             }

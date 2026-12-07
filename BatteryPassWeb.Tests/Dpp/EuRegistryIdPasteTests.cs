@@ -54,7 +54,7 @@ public sealed class EuRegistryIdPasteTests(MongoFixture mongo)
     [Theory]
     [InlineData("https://registry.example/ids/0001", true)]
     [InlineData("urn:eu:dpp:registry:0001", true)]
-    [InlineData("did:web:registry.example:0001", true)]
+    [InlineData("did:web:registry.example:0001", false)]
     [InlineData("EU-REG-0001", false)]
     [InlineData("", false)]
     [InlineData("   ", false)]

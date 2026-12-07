@@ -500,7 +500,9 @@ public sealed class BatteryPages(
         }
 
         var id = registrationId?.Trim() ?? string.Empty;
-        if (!RegistryIdPaste.IsRegistryId(id))
+        // An older ID that isn't a URI may stay as it is while the day changes; a changed ID must be one.
+        var keptAsItIs = id.Length > 0 && pack.Registry is { } recorded && string.Equals(recorded.RegistrationId, id, StringComparison.Ordinal);
+        if (!keptAsItIs && !RegistryIdPaste.IsRegistryId(id))
         {
             return RegistryIdPaste.TypeAnId;
         }
@@ -521,7 +523,8 @@ public sealed class BatteryPages(
     public string TodayText => Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>Keeps the registration (R02, R4c) and logs it with what it was before: one audit entry per battery.</summary>
-    private async Task SaveRegistryRecordAsync(string who, BatteryPack pack, string on, string id, bool pasted, CancellationToken cancellationToken)
+    /// <remarks>A paste only sets a battery that still has no record (the update checks); false, and no audit entry, when it has one by then.</remarks>
+    private async Task<bool> SaveRegistryRecordAsync(string who, BatteryPack pack, string on, string id, bool pasted, CancellationToken cancellationToken)
     {
         var record = new RegistryRecord
         {
@@ -530,7 +533,11 @@ public sealed class BatteryPages(
             RecordedBy = who,
             RecordedAtUtc = Now,
         };
-        await store.SetRegistryAsync(pack.Id, record, cancellationToken);
+        if (pasted ? !await store.SetRegistryIfNoneAsync(pack.Id, record, cancellationToken) : !await store.SetRegistryAsync(pack.Id, record, cancellationToken))
+        {
+            return false;
+        }
+
         var before = pack.Registry;
         var via = pasted ? " (pasted from the dashboard's export)" : string.Empty;
         await audit.AppendApplicationAuditEventAsync(
@@ -552,6 +559,7 @@ public sealed class BatteryPages(
             entityId: pack.Id,
             batteryId: Text(pack, "uniqueProductIdentifier") ?? string.Empty,
             cancellationToken: CancellationToken.None);
+        return true;
     }
 
     /// <summary>
@@ -638,13 +646,16 @@ public sealed class BatteryPages(
             {
                 lines.Add(Line(RegistryPasteOutcome.NotChanged, RegistryIdPaste.IdOnAnotherBattery));
             }
-            else if (await store.GetAsync<BatteryPack>(row.PackId, cancellationToken) is not { Registry: null } pack)
+            else if (await store.GetAsync<BatteryPack>(row.PackId, cancellationToken) is not { } pack)
             {
-                lines.Add(Line(RegistryPasteOutcome.NotChanged, "This battery was recorded or removed a moment ago. Nothing changed."));
+                lines.Add(Line(RegistryPasteOutcome.NotChanged, "This battery was removed a moment ago. Nothing changed."));
+            }
+            else if (pack.Registry is not null || !await SaveRegistryRecordAsync(who, pack, on, id, pasted: true, cancellationToken))
+            {
+                lines.Add(Line(RegistryPasteOutcome.Unchanged, RegistryIdPaste.RecordedAMomentAgo));
             }
             else
             {
-                await SaveRegistryRecordAsync(who, pack, on, id, pasted: true, cancellationToken);
                 current[row.PackId] = id;
                 owners[id] = row.PackId;
                 lines.Add(Line(RegistryPasteOutcome.Set, $"Registry ID set for battery {row.SerialNumber}."));

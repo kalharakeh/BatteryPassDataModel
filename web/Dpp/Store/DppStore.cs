@@ -974,6 +974,19 @@ public sealed class DppStore
         return result.MatchedCount == 1;
     }
 
+    /// <summary>
+    /// Records the pack's EU registry registration only while it has none (R4c): the update itself checks, so a record made a
+    /// moment before is never overwritten. False when the pack doesn't exist or already has a record.
+    /// </summary>
+    public async Task<bool> SetRegistryIfNoneAsync(string packId, RegistryRecord record, CancellationToken cancellationToken = default)
+    {
+        var result = await Collection<BatteryPack>().UpdateOneAsync(
+            pack => pack.Id == packId && pack.Registry == null,
+            Builders<BatteryPack>.Update.Set(pack => pack.Registry, record),
+            cancellationToken: cancellationToken);
+        return result.MatchedCount == 1;
+    }
+
     /// <summary>Adds an entry to a pack's repair history (design 7.9). False when the pack doesn't exist.</summary>
     public async Task<bool> AddRepairAsync(string packId, RepairEntry entry, CancellationToken cancellationToken = default)
     {
