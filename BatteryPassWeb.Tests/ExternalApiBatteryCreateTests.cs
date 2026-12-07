@@ -49,7 +49,7 @@ public sealed class ExternalApiBatteryCreateTests
         Assert.Contains("operatorId", help);
         Assert.Contains("clusterId", help);
         Assert.Contains("SN-API-REPLACE-ME", help);
-        Assert.DoesNotContain("softwareVersion", help);
+        Assert.Contains("<code>softwareVersion</code> names the battery's software version", help);
         Assert.DoesNotContain("passport snapshot", help);
     }
 

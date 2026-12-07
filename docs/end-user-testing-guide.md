@@ -169,7 +169,7 @@ Log in.
    - an Excel file with that release's ten IDs, one row per ID: serial number, battery ID, QR code address (a link), model, reference, released by and when, status, and the QR code as a picture; scanning a picture gives its row's address;
    - a sheet of labels (press "Print or save as PDF" and print at 100 %): A4, three to a row, each QR code 45 mm square with the serial number and model under it, the address in small print and dashed cut lines, and the addresses listed on the last page. Each code scans to the address under it. The demo data's release offers no "Print labels".
 14. Create battery: a Compact 7M batch, pick VPC-12221.
-   **Expected:** the picker offers Compact 7M's IDs first, then any model's, then the test IDs (the demo's spares); the draft shows `UN778474481-VPC-12221` and its QR code; the ID is Used.
+   **Expected:** the picker offers Compact 7M's IDs first, then any model's, then the test IDs (the demo's spares); the software version 01.32.07 is already chosen (the model's only one); the draft shows `UN778474481-VPC-12221` and its QR code, with "Software version 01.32.07" on its page; the ID is Used.
 15. On that draft, More: Change its battery ID…, VPC-12222.
    **Expected:** the draft now has VPC-12222 and its ID; VPC-12221 is Available again.
 16. All IDs: search VPC-12230; in its row's ⋯ menu, Void…, with a reason. Then tick "Show voided", and then "Show test IDs".
