@@ -397,7 +397,7 @@ GET @Model.BasePath/batteries/{id}/paths?section=performanceAndDurability</code>
   "values": {
     "stateOfChargeSoC": 76,
     "numberOfFullChargingAndDischargingCycles": 412,
-    "temperatureInformation": 23
+    "timeSpentInExtremeTemperaturesAboveBoundary": 120
   }
 }</code></pre>
                 </article>
@@ -425,7 +425,7 @@ GET @Model.BasePath/batteries/{id}/paths?section=performanceAndDurability</code>
       "values": {
         "stateOfChargeSoC": 76,
         "numberOfFullChargingAndDischargingCycles": 412,
-        "temperatureInformation": 23
+        "timeSpentInExtremeTemperaturesAboveBoundary": 120
       }
     }
   ]
@@ -680,7 +680,7 @@ GET @Model.BasePath/batteries/{id}/paths?section=performanceAndDurability</code>
                 values: {
                     stateOfChargeSoC: 76,
                     numberOfFullChargingAndDischargingCycles: 412,
-                    temperatureInformation: 23
+                    timeSpentInExtremeTemperaturesAboveBoundary: 120
                 }
             }, null, 2);
 
@@ -692,7 +692,7 @@ GET @Model.BasePath/batteries/{id}/paths?section=performanceAndDurability</code>
                         measuredAt: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
                         values: {
                             stateOfChargeSoC: 76,
-                            temperatureInformation: 23
+                            timeSpentInExtremeTemperaturesAboveBoundary: 120
                         }
                     }
                 ]
@@ -1237,7 +1237,7 @@ GET @Model.BasePath/batteries/{id}/paths?section=performanceAndDurability</code>
             const bodyNote = document.getElementById('tester-body-note');
             const methodTag = document.getElementById('tester-method-tag');
             const teamNote = document.getElementById('tester-team-note');
-            const sampleLiveValues = { stateOfChargeSoC: 76, numberOfFullChargingAndDischargingCycles: 412, temperatureInformation: 23 };
+            const sampleLiveValues = { stateOfChargeSoC: 76, numberOfFullChargingAndDischargingCycles: 412, timeSpentInExtremeTemperaturesAboveBoundary: 120 };
 
             const isoSeconds = (date) => date.toISOString().replace(/\.\d{3}Z$/, 'Z');
             const buildLiveBody = () => {
