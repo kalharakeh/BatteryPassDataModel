@@ -113,11 +113,12 @@
                 {
                     var isSelected = chip.Model.Id == selected?.Id;
                     <article class="bp-product-version-tab bp-product-version-chip @(isSelected ? "is-active" : string.Empty)">
-                        <a class="bp-product-version-tab-main" aria-current="@(isSelected ? "page" : null)" href="@(ProductDataPages.FamilyHref(Model.Family.Id, chip.Model.Id))#editor">
+                        @* MS1: the link covers the whole card (bp-product-data.css), so the tooltip sits on it too. *@
+                        <a class="bp-product-version-tab-main" aria-current="@(isSelected ? "page" : null)" href="@(ProductDataPages.FamilyHref(Model.Family.Id, chip.Model.Id))#editor"
+                           title="@(chip.Missing > 0 ? $"{Words.Count(chip.Missing, "value")} needed by Feb 2027 {Words.Is(chip.Missing)} missing" : !chip.Answered ? "Its three questions aren't answered yet" : "Every value needed by Feb 2027 is filled in")">
                             <strong>@chip.Model.Name</strong>
                         </a>
-                        <small class="bp-chip-meta"
-                               title="@(chip.Missing > 0 ? $"{Words.Count(chip.Missing, "value")} needed by Feb 2027 {Words.Is(chip.Missing)} missing" : !chip.Answered ? "Its three questions aren't answered yet" : "Every value needed by Feb 2027 is filled in")">
+                        <small class="bp-chip-meta">
                             <span class="@(chip.Missing > 0 || !chip.Answered ? "bp-missing-note" : "bp-done-note")">@(chip.Missing > 0 ? $"{chip.Missing} missing" : !chip.Answered ? "Questions to answer" : "Complete")</span>
                             <span>@chip.Filled of @chip.Total filled</span>
                         </small>

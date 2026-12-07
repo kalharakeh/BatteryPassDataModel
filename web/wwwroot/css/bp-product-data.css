@@ -402,6 +402,7 @@ dialog.bp-dialog::backdrop {
 
 /* The model cards: the name, then "26 missing · 2 of 37 filled"; the open one outlined in blue. */
 .bp-product-version-tab.bp-product-version-chip {
+  position: relative;
   flex: 1 1 220px;
   max-width: 280px;
   grid-template-columns: minmax(0, 1fr);
@@ -418,6 +419,14 @@ dialog.bp-dialog::backdrop {
 .bp-product-version-tab.bp-product-version-chip.is-active {
   border-color: var(--bp-primary);
   box-shadow: 0 0 0 1px var(--bp-primary), 0 6px 16px rgba(10, 40, 80, 0.08);
+}
+
+/* The whole card opens its model, not only its name (MS1): the name's link is stretched over it. */
+.bp-product-version-chip .bp-product-version-tab-main::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
 }
 
 .bp-product-version-chip .bp-product-version-tab-main strong {
