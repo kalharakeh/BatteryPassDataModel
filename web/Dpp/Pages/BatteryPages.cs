@@ -54,7 +54,7 @@ public sealed record BatteryRow(
     public RegistryRecord? Registry { get; init; }
 
     /// <summary>A published real battery the team hasn't recorded in the EU registry yet (finding R02).</summary>
-    public bool NotInTheRegistry => BatteryPages.InRegistryScope(Active is not null, IsDemo) && Registry is null;
+    public bool NotInTheRegistry => BatteryPages.InRegistryScope(Active is not null, IsDemo, Identifier) && Registry is null;
 }
 
 public sealed record BatteriesPage(IReadOnlyList<BatteryRow> Rows, string Query, int Total)
@@ -334,10 +334,14 @@ public sealed class BatteryPages(
     private DateTime Now => (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime;
 
     /// <summary>
-    /// Finding R02, round two: the one condition for the EU registry section, the list's count and the CSV: a published
-    /// passport that is active, outside the demo.
+    /// Finding R02, round two, and R4b: the one condition for the EU registry section, the list's count, the to-do box and
+    /// the EU upload file: a published passport that is active, outside the demo, whose battery ID isn't a test ID. A
+    /// battery with a test ID on real product data isn't demo, but it is never registered (decisions 67 and 82).
     /// </summary>
-    public static bool InRegistryScope(bool active, bool demo) => active && !demo;
+    public static bool InRegistryScope(bool active, bool demo, string? identifier) => active && !demo && !Identifiers.IdentifierForms.IsTest(identifier);
+
+    /// <summary>Why a battery with a test ID can't be recorded in the EU registry (R4b).</summary>
+    public const string TestBatteryNotRegistered = "A battery with a test ID is never registered in the EU registry.";
 
     public const string ClusterChangedEvent = "dpp.pack-cluster-changed";
 
@@ -475,10 +479,15 @@ public sealed class BatteryPages(
     public async Task<string?> RecordRegistryAsync(string who, string packId, string? registeredOn, string? registrationId, CancellationToken cancellationToken = default)
     {
         if (await store.GetAsync<BatteryPack>(packId, cancellationToken) is not { } pack
-            || !InRegistryScope(await store.GetActiveVersionAsync(packId, cancellationToken) is not null, demo: false)
+            || await store.GetActiveVersionAsync(packId, cancellationToken) is null
             || await new DemoBoundary(store, clusters).InsideAsync(pack, cancellationToken))
         {
             return "Only a battery with an active passport, outside the demo, is recorded in the EU registry.";
+        }
+
+        if (Identifiers.IdentifierForms.IsTest(Text(pack, "uniqueProductIdentifier")))
+        {
+            return TestBatteryNotRegistered;
         }
 
         var today = DateOnly.FromDateTime(Now);
@@ -806,7 +815,7 @@ public sealed class BatteryPages(
             RemovalStarted = await store.GetAsync<RemovedPassport>(packId, cancellationToken) is not null,
             EuView = passports is null ? null : await BatteryPassWeb.Dpp.EuView.EuViewCheck.ForBatteryAsync(passports, sources, versions, Now, cancellationToken),
             // Finding R02: the EU registry record of a published real battery; demo batteries and drafts have no section.
-            Registry = InRegistryScope(active is not null, await new DemoBoundary(store, clusters).InsideAsync(pack, cancellationToken))
+            Registry = InRegistryScope(active is not null, await new DemoBoundary(store, clusters).InsideAsync(pack, cancellationToken), Text(pack, "uniqueProductIdentifier"))
                 ? new RegistryCardView($"{href}/registry", pack.Registry, Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))
                 : null,
         };
