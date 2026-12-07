@@ -17,7 +17,7 @@
     var charts = LiveTrends.ForTab(Model.Latest, Model.History, now, Reading, end);
     var week = older ? "that week" : "this week";
 }
-<h2 class="h5 mb-2">@LiveTrends.WeekTitle(end, now)</h2>
+<h2 class="bp-section-title"><span class="bp-title-icon"><svg class="bp-i" aria-hidden="true"><use href="#i-live" /></svg></span>@LiveTrends.WeekTitle(end, now)</h2>
 @if (older)
 {
     <p class="bp-help-text d-print-none">The battery has sent no reading since @ValueWords.Time(end), so the charts show its last week of readings. Every reading of that week, with when it was measured and how it arrived, is under the charts.</p>

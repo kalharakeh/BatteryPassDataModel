@@ -123,7 +123,7 @@ public sealed class KeyFiguresTests(MongoFixture mongo)
         Assert.DoesNotContain("bp-pie", summary, StringComparison.Ordinal);
         Assert.True(detail.IndexOf("_PassportHero", StringComparison.Ordinal) < detail.IndexOf("_KeyFigures", StringComparison.Ordinal)
             && detail.IndexOf("_KeyFigures", StringComparison.Ordinal) < detail.IndexOf("_PassportTabs", StringComparison.Ordinal)); // under the hero
-        Assert.Contains("<span class=\"bp-summary-title\" id=\"key-figures-title\">Key figures</span>", card, StringComparison.Ordinal);
+        Assert.Contains("<h2 class=\"bp-section-title\" id=\"key-figures-title\"><span class=\"bp-title-icon\"><svg class=\"bp-i\" aria-hidden=\"true\"><use href=\"#i-gauge\" /></svg></span>Key figures</h2>", card, StringComparison.Ordinal); // the cards' one title look (owner, 7 Dec 2026)
         Assert.Contains("<div class=\"bp-kf-stack\" role=\"img\"", card, StringComparison.Ordinal); // one bar instead of the pie
         Assert.DoesNotContain("Recycled content", card, StringComparison.Ordinal); // the owner, 7 Dec 2026: not a key figure
         Assert.DoesNotContain("Renewable content", card, StringComparison.Ordinal);

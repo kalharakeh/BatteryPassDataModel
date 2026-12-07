@@ -23,7 +23,7 @@
             window.setTimeout(() => document.querySelector('#passport-tabs').scrollIntoView({ behavior: 'smooth', block: 'start' }), 160);
             return;
         }
-        document.querySelectorAll('.bp-field-grid > .is-landed').forEach((other) => other.classList.remove('is-landed'));
+        document.querySelectorAll('.bp-field-grid > .is-landed, .bp-doc-list > .is-landed, .bp-fold-row.is-landed, .bp-record-group.is-landed').forEach((other) => other.classList.remove('is-landed'));
         entry.classList.add('is-landed');
         // After the tab's fade, so the entry has its place.
         window.setTimeout(() => entry.scrollIntoView({ behavior: 'smooth', block: 'center' }), 160);

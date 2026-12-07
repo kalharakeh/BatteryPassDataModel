@@ -31,10 +31,13 @@ public sealed class CopyIdButtonLayoutTests
     {
         var hero = File.ReadAllText(RepoFile("web", "Views", "Passport", "_PassportHero.cshtml"));
 
-        Assert.Contains("Passport ID:", hero);
-        Assert.Contains("Battery ID:", hero);
-        Assert.True(CountOccurrences(hero, "_CopyIdButton") >= 2);
-        Assert.True(CountOccurrences(hero, "bp-id-copy-row") >= 2);
+        Assert.Contains("Passport ID</span>", hero);
+        Assert.Contains("Battery ID</span>", hero);
+        // Both IDs go through _IdValue (owner, 7 Dec 2026: the short form), whose every branch has the row and its button.
+        Assert.Equal(2, CountOccurrences(hero, "@await Html.PartialAsync(\"_IdValue\""));
+        var idValue = File.ReadAllText(RepoFile("web", "Views", "Shared", "_IdValue.cshtml"));
+        Assert.Equal(3, CountOccurrences(idValue, "@await Html.PartialAsync(\"_CopyIdButton\", Model)"));
+        Assert.Equal(3, CountOccurrences(idValue, "<span class=\"bp-id-copy-row"));
     }
 
     [Fact]

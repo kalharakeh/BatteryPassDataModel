@@ -51,7 +51,7 @@ public sealed class AdminTestFeedbackFixesTests
         var css = File.ReadAllText(RepoFile("web", "wwwroot", "css", "site.css"));
 
         Assert.Contains("bp-summary-identity-grid", hero);
-        Assert.Contains("bp-report-identity-panel--qr", hero);
+        Assert.Contains("bp-qr-hover", hero); // the QR code sits behind a button in the identifiers card (owner, 7 Dec 2026)
         Assert.Contains("height: clamp(220px, 28vw, 300px)", css);
         Assert.Contains("overflow: hidden", css);
         Assert.Contains("grid-template-columns: repeat(auto-fit", css);

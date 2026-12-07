@@ -23,13 +23,15 @@ public sealed class IdFullAddressTests
     }
 
     [Fact]
-    public void ThePassportPages_ShouldShowBothIdsAsTheirWholeAddress()
+    public void ThePassportPages_ShouldShowBothIdsShort_WithTheWholeAddressToCopy()
     {
+        // Owner, 7 Dec 2026 (overrides decision 68 for the passport pages only): the hero shows the last part of each ID; the
+        // whole web address is the link, its tooltip, what Copy copies and what prints (_IdValue's short form).
         var hero = View("Passport", "_PassportHero.cshtml");
 
-        Assert.Contains($"@await Html.PartialAsync(\"_IdValue\", Model.Version.DigitalProductPassportId, {Full})", hero, StringComparison.Ordinal);
-        Assert.Contains($"@await Html.PartialAsync(\"_IdValue\", Model.Identifier, {Full})", hero, StringComparison.Ordinal);
-        Assert.Contains("<span class=\"bp-id-value\">@Model.Identifier</span>", hero, StringComparison.Ordinal); // an ID that isn't a web address shows as it is
+        Assert.Contains("<span class=\"bp-id-label\">Passport ID</span>@await Html.PartialAsync(\"_IdValue\", Model.Version.DigitalProductPassportId)</p>", hero, StringComparison.Ordinal);
+        Assert.Contains("<span class=\"bp-id-label\">Battery ID</span>@await Html.PartialAsync(\"_IdValue\", Model.Identifier)</p>", hero, StringComparison.Ordinal);
+        Assert.DoesNotContain("IdFull", hero, StringComparison.Ordinal);
     }
 
     [Theory]

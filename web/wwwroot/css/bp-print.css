@@ -48,11 +48,11 @@ main.bp-page {
 .bp-report-hero-layout,
 .bp-report-hero-info {
   display: grid !important;
-  grid-template-columns: minmax(0, 1fr) 24mm 34mm !important;
+  grid-template-columns: 24mm minmax(0, 1fr) !important;
   grid-template-areas:
-    "battery picture qr"
-    "ids ids ids"
-    "fields fields fields" !important;
+    "picture battery"
+    "ids ids"
+    "fields fields" !important;
   gap: 4mm !important;
   width: auto !important;
 }
@@ -74,7 +74,25 @@ main.bp-page {
   height: auto !important;
 }
 
-.bp-summary-qr-panel {
+/* The QR code sits behind a button on screen (owner, 7 Dec 2026); on paper it shows beside the IDs. */
+.bp-qr-button {
+  display: none !important;
+}
+
+.bp-qr-pop {
+  display: block !important;
+  position: static !important;
+  width: auto !important;
+  padding: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.bp-qr-save {
+  display: none !important;
+}
+
+.bp-fold-row > .bp-fold-body {
   display: block !important;
 }
 
@@ -120,7 +138,7 @@ main.bp-page {
   padding: 0 !important;
 }
 
-.bp-report-hero-qr img {
+.bp-qr-pop img {
   display: block;
   width: 26mm !important;
   height: 26mm !important;

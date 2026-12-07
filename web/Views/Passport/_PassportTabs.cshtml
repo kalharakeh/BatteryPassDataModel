@@ -60,7 +60,7 @@
         {
             <div class="tab-pane fade@(buttons[0].Key == "modules" ? " show active" : string.Empty)" id="tab-modules" role="tabpanel">
                 <partial name="_RestrictedNotice" />
-                <h2 class="h5 mb-2">@Words.Count(modules.Count, "module")</h2>
+                <h2 class="bp-section-title"><span class="bp-title-icon"><svg class="bp-i" aria-hidden="true"><use href="#i-modules" /></svg></span>@Words.Count(modules.Count, "module")</h2>
                 <p class="bp-help-text">Seen only by the battery's customer, market surveillance and the manufacturer's team.</p>
                 <div class="bp-table-scroll">
                     <table class="table align-middle bp-console-table bp-mobile-card-table mb-0">
@@ -111,42 +111,185 @@
                 {
                     <p class="text-secondary mb-0">No values in this version.</p>
                 }
-                else
+                else if (!MadeOver(tab.Key))
                 {
+                    @* The other tabs keep the layout the owner likes (7 Dec 2026): one plain grid, each value with where it came from. *@
                     <dl class="bp-field-grid">
                         @foreach (var value in tab.Values)
                         {
-                            var single = value.Lines.Count == 1 && value.Lines[0].Label is null;
                             @* Each entry has an id, where the key figures' links land (redesign R5). *@
                             <div id="@KeyFigures.Anchor(value.Attribute.Number)">
-                                <dt>@(value.Attribute.IsExtension ? $"{value.Attribute.Label} {value.Attribute.Name}" : value.Attribute.Name)</dt>
+                                <dt>@Name(value)</dt>
                                 <dd>
-                                    @for (var line = 0; line < value.Lines.Count; line++)
-                                    {
-                                        var part = value.Lines[line];
-                                        <span class="@(single ? string.Empty : "d-block")@(part.StartsRow && line > 0 ? " mt-2" : string.Empty)">
-                                            @if (part.Label is not null)
-                                            {
-                                                <span class="text-secondary">@part.Label:</span>
-                                            }
-                                            @if (part.Href is not null)
-                                            {
-                                                <a href="@part.Href" target="_blank" rel="noreferrer" title="@part.Href">@part.Text</a>
-                                            }
-                                            else
-                                            {
-                                                @part.Text
-                                            }
-                                        </span>
-                                    }
+                                    @{ ValueLines(value); }
                                     @if (value.Origin is { } origin)
                                     {
-                                        <span class="d-block small text-secondary">@(origin.Measured ? "Measured" : "Entered") @ValueWords.Time(origin.GeneratedAtUtc) · @PassportPages.SourceWord(origin.Source)</span>
+                                        <span class="d-block small text-secondary">@OriginWords(origin)</span>
                                     }
                                 </dd>
                             </div>
                         }
                     </dl>
+                }
+                else
+                {
+                    @* Symbols, Materials and Circularity (owner, 7 Dec 2026): the same plain grid for short values, documents as a list,
+                       records as cards, long texts as rows that fold open. When every value came the same way at the same time, that
+                       line shows once, under the title. *@
+                    var origins = tab.Values.Select(value => value.Origin is { } origin ? OriginWords(origin) : null).ToArray();
+                    var commonOrigin = origins.Length > 0 && origins.All(words => words is not null && words == origins[0]) ? origins[0] : null;
+                    var documents = tab.Values.Where(IsDocument).ToArray();
+                    var texts = tab.Values.Where(value => !IsDocument(value) && IsLongText(value)).ToArray();
+                    // The symbols' text shows as the label's symbols instead of a folded text (owner, 7 Dec 2026).
+                    var symbolGroups = Symbols(texts);
+                    var symbolText = symbolGroups.Count > 0 ? texts.First(IsSymbolText) : null;
+                    texts = texts.Where(value => !ReferenceEquals(value, symbolText)).ToArray();
+                    var records = tab.Values.Where(value => !IsDocument(value) && !IsLongText(value) && IsRecords(value)).ToArray();
+                    var shortValues = tab.Values.Where(value => !IsDocument(value) && !IsLongText(value) && !IsRecords(value)).ToArray();
+                    var groups = (shortValues.Length > 0 ? 1 : 0) + records.Length + (documents.Length > 0 ? 1 : 0) + (texts.Length > 0 ? 1 : 0) + (symbolText is null ? 0 : 1);
+                    var names = GroupNames(tab.Key);
+                    if (commonOrigin is not null)
+                    {
+                        <p class="bp-tab-origin"><svg class="bp-i" aria-hidden="true"><use href="#i-history" /></svg>All values in this section: @(char.ToLowerInvariant(commonOrigin[0]) + commonOrigin[1..]).</p>
+                    }
+                    <div class="bp-tab-groups">
+                        @if (shortValues.Length > 0)
+                        {
+                            <section class="bp-tab-group">
+                                @* No heading that only says "Values" (owner, 7 Dec 2026): the tiles come first and speak for themselves. *@
+                                @if (groups > 1 && names.Values is not null)
+                                {
+                                    <h3 class="bp-section-subtitle">@names.Values</h3>
+                                }
+                                <dl class="bp-field-grid bp-tab-grid">
+                                    @foreach (var value in shortValues)
+                                    {
+                                        <div id="@KeyFigures.Anchor(value.Attribute.Number)">
+                                            <dt>@Name(value)</dt>
+                                            <dd>@{ TileValue(value); }@if (commonOrigin is null && value.Origin is { } origin) {<span class="d-block small text-secondary">@OriginWords(origin)</span>}</dd>
+                                        </div>
+                                    }
+                                </dl>
+                            </section>
+                        }
+                        @foreach (var value in records)
+                        {
+                            @* A list of records (the hazardous substances, #44): one card each, its first part the card's title. *@
+                            var items = Records(value);
+                            <section class="bp-tab-group bp-record-group" id="@KeyFigures.Anchor(value.Attribute.Number)">
+                                <h3 class="bp-section-subtitle">@Name(value) <span class="bp-count">@items.Count</span></h3>
+                                <ul class="bp-record-list">
+                                    @foreach (var item in items)
+                                    {
+                                        var facts = item.Skip(1).Where(part => !IsCodes(part.Text) && !IsFootRow(part)).ToArray();
+                                        var title = CardTitle(item[0].Text);
+                                        <li class="bp-record-card">
+                                            <p class="bp-record-title">@title.Short</p>
+                                            @if (title.Full is not null)
+                                            {
+                                                <p class="bp-record-fullname">@title.Full</p>
+                                            }
+                                            @if (facts.Length > 0)
+                                            {
+                                                <span class="bp-tile-facts">
+                                                    @foreach (var part in facts)
+                                                    {
+                                                        @* "Identifier type: CAS No" and "Identifier: 7439-92-1" read as one fact, "CAS No 7439-92-1". *@
+                                                        if (string.Equals(part.Label, "Identifier type", StringComparison.OrdinalIgnoreCase) && facts.Any(other => string.Equals(other.Label, "Identifier", StringComparison.OrdinalIgnoreCase)))
+                                                        {
+                                                            continue;
+                                                        }
+
+                                                        var label = string.Equals(part.Label, "Identifier", StringComparison.OrdinalIgnoreCase) && facts.FirstOrDefault(other => string.Equals(other.Label, "Identifier type", StringComparison.OrdinalIgnoreCase)) is { } type ? type.Text : part.Label;
+                                                        <span class="bp-fact"><span class="bp-fact-label">@label</span>@part.Text</span>
+                                                    }
+                                                </span>
+                                            }
+                                            @foreach (var part in item.Skip(1).Where(part => IsCodes(part.Text)))
+                                            {
+                                                <p class="bp-record-row"><span class="bp-fact-label">@part.Label</span><span class="bp-code-chips">@foreach (var code in part.Text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)) {<code>@code</code>}</span></p>
+                                            }
+                                            @foreach (var part in item.Skip(1).Where(IsFootRow))
+                                            {
+                                                <p class="bp-record-where"><span class="bp-fact-label">@part.Label</span>@part.Text</p>
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                                @if (commonOrigin is null && value.Origin is { } origin)
+                                {
+                                    <p class="small text-secondary mt-2 mb-0">@OriginWords(origin)</p>
+                                }
+                            </section>
+                        }
+                        @if (symbolText is not null)
+                        {
+                            @* The label's own symbols with their meaning (owner, 7 Dec 2026), cut from Scania's labelling tables. A symbol
+                               shows only when the passport's text names it. The text itself stays in the passport and the EU format. *@
+                            <section class="bp-tab-group bp-symbols" id="@KeyFigures.Anchor(symbolText.Attribute.Number)">
+                                <h3 class="bp-section-subtitle">Meaning of labels and symbols</h3>
+                                @foreach (var group in symbolGroups)
+                                {
+                                    <p class="bp-symbol-group">@group.Title</p>
+                                    <ul class="bp-symbol-grid">
+                                        @foreach (var symbol in group.Symbols)
+                                        {
+                                            <li>
+                                                <img src="~/images/symbols/@symbol.File" alt="" loading="lazy" asp-append-version="true" />
+                                                <span><strong>@symbol.Name</strong><small>@symbol.Meaning</small></span>
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                            </section>
+                        }
+                        @if (documents.Length > 0)
+                        {
+                            <section class="bp-tab-group">
+                                @if (groups > 1)
+                                {
+                                    <h3 class="bp-section-subtitle">@names.Documents</h3>
+                                }
+                                <ul class="bp-doc-list">
+                                    @foreach (var value in documents)
+                                    {
+                                        var link = value.Lines[0];
+                                        @* One row per document (owner, 7 Dec 2026): what it is in small grey above, only when its title doesn't say so already. *@
+                                        <li id="@KeyFigures.Anchor(value.Attribute.Number)">
+                                            <svg class="bp-i" aria-hidden="true"><use href="#i-doc" /></svg>
+                                            <span>
+                                                @if (!link.Text.Contains(Name(value), StringComparison.OrdinalIgnoreCase))
+                                                {
+                                                    <span class="bp-doc-name">@Name(value)</span>
+                                                }
+                                                <a href="@link.Href" target="_blank" rel="noreferrer" title="@link.Href">@link.Text<svg class="bp-i bp-doc-open" aria-hidden="true"><use href="#i-external" /></svg><span class="visually-hidden"> (opens in a new tab)</span></a>
+                                                @if (commonOrigin is null && value.Origin is { } origin)
+                                                {
+                                                    <span class="d-block small text-secondary">@OriginWords(origin)</span>
+                                                }
+                                            </span>
+                                        </li>
+                                    }
+                                </ul>
+                            </section>
+                        }
+                        @if (texts.Length > 0)
+                        {
+                            <section class="bp-tab-group">
+                                @if (groups > 1)
+                                {
+                                    <h3 class="bp-section-subtitle">@names.Texts</h3>
+                                }
+                                @foreach (var value in texts)
+                                {
+                                    <details class="bp-fold-row" id="@KeyFigures.Anchor(value.Attribute.Number)">
+                                        <summary><span>@FoldTitle(value)</span><svg class="bp-i bp-fold-chevron" aria-hidden="true"><use href="#i-arrow" /></svg></summary>
+                                        <div class="bp-fold-body">@{ ValueLines(value); }@if (commonOrigin is null && value.Origin is { } origin) {<span class="d-block small text-secondary mt-2">@OriginWords(origin)</span>}</div>
+                                    </details>
+                                }
+                            </section>
+                        }
+                    </div>
                 }
                 @if (tab.Key == BatteryPassWeb.Dpp.Catalog.AttributeDefinition.HeaderSection && Model.Chain.Count > 1)
                 {
@@ -180,3 +323,208 @@
         }
     </div>
 </section>
+@functions {
+    // A calmer tab (owner, 7 Dec 2026). A document: one line that is a link. A long text: one plain line of more than 160
+    // characters (the end-of-life texts); values with several parts (pack, module, cell) stay tiles, so no number hides.
+    private static bool IsDocument(ShownValue value) => value.Lines.Count == 1 && value.Lines[0].Href is not null;
+
+    private static bool IsLongText(ShownValue value) =>
+        value.Lines.Count == 1 && value.Lines[0] is { Label: null, Href: null } line && line.Text.Length > 160;
+
+    private static string Name(ShownValue value) =>
+        value.Attribute.IsExtension ? $"{value.Attribute.Label} {value.Attribute.Name}" : value.Attribute.Name;
+
+    // "E11 · The user's role in preventing waste": the group's title already says "End of life".
+    private static string FoldTitle(ShownValue value)
+    {
+        const string EndOfLife = "End of life: ";
+        var name = value.Attribute.Name;
+
+        if (name.StartsWith(EndOfLife, StringComparison.OrdinalIgnoreCase) && name.Length > EndOfLife.Length)
+        {
+            name = name[EndOfLife.Length..];
+            name = char.ToUpperInvariant(name[0]) + name[1..];
+        }
+
+        return value.Attribute.IsExtension ? $"{value.Attribute.Label} · {name}" : name;
+    }
+
+    private static string OriginWords(ValueOrigin origin) =>
+        $"{(origin.Measured ? "Measured" : "Entered")} {ValueWords.Time(origin.GeneratedAtUtc)} · {PassportPages.SourceWord(origin.Source)}";
+
+    private static (string? Values, string Documents, string Texts) GroupNames(string key) => key switch
+    {
+        "circularityAndResourceEfficiency" => ("Recycled and renewable content", "Documents (Article 74)", "End of life"),
+        _ => (null, "Documents", "More information"),
+    };
+
+    private sealed record Symbol(string File, string Name, string Meaning, string Named);
+
+    private sealed record SymbolGroup(string Title, IReadOnlyList<Symbol> Symbols);
+
+    // The symbols on the Core batteries' labels (Scania's labelling tables, 7 Dec 2026), each with the words the passport's
+    // "Meaning of labels and symbols" text uses for it. Six prohibition signs have no picture in those tables yet: they show
+    // as drawn signs (red circle, slash and a small picture, images/symbols/*.svg) until the label team's artwork comes.
+    private static readonly SymbolGroup[] LabelSymbols =
+    [
+        new("Safety",
+        [
+            new("high-voltage.png", "High voltage", "Danger of electric shock.", "high-voltage sign"),
+            new("battery-room.png", "Battery room", "Dangerous electrolyte, voltages and currents.", "battery-room sign"),
+            new("general-warning.png", "General warning", "Take care: the hazard is named beside the sign.", "general warning"),
+            new("read-the-manual.png", "Read the manual", "Read the instructions before working on or using the battery.", "book symbol"),
+            new("keep-away-from-heat.png", "Keep away from heat", "Avoid external heat sources.", "keep away from heat"),
+            new("do-not-crush.png", "Do not crush", "Don't crush or deform the battery.", "do not crush"),
+            new("do-not-heat-or-burn.svg", "Do not heat or burn", "Keep it out of fire.", "do not heat or burn"),
+            new("do-not-short-circuit.svg", "Do not short-circuit", "Never connect plus and minus directly.", "do not short-circuit"),
+            new("do-not-dismantle.svg", "Do not dismantle", "Don't open or take the battery apart.", "do not dismantle"),
+            new("do-not-put-in-liquid.svg", "Do not put in liquid", "Keep it out of water and other liquids.", "do not put in liquid"),
+            new("do-not-stack.svg", "Do not stack", "Don't put batteries on top of each other.", "do not stack"),
+            new("do-not-step-on-it.svg", "Do not step on it", "Never stand or walk on the battery.", "do not step on it"),
+        ]),
+        new("Conformity and disposal",
+        [
+            new("separate-collection.png", "Separate collection", "Don't throw away with unsorted waste: take it to separate collection for recycling.", "wheeled bin"),
+            new("ce-marking.png", "CE marking", "Meets the EU's safety, health and environmental requirements.", "CE means"),
+            new("fcc-mark.png", "FCC mark", "Radio emissions within the US limits.", "FCC"),
+            new("li-ion.png", "Battery chemistry", "Lithium-ion.", "Li-ion"),
+        ]),
+        new("Markings on the battery",
+        [
+            new("hv-polarity.png", "High-voltage polarity", "Plus and minus of the high-voltage connections.", "HV polarity"),
+            new("coolant.png", "Coolant", "Coolant in and out.", "coolant"),
+            new("grounding-point.png", "Grounding point", "Where the battery is earthed.", "grounding point"),
+            new("this-side-up.png", "This side up", "Store and transport upright.", "this side up"),
+            new("diagnostics.png", "Diagnostics", "The diagnostic connector.", "diagnostic connector"),
+        ]),
+    ];
+
+    private static bool IsSymbolText(ShownValue value) => value.Attribute.Name.Contains("labels and symbols", StringComparison.OrdinalIgnoreCase);
+
+    // The symbols the passport's text names, in the label's groups; none when the text isn't there.
+    private static List<SymbolGroup> Symbols(IEnumerable<ShownValue> texts)
+    {
+        var text = texts.FirstOrDefault(IsSymbolText)?.Lines[0].Text;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return [];
+        }
+
+        return LabelSymbols
+            .Select(group => new SymbolGroup(group.Title, group.Symbols.Where(symbol => text.Contains(symbol.Named, StringComparison.OrdinalIgnoreCase)).ToArray()))
+            .Where(group => group.Symbols.Count > 0)
+            .ToList();
+    }
+
+    // The tabs the owner asked to fix (7 Dec 2026); every other tab keeps its plain grid.
+    private static bool MadeOver(string key) =>
+        key is "circularityAndResourceEfficiency" or "symbolsLabelsAndDocumentationOfConformity" or "batteryMaterialsAndComposition";
+
+    // A list of records: several items, each starting a row (#44, the hazardous substances).
+    private static bool IsRecords(ShownValue value) => value.Lines.Any(line => line.StartsRow) && value.Lines.Any(line => line.Label is not null);
+
+    // A plain list (critical raw materials): several lines with no labels or links; it shows as chips across the whole row.
+    private static bool IsList(ShownValue value) =>
+        value.Lines.Count > 1 && value.Lines.All(line => line is { Label: null, Href: null } && !line.StartsRow);
+
+    private static List<List<ValueLine>> Records(ShownValue value)
+    {
+        var items = new List<List<ValueLine>>();
+        foreach (var line in value.Lines)
+        {
+            if (items.Count == 0 || line.StartsRow)
+            {
+                items.Add([]);
+            }
+
+            items[^1].Add(line);
+        }
+
+        return items;
+    }
+
+    // A card's last rows: a long text, and "Where in the battery" always, so every card ends the same way (owner, 7 Dec 2026).
+    private static bool IsFootRow(ValueLine part) =>
+        !IsCodes(part.Text) && (part.Text.Length > 40 || (part.Label ?? string.Empty).StartsWith("Where", StringComparison.OrdinalIgnoreCase));
+
+    // A card's title: the short name people use when the name ends with one in brackets, the full name under it
+    // ("PFBS-K", then "Potassium 1,1,2,2,3,3,4,4,4-nonafluorobutane-1-sulphonate").
+    private static (string Short, string? Full) CardTitle(string text)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(text, "^(.{12,}) [(]([^()]{2,16})[)]$");
+        return match.Success ? (match.Groups[2].Value, match.Groups[1].Value) : (text, null);
+    }
+
+    // Hazard and precaution statements as codes: "H302, H360FD, P308+P313".
+    private static bool IsCodes(string text) =>
+        text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) is { Length: > 0 } codes
+        && codes.All(code => System.Text.RegularExpressions.Regex.IsMatch(code, "^[A-Z]{1,4}[0-9]{3}[A-Za-z]{0,3}([+][A-Z]{1,4}[0-9]{3}[A-Za-z]{0,3})*$"));
+
+    // A part says what the tile's title says ("Chemistry" in "Battery chemistry", "Extinguishing agent"): it is the tile's answer.
+    private static bool IsMain(ValueLine part, string name) =>
+        part.Label is { } label && name.EndsWith(label, StringComparison.OrdinalIgnoreCase);
+
+    // A tile's value (owner, 7 Dec 2026): a list as chips; a value of labelled parts as its answer in large, the other parts
+    // as small facts beside it ("Water", then "Fire class B"); anything else line by line, as before.
+    private void TileValue(ShownValue value)
+    {
+        if (IsList(value))
+        {
+            <ul class="bp-chip-list">
+                @foreach (var line in value.Lines)
+                {
+                    <li>@line.Text</li>
+                }
+            </ul>
+            return;
+        }
+
+        if (value.Lines.Count > 0 && value.Lines.All(line => line.Label is not null && line.Href is null))
+        {
+            var name = Name(value);
+            var main = value.Lines.Count == 1 ? value.Lines[0] : value.Lines.FirstOrDefault(line => IsMain(line, name));
+            if (main is not null)
+            {
+                <span class="bp-tile-main">@main.Text</span>
+            }
+
+            var facts = value.Lines.Where(line => !ReferenceEquals(line, main)).ToArray();
+            if (facts.Length > 0)
+            {
+                <span class="bp-tile-facts">
+                    @foreach (var part in facts)
+                    {
+                        <span class="bp-fact"><span class="bp-fact-label">@part.Label</span>@part.Text</span>
+                    }
+                </span>
+            }
+
+            return;
+        }
+
+        ValueLines(value);
+    }
+
+    private void ValueLines(ShownValue value)
+    {
+        var single = value.Lines.Count == 1 && value.Lines[0].Label is null;
+        for (var line = 0; line < value.Lines.Count; line++)
+        {
+            var part = value.Lines[line];
+            <span class="@(single ? string.Empty : "d-block")@(part.StartsRow && line > 0 ? " mt-2" : string.Empty)">
+                @if (part.Label is not null)
+                {
+                    <span class="text-secondary">@part.Label:</span>
+                }
+                @if (part.Href is not null)
+                {
+                    <a href="@part.Href" target="_blank" rel="noreferrer" title="@part.Href">@part.Text</a>
+                }
+                else
+                {
+                    @part.Text
+                }
+            </span>
+        }
+    }
+}

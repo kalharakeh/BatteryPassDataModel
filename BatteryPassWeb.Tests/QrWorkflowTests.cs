@@ -35,22 +35,24 @@ public sealed class QrWorkflowTests
         Assert.Contains("using QRCoder", source);
         Assert.Contains("CreateQrCode", source);
         Assert.Contains("SvgQRCode", source);
-        Assert.Contains("AddBatteryCellMark", source);
-        Assert.Contains("bp-qr-battery-mark", source);
+        Assert.DoesNotContain("bp-qr-battery-mark", source); // a plain code (owner, 7 Dec 2026)
         Assert.DoesNotContain("/latest", source);
         Assert.DoesNotContain("HttpRequest", source);
         Assert.Contains("BuildFileName", source);
     }
 
     [Fact]
-    public void PassportQrCodeService_ShouldEmbedBatteryCellMarkWithoutReplacingQr()
+    public void PassportQrCodeService_ShouldDrawAPlainCodeWithNothingInItsCentre()
     {
-        var svg = new PassportQrCodeService().GenerateSvg("https://example.test/did%3Aweb%3Alocal.battery.pass%3Aqr/summary");
+        // Owner, 7 Dec 2026: the battery drawing in the centre isn't needed; it took part of the error correction.
+        var service = new PassportQrCodeService();
+        var svg = service.GenerateSvg("https://example.test/did%3Aweb%3Alocal.battery.pass%3Aqr/summary");
+        var label = service.GenerateLabelSvg("https://example.test/did%3Aweb%3Alocal.battery.pass%3Aqr/summary");
 
         Assert.Contains("<svg", svg);
-        Assert.Contains("bp-qr-battery-mark", svg);
-        Assert.Contains("bp-qr-battery-cell", svg);
-        Assert.Contains("#18bd84", svg);
+        Assert.DoesNotContain("bp-qr-battery-mark", svg);
+        Assert.DoesNotContain("bp-qr-battery-mark", label);
+        Assert.Equal(1, svg.Split("<svg").Length - 1); // no second picture inside the code
     }
 
     [Fact]
@@ -62,7 +64,7 @@ public sealed class QrWorkflowTests
 
         Assert.Contains("<partial name=\"_PassportHero\"", summary);
         Assert.Contains("<partial name=\"_PassportHero\"", detail);
-        Assert.Contains("bp-report-hero-qr", hero);
+        Assert.Contains("bp-qr-pop", hero); // the QR code behind its button (owner, 7 Dec 2026)
         Assert.Contains("bp-report-hero-media", hero);
         Assert.Contains("QrHref", hero);
         Assert.Contains("QrDownloadHref", hero);
@@ -80,7 +82,7 @@ public sealed class QrWorkflowTests
 
         Assert.Contains("bp-summary-identity-grid", hero);
         Assert.Contains("bp-summary-id-panel", hero);
-        Assert.Contains("bp-summary-qr-panel", hero);
+        Assert.Contains("bp-qr-pop", hero);
         Assert.Contains("image/png", qrController);
         Assert.Contains(".bp-summary-identity-grid", css);
         Assert.Contains("@media (max-width: 900px)", css);
@@ -152,7 +154,7 @@ public sealed class QrWorkflowTests
         var controller = File.ReadAllText(RepoFile("web", "Controllers", "QrController.cs"));
 
         Assert.Contains("bp-report-identity-grid", hero);
-        Assert.Contains("bp-report-identity-panel--qr", hero);
+        Assert.Contains("bp-qr-hover", hero);
         Assert.Contains("PassportPages.QrDownloadHref(Model.Identifier)", hero);
         Assert.Contains("PassportPages.QrHref(Model.Identifier)", hero);
         Assert.DoesNotContain("bp-report-media-code-row", hero);

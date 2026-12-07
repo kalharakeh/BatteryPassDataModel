@@ -69,7 +69,7 @@ public sealed class AdminFeedbackFollowupTests
         Assert.Contains("bp-report-hero-media", hero);
         Assert.Contains("View more about this passport", hero);
         Assert.Contains("Back to the public page", hero);
-        Assert.Contains("bp-report-hero-qr", hero);
+        Assert.Contains("bp-qr-pop", hero);
         Assert.Contains(".bp-report-hero-card", css);
         Assert.Contains(".bp-report-wide-section", css);
         Assert.Contains("width: min(1860px, calc(100vw - 96px));", css);
@@ -115,7 +115,7 @@ public sealed class AdminFeedbackFollowupTests
         // The "Summary report" card became "Key figures" (redesign R5); its legend is a list beside one bar.
         var card = File.ReadAllText(RepoFile("web", "Views", "Passport", "_KeyFigures.cshtml"));
 
-        Assert.Contains(">Key figures</span>", card);
+        Assert.Contains("</span>Key figures</h2>", card);
         Assert.Contains("bp-kf-legend", card);
     }
 
@@ -129,7 +129,7 @@ public sealed class AdminFeedbackFollowupTests
         Assert.Contains("bp-report-identity-grid", hero);
         Assert.Contains("bp-report-identity-panel--battery", hero);
         Assert.Contains("bp-report-identity-panel--identifiers", hero);
-        Assert.Contains("bp-report-identity-panel--qr", hero);
+        Assert.Contains("bp-qr-hover", hero); // the QR code behind its button (owner, 7 Dec 2026)
         Assert.DoesNotContain("bp-report-media-code-row", hero);
         Assert.Contains("CultureInfo.InvariantCulture", File.ReadAllText(RepoFile("web", "Views", "Passport", "_KeyFigures.cshtml"))); // the percent widths, in Key figures since R5
         Assert.Contains("grid-template-columns: minmax(220px, 1fr) minmax(280px, 1.2fr) minmax(160px, 220px);", css);

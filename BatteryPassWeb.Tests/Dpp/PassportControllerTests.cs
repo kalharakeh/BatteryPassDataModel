@@ -182,7 +182,7 @@ public sealed class PassportControllerTests(MongoFixture mongo)
         Assert.Contains("Model.PictureHref", hero, StringComparison.Ordinal);
         Assert.Contains("Open the current version", hero, StringComparison.Ordinal);
         Assert.Contains("Model.Audiences", tabs, StringComparison.Ordinal);
-        Assert.Contains("@(origin.Measured ? \"Measured\" : \"Entered\") @ValueWords.Time(origin.GeneratedAtUtc) · @PassportPages.SourceWord(origin.Source)", tabs, StringComparison.Ordinal);
+        Assert.Contains("$\"{(origin.Measured ? \"Measured\" : \"Entered\")} {ValueWords.Time(origin.GeneratedAtUtc)} · {PassportPages.SourceWord(origin.Source)}\";", tabs, StringComparison.Ordinal);
         Assert.Contains("are on the <a href=\"@PassportPages.DetailHref(Model.Identifier)\">current version</a>", tabs, StringComparison.Ordinal);
         Assert.Contains("ViewData[\"Detail\"] = false;", summary, StringComparison.Ordinal);
         Assert.Contains("ViewData[\"Detail\"] = true;", detail, StringComparison.Ordinal);

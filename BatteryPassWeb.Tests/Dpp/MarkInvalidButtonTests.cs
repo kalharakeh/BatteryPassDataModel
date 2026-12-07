@@ -40,7 +40,7 @@ public sealed class MarkInvalidButtonTests(MongoFixture mongo)
         Assert.Contains("Model.Marking is { } marking", hero, StringComparison.Ordinal);
         Assert.Contains("~/Views/Batteries/_MarkDialog.cshtml", hero, StringComparison.Ordinal); // the window the team has
         var purchaser = tabs[tabs.IndexOf("tab.Key == \"purchaser\" && Model.Marking is not null", StringComparison.Ordinal)..];
-        Assert.Contains("<button type=\"button\" class=\"bp-secondary-button\" data-passport-dialog=\"mark-dialog\">Mark as invalid…</button>", purchaser[..700], StringComparison.Ordinal);
+        Assert.Contains("<button type=\"button\" class=\"bp-secondary-button\" data-passport-dialog=\"mark-dialog\">Mark as invalid…</button>", purchaser[..900], StringComparison.Ordinal);
     }
 
     [Fact]

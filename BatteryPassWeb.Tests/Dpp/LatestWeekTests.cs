@@ -112,7 +112,7 @@ public sealed class LatestWeekTests(MongoFixture mongo)
         var tiles = Read("web", "Views", "Batteries", "_LiveTiles.cshtml");
         var controller = Read("web", "Controllers", "PassportController.cs");
 
-        Assert.Contains("<h2 class=\"h5 mb-2\">@LiveTrends.WeekTitle(end, now)</h2>", tab, StringComparison.Ordinal);
+        Assert.Contains("</span>@LiveTrends.WeekTitle(end, now)</h2>", tab, StringComparison.Ordinal);
         Assert.Contains("so the charts show its last week of readings.", tab, StringComparison.Ordinal);
         Assert.Contains("No reading in the last 7 days: the lines show the last week of readings, @Model[0].Period.", tiles, StringComparison.Ordinal);
         Assert.Contains("await liveHistory.LatestWeekAsync(reader, page.Version.PackId, lastReading, cancellationToken);", controller, StringComparison.Ordinal);

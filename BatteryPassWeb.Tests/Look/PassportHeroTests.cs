@@ -61,9 +61,10 @@ public sealed class PassportHeroTests
         var css = Read("web", "wwwroot", "css", "bp-status.css");
         var hero = css[css.IndexOf(".bp-hero-compact .bp-report-hero-layout {", StringComparison.Ordinal)..css.IndexOf("/* ---- Dark", StringComparison.Ordinal)];
 
-        Assert.Contains("\"battery ids qr picture\"\n    \"fields fields fields fields\"\n    \"cta cta cta cta\";", hero, StringComparison.Ordinal);
-        Assert.Contains("    \"battery picture\"\n      \"ids ids\"", hero, StringComparison.Ordinal); // a phone: small, beside the name
-        Assert.Contains("  height: 160px;\n  max-width: 220px;", hero, StringComparison.Ordinal);
+        // Layout A (owner, 7 Dec 2026): the picture large on the left, the name and details beside it, the IDs under both.
+        Assert.Contains("\"picture battery\"\n    \"picture fields\"\n    \"ids ids\"\n    \"cta cta\";", hero, StringComparison.Ordinal);
+        Assert.Contains("      \"battery\"\n      \"picture\"\n      \"fields\"\n      \"ids\"\n      \"cta\";", hero, StringComparison.Ordinal); // a phone: one column, the name first
+        Assert.Contains("  height: 280px;\n  max-width: 250px;", hero, StringComparison.Ordinal);
         Assert.All(hero.Split('\n').Where(line => line.TrimEnd().EndsWith('{') && !line.TrimStart().StartsWith('@')), rule =>
             Assert.Contains(".bp-hero-compact", rule, StringComparison.Ordinal)); // every rule is the hero's own
     }

@@ -349,41 +349,52 @@ th .bp-status-help-words {
   font-size: 0.85rem;
 }
 
-/* The public hero (owner's item 10): the picture inside the card, top right, at its own shape and the height of the
-   top block; the facts at the card's full width; "View more" in the card. Scoped to .bp-hero-compact, so site.css and
-   every other page stay as they are. The battery pages' header picture follows the same sizes (bp-product-data.css). */
+/* The passport hero, layout A (owner, 7 Dec 2026): the picture large on the left; the battery's name, badges and
+   details beside it; the identifiers in one slim card underneath with the QR code behind a button; the buttons last.
+   Scoped to .bp-hero-compact, so site.css and every other page stay as they are. */
 .bp-hero-compact .bp-report-hero-layout {
   grid-template-columns: minmax(0, 1fr);
 }
 
 .bp-hero-compact .bp-report-hero-info.bp-summary-identity-grid {
-  grid-template-columns: minmax(220px, 1fr) minmax(260px, 1.2fr) minmax(150px, 190px) auto;
+  grid-template-columns: 300px minmax(0, 1fr);
   grid-template-areas:
-    "battery ids qr picture"
-    "fields fields fields fields"
-    "cta cta cta cta";
+    "picture battery"
+    "picture fields"
+    "ids ids"
+    "cta cta";
+  align-items: stretch;
+}
+
+.bp-hero-compact .bp-report-hero-info.bp-summary-identity-grid:not(:has(.bp-hero-picture)) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "battery"
+    "fields"
+    "ids"
+    "cta";
 }
 
 .bp-hero-compact .bp-report-identity-panel--battery { grid-area: battery; }
 .bp-hero-compact .bp-report-identity-panel--identifiers { grid-area: ids; }
-.bp-hero-compact .bp-report-identity-panel--qr { grid-area: qr; }
 .bp-hero-compact .bp-hero-picture { grid-area: picture; }
-.bp-hero-compact .bp-summary-fields-panel { grid-area: fields; }
+.bp-hero-compact .bp-hero-facts-panel { grid-area: fields; }
+.bp-hero-compact .bp-hero-ctas { grid-area: cta; }
+
 /* The hero picture is hidden only while bp-picture-trim.js cuts its transparent margins off (no JavaScript: it shows as it is). */
 .bp-hero-compact .bp-hero-picture img.is-trimming {
   opacity: 0;
 }
 
-.bp-hero-compact .bp-hero-ctas { grid-area: cta; }
-
+/* A see-through picture stands on the card: a light glow behind it instead of a grey box. */
 .bp-hero-compact .bp-hero-picture {
   min-height: 0;
   display: grid;
   place-items: center;
-  padding: 10px;
+  padding: 18px;
   border: 1px solid var(--bp-border);
   border-radius: 8px;
-  background: #f3f6fa;
+  background: radial-gradient(ellipse at 50% 60%, #f4f7fb 0%, #ffffff 70%);
 }
 
 .bp-hero-compact .bp-hero-picture .bp-image-wrap {
@@ -396,14 +407,212 @@ th .bp-status-help-words {
 
 .bp-hero-compact .bp-hero-picture .bp-battery-image {
   width: auto;
-  height: 160px;
-  max-width: 220px;
+  height: 280px;
+  max-width: 250px;
   max-height: none;
   aspect-ratio: auto;
   object-fit: contain;
   filter: none;
 }
 
+/* The battery: name, model and badges without a card of their own. */
+.bp-hero-compact .bp-report-identity-panel--battery {
+  border: 0;
+  padding: 4px 4px 0;
+  background: none;
+}
+
+.bp-hero-compact .bp-report-identity-panel--battery h1 {
+  overflow-wrap: anywhere;
+}
+
+.bp-hero-compact .bp-badge {
+  white-space: nowrap;
+}
+
+/* Details */
+.bp-hero-compact .bp-hero-facts-panel {
+  padding: 16px 20px;
+}
+
+.bp-hero-compact .bp-hero-facts-panel .bp-report-hero-fields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.bp-hero-compact .bp-hero-facts-panel .bp-report-hero-fields > div {
+  margin: 0;
+  padding: 0;
+}
+
+.bp-hero-compact .bp-hero-facts-panel dd {
+  margin: 0;
+  color: #101828;
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.bp-hero-compact .bp-passport-modules small {
+  margin-top: 2px;
+  color: #667085;
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.bp-hero-compact dd.is-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #067647;
+}
+
+.bp-hero-compact dd.is-verified .bp-i {
+  width: 18px;
+  height: 18px;
+}
+
+/* Identifiers: the short IDs side by side; the QR code pops up from its button. */
+.bp-hero-compact .bp-report-identity-panel--identifiers {
+  padding: 16px 20px;
+  overflow: visible;
+}
+
+.bp-hero-compact .bp-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--bp-border);
+}
+
+.bp-hero-compact .bp-section-head .bp-section-title {
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.bp-hero-compact .bp-id-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 24px;
+}
+
+.bp-hero-compact .bp-id-list .bp-passport-id {
+  display: block;
+  margin: 0;
+}
+
+.bp-hero-compact .bp-id-list .bp-id-label {
+  display: block;
+  margin-bottom: 2px;
+  color: #667085;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.bp-hero-compact .bp-id-list .bp-id-copy-row {
+  display: inline-grid;
+  width: fit-content;
+  grid-template-columns: minmax(0, max-content) auto;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.bp-hero-compact .bp-id-list .bp-id-value {
+  font-size: 0.98rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.bp-hero-compact .bp-qr-hover {
+  position: relative;
+}
+
+.bp-hero-compact .bp-qr-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--bp-border);
+  border-radius: 7px;
+  background: #fff;
+  color: #0a2850;
+  font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bp-hero-compact .bp-qr-button .bp-i {
+  width: 16px;
+  height: 16px;
+}
+
+.bp-hero-compact .bp-qr-pop {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  width: 196px;
+  padding: 14px;
+  border: 1px solid var(--bp-border);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 12px 32px rgba(16, 24, 40, 0.18);
+  text-align: center;
+}
+
+.bp-hero-compact .bp-qr-pop img {
+  display: block;
+  width: 166px;
+  height: 166px;
+  margin: 0 auto 8px;
+}
+
+.bp-hero-compact .bp-qr-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #175cd3;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.bp-hero-compact .bp-qr-save .bp-i {
+  width: 15px;
+  height: 15px;
+}
+
+.bp-hero-compact .bp-qr-hover.is-open .bp-qr-pop {
+  display: block;
+}
+
+@media (hover: hover) {
+  .bp-hero-compact .bp-qr-hover:hover .bp-qr-pop {
+    display: block;
+  }
+}
+
+/* The pop-up shows over the cards below the hero. */
+.bp-hero-compact,
+.bp-hero-compact .bp-report-hero-layout,
+.bp-hero-compact .bp-report-hero-info {
+  position: relative;
+  z-index: 20;
+  overflow: visible;
+}
+
+/* The buttons: the main one filled, "Back to the public page" outlined. */
 .bp-hero-compact .bp-hero-ctas {
   display: flex;
   flex-wrap: wrap;
@@ -413,39 +622,87 @@ th .bp-status-help-words {
 
 .bp-hero-compact .bp-hero-ctas .bp-report-hero-cta {
   width: auto;
+  min-height: 42px;
+  padding: 0 20px;
 }
 
-@media (max-width: 1180px) {
-  .bp-hero-compact .bp-report-hero-info.bp-summary-identity-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-    grid-template-areas:
-      "battery battery picture"
-      "ids qr qr"
-      "fields fields fields"
-      "cta cta cta";
-  }
+.bp-hero-compact .bp-hero-ctas .bp-report-hero-cta.is-secondary {
+  background: #fff;
+  color: #087253;
+  box-shadow: inset 0 0 0 1px #18bd84;
 }
 
-@media (max-width: 760px) {
+.bp-hero-compact .bp-hero-ctas .bp-report-hero-cta.is-secondary:hover,
+.bp-hero-compact .bp-hero-ctas .bp-report-hero-cta.is-secondary:focus-visible {
+  background: #ecfdf3;
+  color: #087253;
+}
+
+@media (max-width: 1000px) {
   .bp-hero-compact .bp-report-hero-info.bp-summary-identity-grid {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "battery picture"
-      "ids ids"
-      "qr qr"
-      "fields fields"
-      "cta cta";
+    grid-template-columns: 220px minmax(0, 1fr);
   }
 
-  /* On a phone the picture sits small beside the battery's name, never on a row of its own. */
-  .bp-hero-compact .bp-hero-picture {
-    align-self: start;
-    padding: 6px;
+  .bp-hero-compact .bp-hero-facts-panel .bp-report-hero-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .bp-hero-compact .bp-hero-picture .bp-battery-image {
-    height: 100px;
-    max-width: 120px;
+    height: 220px;
+    max-width: 190px;
+  }
+}
+
+/* A phone (owner, 7 Dec 2026: below 371 px the name ran over the picture): everything in one column, the name first. */
+@media (max-width: 760px) {
+  .bp-hero-compact .bp-report-hero-info.bp-summary-identity-grid,
+  .bp-hero-compact .bp-report-hero-info.bp-summary-identity-grid:not(:has(.bp-hero-picture)) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "battery"
+      "picture"
+      "fields"
+      "ids"
+      "cta";
+  }
+
+  .bp-hero-compact .bp-report-identity-panel--battery h1 {
+    font-size: clamp(1.5rem, 8vw, 2rem);
+  }
+
+  .bp-hero-compact .bp-hero-picture {
+    padding: 10px;
+  }
+
+  .bp-hero-compact .bp-hero-picture .bp-battery-image {
+    height: 140px;
+    max-width: 100%;
+  }
+
+  .bp-hero-compact .bp-hero-facts-panel,
+  .bp-hero-compact .bp-report-identity-panel--identifiers {
+    padding: 14px;
+  }
+
+  .bp-hero-compact .bp-hero-facts-panel .bp-report-hero-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+  }
+
+  .bp-hero-compact .bp-hero-facts-panel dd {
+    font-size: 0.92rem;
+  }
+
+  .bp-hero-compact .bp-id-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bp-hero-compact .bp-id-list .bp-id-value {
+    font-size: 0.86rem;
+  }
+
+  .bp-hero-compact .bp-qr-pop {
+    right: -6px;
   }
 
   .bp-hero-compact .bp-hero-ctas {
@@ -475,7 +732,6 @@ th .bp-status-help-words {
 [data-theme="dark"] .bp-status-help { background: #101f35; }
 [data-theme="dark"] .bp-test-tag { border-color: #b45309; background: transparent; color: #fcd34d; }
 [data-theme="dark"] .bp-test-note { color: #fcd34d; }
-[data-theme="dark"] .bp-hero-compact .bp-hero-picture { background: #e9eef5; }
 
 /* ==== Key figures (redesign R5, owner's item 4, decision 37) =========================================================
    The public values a reader wants first, as tiles, on the summary and on the detail page under the hero. */
@@ -564,3 +820,556 @@ th .bp-status-help-words {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* ---- One title look for the passport's cards (owner, 7 Dec 2026) --------------------------------------------------- */
+.bp-section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--bp-border);
+  color: #0a2850;
+  font-size: 1.02rem;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.bp-title-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: #eaf2ff;
+  color: #175cd3;
+}
+
+.bp-title-icon .bp-i {
+  width: 16px;
+  height: 16px;
+}
+
+/* A group's heading inside a card (owner, 7 Dec 2026: quieter than the green bar): small grey letters, a thin line after. */
+.bp-section-subtitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 28px 0 12px;
+  color: #475467;
+  font-size: 0.74rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.bp-section-subtitle::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--bp-border);
+}
+
+.bp-section-subtitle > .bp-count {
+  margin-left: -4px;
+  letter-spacing: 0;
+}
+
+/* Field labels in the passport's cards: small, grey, in normal letters. */
+.bp-hero-compact dt {
+  margin-bottom: 2px;
+  color: #667085;
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* ---- A calmer passport tab (owner, 7 Dec 2026): short values as tiles, documents as a group, long texts folding -------- */
+.bp-tab-origin {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -6px 0 0;
+  color: #667085;
+  font-size: 0.8rem;
+}
+
+.bp-tab-origin .bp-i {
+  width: 14px;
+  height: 14px;
+}
+
+.bp-tab-groups > .bp-tab-group:first-child > .bp-section-subtitle {
+  margin-top: 18px;
+}
+
+/* The plain grid the owner likes (7 Dec 2026), no boxes. A value's answer first, its other parts as small facts
+   ("Water", then "Fire class B"); a list as chips across the whole row. */
+.bp-field-grid.bp-tab-grid > div:has(> dd > .bp-chip-list) {
+  grid-column: 1 / -1;
+}
+
+.bp-tile-main {
+  display: block;
+}
+
+.bp-tile-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-top: 6px;
+}
+
+.bp-tile-main + .bp-tile-facts {
+  margin-top: 8px;
+}
+
+.bp-fact {
+  display: flex;
+  flex-direction: column;
+  color: #101828;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.bp-fact-label {
+  display: block;
+  color: #667085;
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.bp-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bp-chip-list > li {
+  padding: 3px 10px;
+  border: 1px solid #c7d7f0;
+  border-radius: 999px;
+  background: #fff;
+  color: #0a2850;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+/* Records as cards (the hazardous substances). */
+.bp-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 20px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #eef2f6;
+  color: #475467;
+  font-size: 0.75rem;
+}
+
+.bp-record-group {
+  scroll-margin-top: 96px;
+}
+
+.bp-record-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bp-record-card {
+  padding: 14px 16px;
+  border: 1px solid var(--bp-border);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.bp-record-title {
+  margin: 0 0 4px;
+  color: #0a2850;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.bp-record-fullname {
+  margin: -2px 0 6px;
+  color: #667085;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.bp-record-card > .bp-tile-facts {
+  margin: 6px 0 10px;
+}
+
+.bp-record-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0 0 8px;
+}
+
+.bp-code-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.bp-code-chips code {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #f2f4f7;
+  color: #344054;
+  font-size: 0.78rem;
+}
+
+.bp-record-where {
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed var(--bp-border);
+  color: #344054;
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+
+.bp-record-group.is-landed .bp-record-list {
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px rgba(42, 110, 207, 0.55);
+}
+
+/* Documents as one list, a row each (owner, 7 Dec 2026: the cards repeated their own title). */
+.bp-doc-list {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--bp-border);
+  border-radius: 8px;
+  background: #fff;
+  list-style: none;
+}
+
+.bp-doc-list > li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+  border-top: 1px solid var(--bp-border);
+}
+
+.bp-doc-list > li:first-child {
+  border-top: 0;
+}
+
+.bp-doc-list > li > .bp-i {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: #175cd3;
+}
+
+.bp-doc-list a {
+  color: #0a2850;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.bp-doc-list a:hover,
+.bp-doc-list a:focus-visible {
+  color: #175cd3;
+  text-decoration: underline;
+}
+
+.bp-doc-list .bp-doc-open {
+  width: 13px;
+  height: 13px;
+  margin-left: 6px;
+  color: #667085;
+  vertical-align: -1px;
+}
+
+.bp-doc-list .bp-doc-name {
+  display: block;
+  margin-bottom: 1px;
+  color: #667085;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.bp-fold-row {
+  margin-bottom: 8px;
+  border: 1px solid var(--bp-border);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.bp-fold-row > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  color: #0a2850;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.bp-fold-row > summary::-webkit-details-marker {
+  display: none;
+}
+
+.bp-fold-chevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: #667085;
+  transform: rotate(90deg);
+  transition: transform 0.15s;
+}
+
+.bp-fold-row[open] .bp-fold-chevron {
+  transform: rotate(-90deg);
+}
+
+.bp-fold-row[open] > summary {
+  border-bottom: 1px solid var(--bp-border);
+}
+
+.bp-fold-body {
+  max-width: 900px;
+  padding: 12px 16px 14px;
+  color: #101828;
+  line-height: 1.55;
+}
+
+@media (max-width: 760px) {
+  .bp-record-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Narrow phones (owner, 7 Dec 2026: below 360 px the header pushed the page sideways): the words "Battery Passport"
+   step aside so the account button stays on screen. */
+@media (max-width: 359px) {
+  .bp-topbar-product,
+  .bp-topbar-divider {
+    display: none;
+  }
+}
+
+[data-theme="dark"] .bp-section-subtitle { color: #94a3b8; }
+[data-theme="dark"] .bp-section-title,
+[data-theme="dark"] .bp-fold-row > summary,
+[data-theme="dark"] .bp-hero-compact .bp-hero-facts-panel dd { color: #e5edf7; }
+[data-theme="dark"] .bp-title-icon { background: #1e3a5f; color: #93c5fd; }
+[data-theme="dark"] .bp-tile-main,
+[data-theme="dark"] .bp-fact,
+[data-theme="dark"] .bp-record-title,
+[data-theme="dark"] .bp-doc-list a,
+[data-theme="dark"] .bp-chip-list > li { color: #e5edf7; }
+[data-theme="dark"] .bp-record-card,
+[data-theme="dark"] .bp-doc-list,
+[data-theme="dark"] .bp-chip-list > li { background: #0f1724; }
+[data-theme="dark"] .bp-code-chips code,
+[data-theme="dark"] .bp-count { background: #1e2a3b; color: #cbd5e1; }
+[data-theme="dark"] .bp-fold-row,
+[data-theme="dark"] .bp-hero-compact .bp-qr-pop,
+[data-theme="dark"] .bp-hero-compact .bp-qr-button { background: #0f1724; color: #e5edf7; }
+[data-theme="dark"] .bp-fold-body { color: #e5edf7; }
+[data-theme="dark"] .bp-hero-compact .bp-hero-picture { background: radial-gradient(ellipse at 50% 60%, #1f2a3a 0%, transparent 70%); }
+[data-theme="dark"] .bp-hero-compact .bp-hero-ctas .bp-report-hero-cta.is-secondary { background: transparent; color: #5eead4; }
+
+.bp-kf-head:has(.bp-section-title) {
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--bp-border);
+}
+
+.bp-kf-head .bp-section-title {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.bp-doc-list > li.is-landed,
+.bp-fold-row.is-landed { scroll-margin-top: 96px; box-shadow: 0 0 0 2px rgba(42, 110, 207, 0.55); }
+
+/* ---- The three fixed tabs in the plain look (owner, 7 Dec 2026: "in line with the plain layout of the other tabs"):
+   no boxes, thin lines only, labels as the grid's. ------------------------------------------------------------------- */
+.bp-tab-groups .bp-section-subtitle {
+  color: #667085;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+}
+
+.bp-fact-label {
+  margin-bottom: 2px;
+  color: var(--bp-muted);
+  font-size: 0.72rem;
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+.bp-fact {
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.bp-chip-list {
+  display: block;
+  margin: 0;
+}
+
+.bp-chip-list > li {
+  display: inline;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.bp-chip-list > li + li::before {
+  content: " · ";
+  color: var(--bp-muted);
+  font-weight: 400;
+}
+
+.bp-record-list {
+  gap: 22px 36px;
+}
+
+.bp-record-card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.bp-record-title {
+  font-size: 0.95rem;
+}
+
+.bp-code-chips {
+  gap: 2px 10px;
+}
+
+.bp-code-chips code {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 0.84rem;
+}
+
+.bp-record-where {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.bp-doc-list {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.bp-doc-list > li {
+  padding: 7px 0;
+  border-top: 0;
+}
+
+.bp-fold-row {
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--bp-border);
+  border-radius: 0;
+  background: none;
+}
+
+.bp-fold-row > summary {
+  padding: 10px 0;
+}
+
+.bp-fold-row[open] > summary {
+  border-bottom: 0;
+}
+
+.bp-fold-body {
+  padding: 0 0 12px;
+}
+
+[data-theme="dark"] .bp-record-card,
+[data-theme="dark"] .bp-doc-list,
+[data-theme="dark"] .bp-fold-row,
+[data-theme="dark"] .bp-chip-list > li,
+[data-theme="dark"] .bp-code-chips code { background: none; }
+
+/* The label's symbols with their meaning (owner, 7 Dec 2026), plain like the grid: no boxes. */
+.bp-symbol-group {
+  margin: 4px 0 10px;
+  color: var(--bp-muted);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+}
+
+.bp-symbol-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 16px 28px;
+  margin: 0 0 22px;
+  padding: 0;
+  list-style: none;
+}
+
+.bp-symbol-grid > li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.bp-symbol-grid img {
+  flex: none;
+  width: 56px;
+  height: 48px;
+  object-fit: contain;
+}
+
+.bp-symbol-grid strong {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.bp-symbol-grid small {
+  display: block;
+  margin-top: 1px;
+  color: #475467;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+@media (max-width: 760px) {
+  .bp-symbol-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+[data-theme="dark"] .bp-symbol-grid img {
+  padding: 2px;
+  border-radius: 4px;
+  background: #fff;
+}
+
+[data-theme="dark"] .bp-symbol-grid small { color: #cbd5e1; }
