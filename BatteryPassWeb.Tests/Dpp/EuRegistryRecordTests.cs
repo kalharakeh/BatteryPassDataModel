@@ -52,20 +52,20 @@ public sealed class EuRegistryRecordTests(MongoFixture mongo)
         var rig = await PublicationTesting.PublishedRigAsync(mongo);
         var pages = BatteryTesting.Pages(rig);
 
-        Assert.Null(await pages.RecordRegistryAsync("team@example.com", rig.PackId, "2026-11-02", " EU-REG-0001 "));
-        Assert.Null(await pages.RecordRegistryAsync("other@example.com", rig.PackId, "2026-11-03", "EU-REG-0002"));
+        Assert.Null(await pages.RecordRegistryAsync("team@example.com", rig.PackId, "2026-11-02", " https://registry.example/ids/0001 "));
+        Assert.Null(await pages.RecordRegistryAsync("other@example.com", rig.PackId, "2026-11-03", "https://registry.example/ids/0002"));
 
         var record = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Registry!;
-        Assert.Equal(("2026-11-03", "EU-REG-0002", "other@example.com"), (record.RegisteredOn, record.RegistrationId, record.RecordedBy));
+        Assert.Equal(("2026-11-03", "https://registry.example/ids/0002", "other@example.com"), (record.RegisteredOn, record.RegistrationId, record.RecordedBy));
         var page = (await pages.BatteryAsync(rig.PackId))!;
-        Assert.Equal("EU-REG-0002", page.Registry!.Record!.RegistrationId);
+        Assert.Equal("https://registry.example/ids/0002", page.Registry!.Record!.RegistrationId);
         Assert.Contains(page.Sections, section => section is { Id: "registry", Hint: "Registered" });
         var entries = await rig.Context.Database!.GetCollection<BsonDocument>("applicationAuditEvents")
             .Find(Builders<BsonDocument>.Filter.Eq("eventType", BatteryPages.RegistryRecordedEvent)).SortBy(entry => entry["_id"]).ToListAsync();
         Assert.Equal(2, entries.Count);
         Assert.True(entries[0]["metadata"]["before"].IsBsonNull);
-        Assert.Equal("EU-REG-0001", entries[1]["metadata"]["before"]["registrationId"].AsString);
-        Assert.Contains("was 2026-11-02, ID EU-REG-0001", entries[1]["message"].AsString, StringComparison.Ordinal);
+        Assert.Equal("https://registry.example/ids/0001", entries[1]["metadata"]["before"]["registrationId"].AsString);
+        Assert.Contains("was 2026-11-02, ID https://registry.example/ids/0001", entries[1]["message"].AsString, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -87,7 +87,7 @@ public sealed class EuRegistryRecordTests(MongoFixture mongo)
         var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
         var before = (await SigningTesting.Passports(rig.Store).CurrentAsync(rig.PackId))!.Passport.ToJsonString();
 
-        await BatteryTesting.Pages(rig).RecordRegistryAsync("team@example.com", rig.PackId, "2026-11-02", "EU-REG-SECRET-7");
+        await BatteryTesting.Pages(rig).RecordRegistryAsync("team@example.com", rig.PackId, "2026-11-02", "https://registry.example/ids/SECRET-7");
 
         var pack = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!;
         Assert.Null(pack.ChangesWaitingSinceUtc); // nothing waits to be published
@@ -95,15 +95,15 @@ public sealed class EuRegistryRecordTests(MongoFixture mongo)
         Assert.Equal(before, (await SigningTesting.Passports(rig.Store).CurrentAsync(rig.PackId))!.Passport.ToJsonString());
         Assert.Equal(0, (await rig.Publication.ReconcileAsync("check-test")).Marked); // the hourly check sees no difference
         var detail = await PassportPagesTests.Pages(rig).DetailAsync(Reader.With("msa@example.com", ReaderRole.MarketSurveillance), PassportPagesTests.Identifier(rig));
-        Assert.DoesNotContain("EU-REG-SECRET-7", System.Text.Json.JsonSerializer.Serialize(detail!.Audiences.SelectMany(section => section.Values).Select(value => value.Lines)), StringComparison.Ordinal);
-        Assert.DoesNotContain("EU-REG-SECRET-7", detail.PublicData!.ToJsonString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("https://registry.example/ids/SECRET-7", System.Text.Json.JsonSerializer.Serialize(detail!.Audiences.SelectMany(section => section.Values).Select(value => value.Lines)), StringComparison.Ordinal);
+        Assert.DoesNotContain("https://registry.example/ids/SECRET-7", detail.PublicData!.ToJsonString(), StringComparison.Ordinal);
         var clusterPage = await ClusterBatteryPagesTests.Pages(rig).BatteryAsync(BatteryPassWeb.Dpp.Editing.ChangeSender.ClusterAdmin("north@example.com", BatteryTesting.North), rig.PackId);
         Assert.NotNull(clusterPage);
         Assert.DoesNotContain("Model.Pack.Registry", File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "ClusterAdmin", "Battery.cshtml")), StringComparison.Ordinal); // the cluster admin's page never shows it
     }
 
     [Fact]
-    public async Task TheList_ShouldCountAndNarrowToTheUnrecorded_AndTheCsvShouldHaveThem()
+    public async Task TheList_ShouldCountAndNarrowToTheUnrecorded_AndTheFileShouldHaveThem()
     {
         var rig = await PublicationTesting.PublishedRigAsync(mongo);
         var pages = BatteryTesting.Pages(rig);
@@ -112,44 +112,30 @@ public sealed class EuRegistryRecordTests(MongoFixture mongo)
         var missing = await pages.TeamListAsync(null, onlyNotInTheRegistry: true);
         Assert.Equal(1, all.NotInTheRegistry);
         Assert.Equal([rig.PackId], missing.Rows.Select(row => row.PackId));
-        var line = Assert.Single(await pages.NotInTheRegistryAsync());
-        Assert.Equal(PassportPagesTests.Identifier(rig), line.BatteryId);
-        Assert.EndsWith(Uri.EscapeDataString(PassportPagesTests.Identifier(rig)).Replace("%3A", ":", StringComparison.Ordinal).Split('/')[^1], line.PassportAddress.Split('/')[^1], StringComparison.OrdinalIgnoreCase);
-        Assert.NotEqual(string.Empty, line.ModelIdentifier);
-        Assert.NotEqual(string.Empty, line.OperatorIdentifier);
-        Assert.NotEqual(string.Empty, line.FacilityIdentifier);
-        Assert.Equal(DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)[..4], line.PublicationDate[..4]);
+        // The seed battery's ID (urn:test:…) isn't an https address, so no file can hold it: counted, not listed (R4a).
+        var batch = await pages.RegistrationItemsAsync();
+        Assert.Empty(batch.Items);
+        Assert.Equal(1, batch.Skipped);
+        Assert.Equal((0, 1), (all.RegistrationFiles, all.RegistrationSkipped));
 
-        var csv = BatteryPages.RegistryCsv([line]).Split("\r\n");
-        Assert.Equal("Battery ID,Passport address,Model identifier (#10),Operator identifier (#7),Facility identifier (#12),Publication date", csv[0]);
-        Assert.StartsWith($"\"{line.BatteryId}\",", csv[1], StringComparison.Ordinal);
-
-        await pages.RecordRegistryAsync("team@example.com", rig.PackId, "2026-11-02", "EU-1");
+        await pages.RecordRegistryAsync("team@example.com", rig.PackId, "2026-11-02", "https://registry.example/ids/1");
         Assert.Equal(0, (await pages.TeamListAsync(null)).NotInTheRegistry);
         Assert.Empty((await pages.TeamListAsync(null, onlyNotInTheRegistry: true)).Rows);
-        Assert.Empty(await pages.NotInTheRegistryAsync());
+        var after = await pages.RegistrationItemsAsync();
+        Assert.Equal((0, 0), (after.Items.Count, after.Skipped));
     }
 
     [Fact]
-    public void TheCsv_ShouldQuoteFields_AndKeepAFormulaAsText()
-    {
-        var csv = BatteryPages.RegistryCsv([new RegistryLine("=HYPERLINK(\"x\")", "https://a.example/dpp/1", "M,1", "-7", "+12", "2026-11-02")]);
-
-        Assert.Equal("\"'=HYPERLINK(\"\"x\"\")\",\"https://a.example/dpp/1\",\"M,1\",\"'-7\",\"'+12\",\"2026-11-02\"", csv.Split("\r\n")[1]);
-    }
-
-    [Fact]
-    public async Task TheController_ShouldSaveAndSayIt_AndTheCsvShouldBeTheTeamsDownload()
+    public async Task TheController_ShouldSaveAndSayIt_AndTheFileShouldBeTheTeamsDownload()
     {
         var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
         var controller = BatteriesControllerTests.Controller(rig, new Dictionary<string, string>());
 
-        var saved = Assert.IsType<RedirectResult>(await controller.RecordRegistry(rig.PackId, "2026-11-02", "EU-9", CancellationToken.None));
-        var file = Assert.IsType<FileContentResult>(await BatteriesControllerTests.Controller(rig, new Dictionary<string, string>()).RegistryCsv(TimeProvider.System, CancellationToken.None));
+        var saved = Assert.IsType<RedirectResult>(await controller.RecordRegistry(rig.PackId, "2026-11-02", "https://registry.example/ids/9", CancellationToken.None));
+        var none = Assert.IsType<RedirectResult>(await BatteriesControllerTests.Controller(rig, new Dictionary<string, string>()).RegistrationFile(TimeProvider.System, CancellationToken.None));
 
         Assert.Equal($"/admin/batteries/{rig.PackId}?section=registry", saved.Url);
-        Assert.Equal("text/csv; charset=utf-8", file.ContentType);
-        Assert.Equal(2, System.Text.Encoding.UTF8.GetString(file.FileContents).Split("\r\n").Length); // the header and an empty last line: none left
+        Assert.Equal("/admin/batteries", none.Url); // nothing left to register
         Assert.Equal("AdminOnly", typeof(BatteriesController).GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), false).Cast<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>().Single().Policy);
     }
 }

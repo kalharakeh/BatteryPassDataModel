@@ -33,7 +33,7 @@
         </p>
     }
 
-    @* Finding R02: the published real batteries the team hasn't recorded in the EU registry yet, and their CSV. *@
+    @* Finding R02 and R4a: the published real batteries the team hasn't recorded in the EU registry yet, and the EU's upload file for them. *@
     @if (Model.NotInTheRegistry > 0 || Model.OnlyNotInTheRegistry)
     {
         <p class="bp-help-text mt-3 mb-0" data-registry-line>
@@ -46,9 +46,18 @@
             {
                 <a href="/admin/batteries?registry=missing">@Words.Count(Model.NotInTheRegistry, "published battery is", "published batteries are") not yet in the EU registry</a>
             }
-            @if (Model.NotInTheRegistry > 0)
+            @if (Model.RegistrationFiles == 1)
             {
-                <text> · </text><a href="/admin/batteries/registry.csv" download>Download them as CSV</a>
+                <text> · </text><a href="/admin/batteries/registration-file" download>Download the EU upload file</a>
+            }
+            else if (Model.RegistrationFiles > 1)
+            {
+                <text> · </text><a href="/admin/batteries/registration-file" download>Download the EU upload files</a>
+                <text>(a zip with @Model.RegistrationFiles files of up to 50, in order)</text>
+            }
+            @if (Model.RegistrationSkipped > 0)
+            {
+                <br /><span data-registration-skipped>@Words.Count(Model.RegistrationSkipped, "battery", "batteries") can't go in the file: the battery ID isn't a web address starting with https://.</span>
             }
         </p>
     }

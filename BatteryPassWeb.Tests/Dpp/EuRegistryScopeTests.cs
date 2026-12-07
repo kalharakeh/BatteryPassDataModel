@@ -6,7 +6,7 @@ using BatteryPassWeb.Services;
 namespace BatteryPassWeb.Tests.Dpp;
 
 /// <summary>
-/// Finding R02, round two: one condition for the EU registry section, the list's count and the CSV (an active passport,
+/// Finding R02, round two: one condition for the EU registry section, the list's count and the file (an active passport,
 /// outside the demo), and the app's clock for the record's day.
 /// </summary>
 [Collection(MongoCollection.Name)]
@@ -19,9 +19,10 @@ public sealed class EuRegistryScopeTests(MongoFixture mongo)
         Assert.Null(await PassportMarkTests.Service(rig).MarkInvalidAsync(PublicationTesting.Team, rig.PackId, "Declared values don't match"));
         var pages = BatteryTesting.Pages(rig);
 
-        Assert.Null((await pages.BatteryAsync(rig.PackId))!.Registry); // published once, but not active: like the count and the CSV
+        Assert.Null((await pages.BatteryAsync(rig.PackId))!.Registry); // published once, but not active: like the count and the file
         Assert.Equal(0, (await pages.TeamListAsync(null)).NotInTheRegistry);
-        Assert.Empty(await pages.NotInTheRegistryAsync());
+        var batch = await pages.RegistrationItemsAsync();
+        Assert.Equal((0, 0), (batch.Items.Count, batch.Skipped)); // not even counted as skipped
         Assert.Equal("Only a battery with an active passport, outside the demo, is recorded in the EU registry.", await pages.RecordRegistryAsync("team@example.com", rig.PackId, "2026-10-01", "EU-1"));
     }
 

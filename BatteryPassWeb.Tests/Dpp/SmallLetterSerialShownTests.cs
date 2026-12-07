@@ -10,7 +10,7 @@ namespace BatteryPassWeb.Tests.Dpp;
 
 /// <summary>
 /// Decision 80, what people read: the serial number is kept and shown as it was released, small s included, in the
-/// passport (#11), the lists, the Excel export and the registry's CSV, and the IDs carry it the same way.
+/// passport (#11), the lists, the Excel export and the EU registration file, and the IDs carry it the same way.
 /// </summary>
 [Collection(MongoCollection.Name)]
 public sealed class SmallLetterSerialShownTests(MongoFixture mongo)
@@ -43,10 +43,10 @@ public sealed class SmallLetterSerialShownTests(MongoFixture mongo)
         Assert.Contains($"{Base}/25S/{Item}", cells);
         Assert.DoesNotContain("VPC8C05S-00001", cells);
 
-        // The CSV for the EU registry names the battery by its ID, in its one form.
-        var csv = BatteryPages.RegistryCsv(await rig.Services.GetRequiredService<BatteryPages>().NotInTheRegistryAsync());
-        Assert.Contains($"{Base}/25S/{Item}", csv, StringComparison.Ordinal);
-        Assert.DoesNotContain("VPC8C05S", csv, StringComparison.Ordinal);
+        // The EU's registration file names the battery by its ID, in its one form.
+        var file = EuRegistrationFile.Json((await rig.Services.GetRequiredService<BatteryPages>().RegistrationItemsAsync()).Items);
+        Assert.Contains($"{Base}/25S/{Item}", file, StringComparison.Ordinal);
+        Assert.DoesNotContain("VPC8C05S", file, StringComparison.Ordinal);
     }
 
     [Fact]

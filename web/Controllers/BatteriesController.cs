@@ -43,16 +43,26 @@ public sealed class BatteriesController(BatteryPages pages, DocumentService docu
         View(await pages.TeamListAsync(q, cancellationToken, onlyNotInTheRegistry: registry == "missing")); // one row per battery (redesign R5), and the waiting changes (round two, A2)
 
     /// <summary>
-    /// The published real batteries not recorded in the EU registry yet, as CSV for typing into the Registry (finding
-    /// R02). The app's own data, for the team only; it claims nothing about the Registry's own format.
+    /// The EU's registration file for the published real batteries not recorded in the EU registry yet (R4a, never a test
+    /// battery): one JSON file for up to 50, a zip with a file per 50 for more. The team uploads it on the EU's website;
+    /// the app sends nothing. The team only.
     /// </summary>
-    [HttpGet("registry.csv")]
-    public async Task<IActionResult> RegistryCsv([FromServices] TimeProvider clock, CancellationToken cancellationToken)
+    [HttpGet("registration-file")]
+    public async Task<IActionResult> RegistrationFile([FromServices] TimeProvider clock, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        var csv = BatteryPages.RegistryCsv(await pages.NotInTheRegistryAsync(cancellationToken));
+        var items = (await pages.RegistrationItemsAsync(cancellationToken)).Items;
+        if (items.Count == 0)
+        {
+            TempData[ProductDataController.StatusKey] = EuRegistrationFile.NothingToRegister;
+            return Redirect("/admin/batteries");
+        }
+
+        var day = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
         Response.Headers.CacheControl = "private, no-store";
-        return File(System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv)).ToArray(), "text/csv; charset=utf-8", $"not-in-the-eu-registry-{clock.GetUtcNow():yyyy-MM-dd}.csv");
+        return items.Count <= EuRegistrationFile.ItemsPerFile
+            ? File(new System.Text.UTF8Encoding(false).GetBytes(EuRegistrationFile.Json(items)), "application/json; charset=utf-8", EuRegistrationFile.FileName(day))
+            : File(EuRegistrationFile.Zip(items, day), "application/zip", EuRegistrationFile.ZipName(day));
     }
 
     /// <summary>

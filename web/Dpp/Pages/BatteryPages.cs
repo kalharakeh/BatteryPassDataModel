@@ -67,13 +67,16 @@ public sealed record BatteriesPage(IReadOnlyList<BatteryRow> Rows, string Query,
 
     /// <summary>The list shows only those batteries ("?registry=missing").</summary>
     public bool OnlyNotInTheRegistry { get; init; }
+
+    /// <summary>The team's list only: how many files the EU upload takes for those batteries (50 each; none when no battery can go in one).</summary>
+    public int RegistrationFiles { get; init; }
+
+    /// <summary>The team's list only: how many of them can't go in the file because their battery ID isn't an https address.</summary>
+    public int RegistrationSkipped { get; init; }
 }
 
 /// <summary>The "EU registry" section of a published real battery's page (finding R02): the record, and where the form posts.</summary>
 public sealed record RegistryCardView(string Action, RegistryRecord? Record, string Today);
-
-/// <summary>One line of the CSV for typing into the EU's DPP Registry (finding R02).</summary>
-public sealed record RegistryLine(string BatteryId, string PassportAddress, string ModelIdentifier, string OperatorIdentifier, string FacilityIdentifier, string PublicationDate);
 
 /// <summary>A batch a new battery can be made in, named by its family, model, year and site.</summary>
 public sealed record BatchChoice(string BatchId, string FamilyName, string ModelName, int Year, string SiteName)
@@ -432,6 +435,7 @@ public sealed class BatteryPages(
     {
         var (rows, versions) = await RowsAsync(cancellationToken);
         var page = OnePerBatteryPage(rows, versions, query, row => !onlyNotInTheRegistry || row.NotInTheRegistry, matchClusters: true);
+        var registration = RegistrationOf(rows);
         // Every marked battery, not one row per battery: a predecessor still active while its successor is a draft is
         // named too (round four, 5).
         return page with
@@ -439,37 +443,37 @@ public sealed class BatteryPages(
             Waiting = Sorted(rows.Where(row => row.ChangesWaiting)),
             NotInTheRegistry = rows.Count(row => row.NotInTheRegistry),
             OnlyNotInTheRegistry = onlyNotInTheRegistry,
+            RegistrationFiles = EuRegistrationFile.Split(registration.Items).Count,
+            RegistrationSkipped = registration.Skipped,
         };
     }
 
     /// <summary>
-    /// The published real batteries not recorded in the EU registry yet, as lines for typing into the Registry (finding
-    /// R02): battery ID, passport address, model identifier (#10), operator identifier (#7), facility identifier (#12),
-    /// all as the active version published them, and the day the battery's first version was published.
+    /// The batteries for the EU's registration file (R4a): the published real batteries not recorded in the EU registry
+    /// yet (<see cref="BatteryRow.NotInTheRegistry"/>, so never a test battery), sorted as the lists are, each with its
+    /// UPI, model and batch as the active version published them. Those whose UPI isn't an https address are counted, not listed.
     /// </summary>
-    public async Task<IReadOnlyList<RegistryLine>> NotInTheRegistryAsync(CancellationToken cancellationToken = default)
+    public async Task<RegistrationBatch> RegistrationItemsAsync(CancellationToken cancellationToken = default) =>
+        RegistrationOf((await RowsAsync(cancellationToken)).Rows);
+
+    private static RegistrationBatch RegistrationOf(IEnumerable<BatteryRow> rows)
     {
-        var (rows, versions) = await RowsAsync(cancellationToken);
-        return Sorted(rows.Where(row => row.NotInTheRegistry))
-            .Select(row => new RegistryLine(
-                row.Identifier,
-                links.IsConfigured ? links.PassportUrl(row.Identifier) : string.Empty,
-                Published(row.Active!, 10),
-                Published(row.Active!, 7),
-                Published(row.Active!, 12),
-                versions[row.PackId].MinBy(version => version.Number)!.PublishedAtUtc.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)))
-            .ToArray();
-
-        static string Published(PassportVersion version, int number)
+        var items = new List<RegistrationItem>();
+        var skipped = 0;
+        foreach (var row in Sorted(rows.Where(row => row.NotInTheRegistry)))
         {
-            JsonNode? node = version.StaticCore;
-            foreach (var part in AttributeCatalog.ByNumber(number).Path.Split('.'))
+            var item = EuRegistrationFile.ItemOf(row.Active!.StaticCore);
+            if (item is null)
             {
-                node = node is JsonObject json ? json[part] : null;
+                skipped++; // its battery ID isn't an https address: the EU would refuse the whole file
             }
-
-            return node is JsonValue value && value.TryGetValue<string>(out var text) ? text : node?.ToJsonString() ?? string.Empty;
+            else if (!Identifiers.IdentifierForms.IsTest(item.UniqueProductIdentifier)) // the ID as published, as well as the battery's own
+            {
+                items.Add(item);
+            }
         }
+
+        return new RegistrationBatch(items, skipped);
     }
 
     /// <summary>
@@ -530,28 +534,6 @@ public sealed class BatteryPages(
             batteryId: Text(pack, "uniqueProductIdentifier") ?? string.Empty,
             cancellationToken: CancellationToken.None);
         return null;
-    }
-
-    /// <summary>The CSV of <see cref="NotInTheRegistryAsync"/>: a header line, commas, every field quoted, a field that a
-    /// spreadsheet would read as a formula kept as text.</summary>
-    public static string RegistryCsv(IEnumerable<RegistryLine> lines)
-    {
-        ArgumentNullException.ThrowIfNull(lines);
-        static string Field(string text)
-        {
-            var safe = text.Length > 0 && "=+-@\t\r".Contains(text[0]) ? "'" + text : text;
-            return $"\"{safe.Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
-        }
-
-        var csv = new System.Text.StringBuilder();
-        csv.Append("Battery ID,Passport address,Model identifier (#10),Operator identifier (#7),Facility identifier (#12),Publication date\r\n");
-        foreach (var line in lines)
-        {
-            csv.Append(string.Join(',', new[] { line.BatteryId, line.PassportAddress, line.ModelIdentifier, line.OperatorIdentifier, line.FacilityIdentifier, line.PublicationDate }.Select(Field)));
-            csv.Append("\r\n");
-        }
-
-        return csv.ToString();
     }
 
     /// <summary>
