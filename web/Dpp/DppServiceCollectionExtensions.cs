@@ -63,6 +63,7 @@ public static class DppServiceCollectionExtensions
         services.AddSingleton<LiveTrends>();
         services.AddSingleton<BatteryPages>();
         services.AddSingleton<ClusterBatteryPages>();
+        _ = GuestAccess.Zone; // review N5: a server without Stockholm's zone fails here, at start, not on a guest's first read
         services.AddSingleton<GuestGrants>(); // guest access to named batteries until an end date (R13)
         services.AddSingleton<GuestPages>();
         services.AddSingleton<DppReaders>();

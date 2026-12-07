@@ -23,6 +23,9 @@ public static class GuestAccess
     /// <summary>The longest a grant may run, from today (the manager's assumption: one year).</summary>
     public const int MaxMonths = 12;
 
+    /// <summary>The most batteries one grant names (review S3); more is refused with a plain message.</summary>
+    public const int MaxBatteries = 200;
+
     public const string EndDateTooSoon = "Choose an end date from tomorrow on.";
     public const string EndDateTooFar = "Choose an end date at most a year ahead.";
 
@@ -103,6 +106,7 @@ public static class GuestAccess
             }
         }
 
-        return TimeZoneInfo.Local;
+        // Review N5: never the server's own zone in silence; the app doesn't start (the zone is read in AddDpp).
+        throw new InvalidOperationException("The Europe/Stockholm time zone isn't on this server, and guest access ends at midnight in Stockholm.");
     }
 }

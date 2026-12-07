@@ -25,6 +25,31 @@ public sealed class GuestAccessTests
                 new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal) { [Model] = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { cluster } }),
         };
 
+    [Theory]
+    [InlineData(ReaderRole.MarketSurveillance)]
+    [InlineData(ReaderRole.NotifiedBody)]
+    [InlineData(ReaderRole.Commission)]
+    [InlineData(ReaderRole.LiRepair)]
+    [InlineData(ReaderRole.LiRecycling)]
+    [InlineData(ReaderRole.LiTreatment)]
+    public void AReaderOfEveryPublishedBattery_ShouldNotGetTheCustomerColumnByBeingAGuest(ReaderRole role)
+    {
+        // Review S1: being a guest of one customer shows a guest-only reader that customer, not every battery's customer.
+        Assert.False(BatteryPassWeb.Dpp.Pages.RegistryList.ShowsClusters(Guest() with { Roles = new HashSet<ReaderRole> { role } }));
+        Assert.True(BatteryPassWeb.Dpp.Pages.RegistryList.ShowsClusters(Guest()));
+    }
+
+    [Fact]
+    public void TheZone_ShouldBeStockholmsAndNeverTheServersOwn()
+    {
+        // Review N5: no silent fall-back to the server's zone; the zone is read when the services are added (at start).
+        Assert.Contains(GuestAccess.Zone.Id, new[] { "Europe/Stockholm", "W. Europe Standard Time" });
+        var source = File.ReadAllText(DppTestFiles.RepoFile("web", "Dpp", "Access", "GuestAccess.cs"));
+        Assert.DoesNotContain("TimeZoneInfo.Local", source, StringComparison.Ordinal);
+        var wiring = File.ReadAllText(DppTestFiles.RepoFile("web", "Dpp", "DppServiceCollectionExtensions.cs"));
+        Assert.Contains("GuestAccess.Zone", wiring, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void OnANamedBattery_AGuestShouldReadAsItsClusterUser()
     {

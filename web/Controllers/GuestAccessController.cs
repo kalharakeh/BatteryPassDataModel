@@ -30,6 +30,8 @@ public sealed class GuestAccessController(
     public const string GrantedNew = "Guest access given. They get an e-mail with a one-time password that works for 7 days.";
     public const string GrantedExisting = "Guest access given. This person already has an account, so no e-mail is sent; their name and password stay as they are.";
     public const string NoEndDate = "Choose the last day of access.";
+    public static readonly string TooManyBatteries = $"Choose at most {GuestAccess.MaxBatteries} batteries for one guest.";
+
     public const string NoBatteries = "Choose at least one battery.";
     public const string NotTheCustomersBattery = "Choose batteries of the chosen customer.";
     public const string AlreadyAGuest = "This person already has guest access to this customer. Change it in the Guests list.";
@@ -122,12 +124,20 @@ public sealed class GuestAccessController(
             return Refuse(addressProblem);
         }
 
-        // A new address gets an account of its own, with no customer and no role; an existing one is left as it is.
+        // Review S2: a new account asks the same rights as "Add user" (an address with memberships elsewhere is refused).
+        if (account is null && (await access.RightsOverAccountAsync(User, email, cancellationToken)).Refusal is { } refusal)
+        {
+            return Refuse(refusal);
+        }
+
+        // A new address gets an account of its own, with no customer and no role; an existing one is left as it is. Either
+        // way the account is tied to this customer first (review B1), so no other customer's admin may take it over.
         var name = Text("name", email);
         var made = account is null
-            && await clusters.CreateAccountInClusterAsync(email, name, string.Empty, cluster, cancellationToken, isDemo: sender.DemoOnly);
+            && await clusters.CreateGuestAccountAsync(email, name, cluster, madeByTheCustomersAdmin: !AccessControlService.IsAdmin(User), sender.DemoOnly, cancellationToken);
+        await clusters.MarkGuestOfAsync(email, cluster, cancellationToken);
         account ??= await clusters.GetUserByEmailAsync(email, cancellationToken);
-        await grants.AddAsync(
+        var added = await grants.AddAsync(
             new GuestGrant
             {
                 ClusterId = cluster,
@@ -141,6 +151,10 @@ public sealed class GuestAccessController(
             },
             sender.Who,
             cancellationToken);
+        if (!added)
+        {
+            return Refuse(AlreadyAGuest); // two saves at once: the database keeps one open grant per person and customer
+        }
 
         if (!made)
         {
@@ -178,7 +192,8 @@ public sealed class GuestAccessController(
             return Refuse(NoEndDate);
         }
 
-        if (GuestAccess.EndDateProblem(endDate, grants.Now) is { } dateProblem)
+        // Review N1: the date rule only for a new date; an unchanged one stays, even on its last day.
+        if (endDate != grant.End && GuestAccess.EndDateProblem(endDate, grants.Now) is { } dateProblem)
         {
             return Refuse(dateProblem);
         }
@@ -232,6 +247,13 @@ public sealed class GuestAccessController(
             return Refuse(Invitations.NoOpenInvitation);
         }
 
+        // Review S2: a new one-time password asks the same rights as "Send a new invitation" on the users list.
+        var rights = await access.RightsOverAccountAsync(User, grant.Email, cancellationToken);
+        if (rights.Refusal is not null || !rights.MayChangeNameAndPassword)
+        {
+            return Refuse(rights.Refusal ?? AccessControlService.CantChangeThisAccount);
+        }
+
         var packs = new List<BatteryPack>();
         foreach (var packId in grant.PackIds)
         {
@@ -278,6 +300,11 @@ public sealed class GuestAccessController(
         if (ids.Length == 0)
         {
             return ([], NoBatteries);
+        }
+
+        if (ids.Length > GuestAccess.MaxBatteries)
+        {
+            return ([], TooManyBatteries);
         }
 
         var packs = new List<BatteryPack>();

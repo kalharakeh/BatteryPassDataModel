@@ -53,6 +53,12 @@ public sealed class GuestGrant
     /// <summary>The grant made the guest's account (and sent G5's invitation); false for an existing account.</summary>
     public bool MadeAccount { get; init; }
 
+    /// <summary>
+    /// True until it ends early or its expiry is noticed (review N3): the database holds one such grant per person and
+    /// customer (<see cref="GuestGrants.OpenIndex"/>).
+    /// </summary>
+    public bool Running { get; set; } = true;
+
     [BsonIgnore]
     public DateOnly End => DateOnly.ParseExact(EndDate, "yyyy-MM-dd", CultureInfo.InvariantCulture);
 }
@@ -71,6 +77,25 @@ public sealed class GuestGrants(MongoContext context, DppStore store, Applicatio
     public const string ExpiredEvent = "guest.access.expired";
 
     public const string InvitedWords = "Invited, not logged in yet";
+
+    /// <summary>The unique index that keeps one running grant per person and customer (review N3).</summary>
+    public const string OpenIndex = "guest_one_open_grant";
+
+    /// <summary>
+    /// The grants' indexes (review S3), made at every start with the store's (<see cref="DppStore.EnsureIndexesAsync"/>): the
+    /// per-request lookup by address, the customer's list, the hand-over's pull by battery, and one open grant per person
+    /// and customer.
+    /// </summary>
+    public static Task EnsureIndexesAsync(IMongoDatabase database, CancellationToken cancellationToken = default) =>
+        database.GetCollection<GuestGrant>(Collection).Indexes.CreateManyAsync(
+        [
+            new CreateIndexModel<GuestGrant>(Builders<GuestGrant>.IndexKeys.Ascending(grant => grant.Email).Ascending(grant => grant.EndedAt), new CreateIndexOptions { Name = "guest_by_email" }),
+            new CreateIndexModel<GuestGrant>(Builders<GuestGrant>.IndexKeys.Ascending(grant => grant.ClusterId), new CreateIndexOptions { Name = "guest_by_customer" }),
+            new CreateIndexModel<GuestGrant>(Builders<GuestGrant>.IndexKeys.Ascending(grant => grant.PackIds), new CreateIndexOptions { Name = "guest_by_battery" }),
+            new CreateIndexModel<GuestGrant>(
+                Builders<GuestGrant>.IndexKeys.Ascending(grant => grant.Email).Ascending(grant => grant.ClusterId),
+                new CreateIndexOptions<GuestGrant> { Name = OpenIndex, Unique = true, PartialFilterExpression = Builders<GuestGrant>.Filter.Eq(grant => grant.Running, true) }),
+        ], cancellationToken);
 
     private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-GB");
 
@@ -96,8 +121,15 @@ public sealed class GuestGrants(MongoContext context, DppStore store, Applicatio
             return null;
         }
 
+        // Review S3: only grants whose last day hasn't passed ("yyyy-MM-dd" sorts as a date), and any past one not yet
+        // noticed, so that its expiry is still logged once; each is noticed here and then left out.
         var normalized = ClusterRepository.NormalizeEmail(email);
-        var found = await grants.Find(grant => grant.Email == normalized && grant.EndedAt == null).ToListAsync(cancellationToken);
+        var filter = Builders<GuestGrant>.Filter;
+        var found = await grants.Find(filter.And(
+                filter.Eq(grant => grant.Email, normalized),
+                filter.Eq(grant => grant.EndedAt, null),
+                filter.Or(filter.Gte(grant => grant.EndDate, TodayText()), filter.Eq(grant => grant.ExpiryNoticedAt, null))))
+            .ToListAsync(cancellationToken);
         var packs = new Dictionary<string, string>(StringComparer.Ordinal);
         var batches = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         var models = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
@@ -182,18 +214,41 @@ public sealed class GuestGrants(MongoContext context, DppStore store, Applicatio
         return found.FirstOrDefault(IsOpen);
     }
 
-    /// <summary>Stores a new grant, with its audit line.</summary>
-    public async Task AddAsync(GuestGrant grant, string who, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Stores a new grant, with its audit line. False when the person already has a running grant on the customer: the
+    /// database keeps one (review N3). An earlier one past its last day is noticed as expired first, so it doesn't count.
+    /// </summary>
+    public async Task<bool> AddAsync(GuestGrant grant, string who, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(grant);
         if (Grants is not { } grants)
         {
-            return;
+            return false;
+        }
+
+        var email = grant.Email;
+        var cluster = grant.ClusterId;
+        foreach (var running in await grants.Find(stored => stored.Email == email && stored.ClusterId == cluster && stored.Running).ToListAsync(cancellationToken))
+        {
+            if (!IsOpen(running))
+            {
+                await NoticeExpiredAsync(running, cancellationToken);
+            }
         }
 
         grant.GrantedAt = clock.GetUtcNow().UtcDateTime;
-        await grants.InsertOneAsync(grant, cancellationToken: cancellationToken);
+        grant.Running = true;
+        try
+        {
+            await grants.InsertOneAsync(grant, cancellationToken: cancellationToken);
+        }
+        catch (MongoWriteException exception) when (exception.WriteError.Category == ServerErrorCategory.DuplicateKey)
+        {
+            return false;
+        }
+
         await LogAsync(GrantedEvent, who, grant, $"Guest access given to {grant.Email}: {Count(grant.PackIds.Count)} until {Day(grant.End)}.", cancellationToken);
+        return true;
     }
 
     /// <summary>A new end date and batteries for an open grant; false when it is no longer open.</summary>
@@ -205,9 +260,16 @@ public sealed class GuestGrants(MongoContext context, DppStore store, Applicatio
             return false;
         }
 
+        // Review N2: the write itself refuses a grant ended, noticed as expired or past its last day meanwhile.
         var now = clock.GetUtcNow().UtcDateTime;
+        var today = TodayText();
         var changed = await grants.UpdateOneAsync(
-            stored => stored.Id == grant.Id && stored.EndedAt == null,
+            Builders<GuestGrant>.Filter.And(
+                Builders<GuestGrant>.Filter.Eq(stored => stored.Id, grant.Id),
+                Builders<GuestGrant>.Filter.Eq(stored => stored.EndedAt, null),
+                Builders<GuestGrant>.Filter.Eq(stored => stored.ExpiryNoticedAt, null),
+                Builders<GuestGrant>.Filter.Eq(stored => stored.Running, true),
+                Builders<GuestGrant>.Filter.Gte(stored => stored.EndDate, today)),
             Builders<GuestGrant>.Update
                 .Set(stored => stored.EndDate, endDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
                 .Set(stored => stored.PackIds, packIds.ToList())
@@ -236,7 +298,7 @@ public sealed class GuestGrants(MongoContext context, DppStore store, Applicatio
 
         var ended = await grants.UpdateOneAsync(
             stored => stored.Id == grant.Id && stored.EndedAt == null,
-            Builders<GuestGrant>.Update.Set(stored => stored.EndedAt, clock.GetUtcNow().UtcDateTime).Set(stored => stored.EndedBy, who),
+            Builders<GuestGrant>.Update.Set(stored => stored.EndedAt, clock.GetUtcNow().UtcDateTime).Set(stored => stored.EndedBy, who).Set(stored => stored.Running, false),
             cancellationToken: cancellationToken);
         if (ended.ModifiedCount == 0)
         {
@@ -266,6 +328,8 @@ public sealed class GuestGrants(MongoContext context, DppStore store, Applicatio
 
     public static string Day(DateOnly date) => date.ToString("d MMM yyyy", English);
 
+    private string TodayText() => GuestAccess.Today(clock.GetUtcNow()).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
     private static string Count(int batteries) => batteries == 1 ? "1 battery" : $"{batteries} batteries";
 
     /// <summary>The expiry's audit line, written by whichever read first finds the end date passed (once, even with reads at the same time).</summary>
@@ -278,7 +342,7 @@ public sealed class GuestGrants(MongoContext context, DppStore store, Applicatio
 
         var noticed = await grants.UpdateOneAsync(
             stored => stored.Id == grant.Id && stored.EndedAt == null && stored.ExpiryNoticedAt == null,
-            Builders<GuestGrant>.Update.Set(stored => stored.ExpiryNoticedAt, clock.GetUtcNow().UtcDateTime),
+            Builders<GuestGrant>.Update.Set(stored => stored.ExpiryNoticedAt, clock.GetUtcNow().UtcDateTime).Set(stored => stored.Running, false),
             cancellationToken: cancellationToken);
         if (noticed.ModifiedCount == 1)
         {

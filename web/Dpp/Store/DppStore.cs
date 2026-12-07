@@ -185,6 +185,16 @@ public sealed class DppStore
             return [];
         }
 
+        // R13, review S3: the guest grants' indexes, one open grant per person and customer included.
+        try
+        {
+            await Access.GuestGrants.EnsureIndexesAsync(_database, cancellationToken);
+        }
+        catch (MongoException exception)
+        {
+            _logger?.LogWarning(exception, "Making the guest access indexes failed.");
+        }
+
         // The indexes first (S1 round three): nothing has a key yet on an old database, so the unique one builds; every
         // key written after it is held to it, by this start and by any other instance.
         try

@@ -45,7 +45,7 @@ public sealed class GuestPages(GuestGrants grants, BatteryPages batteries, Clust
     /// <summary>Where the users page finds the guests.</summary>
     public const string ViewKey = "Guests";
 
-    public async Task<GuestsView> ForAsync(IReadOnlySet<string> clusterIds, CancellationToken cancellationToken = default)
+    public async Task<GuestsView> ForAsync(IReadOnlySet<string> clusterIds, bool team = false, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(clusterIds);
         var managed = clusterIds.Select(ClusterRepository.NormalizeClusterId).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -79,7 +79,7 @@ public sealed class GuestPages(GuestGrants grants, BatteryPages batteries, Clust
                 grant.EndDate,
                 grants.StateWords(grant, account),
                 open,
-                open && grant.MadeAccount && Invitations.IsOpen(account)));
+                open && grant.MadeAccount && Invitations.IsOpen(account) && (team || await MayLookAfterAsync(grant.Email, account, managed, cancellationToken))));
         }
 
         var today = GuestAccess.Today(grants.Now);
@@ -89,4 +89,14 @@ public sealed class GuestPages(GuestGrants grants, BatteryPages batteries, Clust
             today.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             today.AddMonths(GuestAccess.MaxMonths).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
     }
+
+    /// <summary>Review S2: a new invitation only where "Send a new invitation" on the users list would be allowed (R19).</summary>
+    private async Task<bool> MayLookAfterAsync(string email, MongoDB.Bson.BsonDocument? account, IReadOnlySet<string> managed, CancellationToken cancellationToken) =>
+        account is not null
+        && AccessControlService.ClusterAdminMayChangeNameAndPassword(
+            AccessControlService.RolesOf(account),
+            (await clusters.GetClusterMembershipsForUserAsync(email, cancellationToken)).Select(membership => BsonHelpers.GetString(membership, "clusterId")).ToList(),
+            managed,
+            BsonHelpers.GetString(account, ClusterRepository.CreatedInClusterField),
+            ClusterRepository.GuestOf(account));
 }

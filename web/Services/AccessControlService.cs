@@ -57,18 +57,23 @@ public sealed class AccessControlService
     /// <summary>
     /// Finding R19's rule: a cluster admin may change the name or set the password of an account only when a cluster admin
     /// of one of their clusters made it (<paramref name="createdInCluster"/>, the account's mark; none for the team's
-    /// accounts and older ones), it has no role across the app, and every cluster it belongs to (at least one) is theirs.
+    /// accounts and older ones), it has no role across the app, and every cluster it is tied to (at least one) is theirs: the
+    /// clusters it belongs to, and those that ever gave it guest access (R13, review B1; <paramref name="guestOfClusterIds"/>).
     /// </summary>
     public static bool ClusterAdminMayChangeNameAndPassword(
         IEnumerable<string> accountRoles,
         IReadOnlyCollection<string> accountClusterIds,
         IReadOnlySet<string> administeredClusterIds,
-        string? createdInCluster) =>
-        !string.IsNullOrWhiteSpace(createdInCluster)
-        && administeredClusterIds.Contains(createdInCluster)
-        && !HasAppWideRole(accountRoles)
-        && accountClusterIds.Count > 0
-        && accountClusterIds.All(administeredClusterIds.Contains);
+        string? createdInCluster,
+        IReadOnlyCollection<string>? guestOfClusterIds = null)
+    {
+        var ties = accountClusterIds.Concat(guestOfClusterIds ?? []).ToList();
+        return !string.IsNullOrWhiteSpace(createdInCluster)
+            && administeredClusterIds.Contains(createdInCluster)
+            && !HasAppWideRole(accountRoles)
+            && ties.Count > 0
+            && ties.All(administeredClusterIds.Contains);
+    }
 
     public static IReadOnlyList<string> RolesOf(BsonDocument? user) =>
         user?.GetValue("roles", new BsonArray()) is BsonArray roles
@@ -122,7 +127,7 @@ public sealed class AccessControlService
         }
 
         return new AccountRights(true, null, ClusterAdminMayChangeNameAndPassword(
-            roles, clusters, administered, BsonHelpers.GetString(account, ClusterRepository.CreatedInClusterField)));
+            roles, clusters, administered, BsonHelpers.GetString(account, ClusterRepository.CreatedInClusterField), ClusterRepository.GuestOf(account)));
     }
 
     public static bool IsAdmin(ClaimsPrincipal user) => user.IsInRole(RoleAdmin);

@@ -77,7 +77,9 @@ public static class RegistryList
     public static bool ShowsClusters(Reader reader)
     {
         ArgumentNullException.ThrowIfNull(reader);
-        return reader.Roles.Contains(ReaderRole.Team) || reader.ClusterIds.Count > 0 || GuestAccess.IsGuest(reader);
+        // Review S1: being a guest shows the customer column only to a reader who doesn't already see every published battery.
+        return reader.Roles.Contains(ReaderRole.Team) || reader.ClusterIds.Count > 0
+            || (GuestAccess.IsGuest(reader) && !EveryPublishedBattery.Any(reader.Roles.Contains));
     }
 
     /// <summary>What the Registry says to a guest who belongs to no customer (R13).</summary>

@@ -144,6 +144,81 @@ public sealed class GuestAccessRouteTests(MongoFixture mongo, ITestOutputHelper 
         Assert.True(problems.Count == 0, $"{problems.Count} problems:\n" + string.Join("\n", problems.Take(40)));
     }
 
+    /// <summary>The padlock on a restricted tab of the detail page (_PassportTabs): there only for restricted data.</summary>
+    private const string Padlock = "M5.5 7V5.5a2.5 2.5 0 0 1 5 0V7";
+
+    [Fact]
+    public async Task AnotherBatteryOfTheSameCustomer_ShouldGiveTheGuestOnlyWhatAVisitorGets()
+    {
+        // Review, test gap: the same customer's battery the grant doesn't name, over HTTP: detail page (with its live
+        // values), accident reports page and an accident report's file. The named battery is the control.
+        var context = mongo.NewContext();
+        var store = new DppStore(context);
+        await store.EnsureIndexesAsync();
+        var seed = DppTestSeed.Load();
+        await store.InsertAsync(new BatteryFamily { Id = seed.Sources.Model.FamilyId, Name = "Test battery family" });
+        await store.InsertAsync(seed.Sources.Model);
+        await store.InsertAsync(seed.Sources.Site);
+        await store.InsertAsync(seed.Sources.Batch);
+        await store.InsertAsync(seed.Sources.Operator);
+        await store.InsertAsync(seed.Sources.Pack);
+        var second = DppTestSeed.Load().Sources.Pack;
+        var other = new BatteryPack { Id = "pack-not-named", BatchId = second.BatchId, OperatorId = second.OperatorId, Values = second.Values };
+        other.Values["batterySerialNumber"] = new BatteryPassWeb.Dpp.Values.AttributeValue { Value = System.Text.Json.Nodes.JsonValue.Create("VPC8C05-6791"), GeneratedAtUtc = DateTime.UtcNow, Source = "team" };
+        other.Values["uniqueProductIdentifier"] = new BatteryPassWeb.Dpp.Values.AttributeValue { Value = System.Text.Json.Nodes.JsonValue.Create("urn:test:battery-not-named"), GeneratedAtUtc = DateTime.UtcNow, Source = "team" };
+        await store.InsertAsync(other);
+        await using var app = Build(context);
+        await app.StartAsync();
+        var services = app.Services;
+        var database = context.Database!;
+
+        var clusters = services.GetRequiredService<ClusterRepository>();
+        await clusters.UpsertClusterAsync(Cluster, "Real customer");
+        await clusters.AuthoriseAsync(Cluster);
+        var named = seed.Sources.Pack;
+        var documents = services.GetRequiredService<BatteryPassWeb.Dpp.Documents.DocumentService>();
+        var reports = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var pack in new[] { named, other })
+        {
+            await store.SetPackClusterAsync(pack.Id, Cluster);
+            Assert.Null((await services.GetRequiredService<PublicationService>().PublishAsync(PublicationTesting.Team, pack.Id)).Problem);
+            var report = await documents.AddAccidentReportAsync(PublicationTesting.Team, pack.Id, new BatteryPassWeb.Dpp.Documents.DocumentUpload("incident.pdf", DocumentTesting.Pdf($"incident {pack.Id}")));
+            reports[pack.Id] = Assert.IsType<string>(report.Document?.Id);
+        }
+
+        await clusters.UpsertUserAsync(Guest, "Guest", [AccessControlService.RoleNormalUser], BCrypt.Net.BCrypt.HashPassword(Password, 4));
+        Assert.True(await services.GetRequiredService<GuestGrants>().AddAsync(new GuestGrant
+        {
+            ClusterId = Cluster,
+            Email = Guest,
+            PackIds = [named.Id],
+            EndDate = GuestAccess.Today(DateTimeOffset.UtcNow).AddDays(30).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            GrantedBy = "team@example.test",
+        }, "team@example.test"));
+
+        var address = services.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
+        using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { BaseAddress = new Uri(address), Timeout = TimeSpan.FromSeconds(60) };
+        async Task<Answer> Get(string url, string? email) => await CallAsync(http, database, "GET", url, email, named.Id, "unused");
+        async Task<string> DetailOf(BatteryPack pack) => "/dpp/" + Uri.EscapeDataString((await store.GetActiveVersionAsync(pack.Id))!.DigitalProductPassportId) + "/detail";
+
+        // The control: on the named battery the guest gets restricted tabs, the accident reports and their file.
+        var namedDetail = await Get(await DetailOf(named), Guest);
+        Assert.Equal(HttpStatusCode.OK, namedDetail.Status);
+        Assert.Contains(Padlock, namedDetail.Body, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, (await Get($"/dpp/packs/{named.Id}/accidents", Guest)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Get($"/dpp/documents/{reports[named.Id]}", Guest)).Status);
+
+        // The other battery: the public page only, as a visitor gets it; no live values, no accident reports, no file.
+        var otherDetail = await Get(await DetailOf(other), Guest);
+        Assert.Equal(HttpStatusCode.OK, otherDetail.Status);
+        Assert.DoesNotContain(Padlock, otherDetail.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"tab-live\"", otherDetail.Body, StringComparison.Ordinal);
+        Assert.NotEqual(HttpStatusCode.OK, (await Get($"/dpp/packs/{other.Id}/accidents", Guest)).Status);
+        var file = await Get($"/dpp/documents/{reports[other.Id]}", Guest);
+        Assert.NotEqual(HttpStatusCode.OK, file.Status);
+        Assert.DoesNotContain("incident pack-not-named", file.Body, StringComparison.Ordinal);
+    }
+
     private sealed record Answer(HttpStatusCode Status, string Body, bool Changed);
 
     private static async Task<Answer> CallAsync(HttpClient http, IMongoDatabase database, string method, string url, string? email, string packId, string batteryId)

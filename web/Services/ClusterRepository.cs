@@ -14,6 +14,18 @@ public sealed class ClusterRepository
     /// <summary>The cluster a cluster admin made the account in (finding R19); the team's accounts have none.</summary>
     public const string CreatedInClusterField = "createdInCluster";
 
+    /// <summary>
+    /// The customers that ever gave the account guest access (R13, review B1): ties to those customers, never removed, so
+    /// that only an admin of every one of them may change the account's name or password (<see cref="AccessControlService.ClusterAdminMayChangeNameAndPassword"/>).
+    /// </summary>
+    public const string GuestOfField = "guestOfClusters";
+
+    /// <summary>The customers whose guest the account is or was (<see cref="GuestOfField"/>).</summary>
+    public static IReadOnlyList<string> GuestOf(BsonDocument? user) =>
+        user?.GetValue(GuestOfField, new BsonArray()) is BsonArray clusters
+            ? clusters.Where(cluster => cluster.IsString).Select(cluster => cluster.AsString).ToList()
+            : [];
+
     /// <summary>The demo data's mark on accounts, clusters, memberships and tokens (decision 32).</summary>
     public const string DemoMark = "isDemo";
 
@@ -273,6 +285,54 @@ public sealed class ClusterRepository
     }
 
     /// <summary>
+    /// A guest's new account (R13): no customer and no role, tied to the granting customer (<see cref="GuestOfField"/>). Marked
+    /// as made in that customer only when its admin made it; an account the team's grant made carries no mark (R19), as the
+    /// team's other accounts. Only ever inserts.
+    /// </summary>
+    /// <returns>Whether this call made the account.</returns>
+    public async Task<bool> CreateGuestAccountAsync(string email, string name, string clusterId, bool madeByTheCustomersAdmin, bool isDemo, CancellationToken cancellationToken = default)
+    {
+        if (_mongoContext.Database == null || string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(clusterId))
+        {
+            return false;
+        }
+
+        var normalizedEmail = NormalizeEmail(email);
+        var now = DateTime.UtcNow.ToString("O");
+        var update = Builders<BsonDocument>.Update
+            .SetOnInsert("email", normalizedEmail)
+            .SetOnInsert("name", string.IsNullOrWhiteSpace(name) ? normalizedEmail : name.Trim())
+            .SetOnInsert("roles", new BsonArray { AccessControlService.RoleNormalUser })
+            .SetOnInsert("passwordHash", string.Empty)
+            .SetOnInsert(GuestOfField, new BsonArray { NormalizeClusterId(clusterId) })
+            .SetOnInsert(DemoMark, isDemo)
+            .SetOnInsert("createdAt", now)
+            .SetOnInsert("updatedAt", now);
+        if (madeByTheCustomersAdmin)
+        {
+            update = update.SetOnInsert(CreatedInClusterField, NormalizeClusterId(clusterId));
+        }
+
+        var result = await _mongoContext.Database.GetCollection<BsonDocument>("users").UpdateOneAsync(
+            Builders<BsonDocument>.Filter.Eq("email", normalizedEmail), update, new UpdateOptions { IsUpsert = true, Collation = IgnoreCase }, cancellationToken);
+        return result.UpsertedId is not null;
+    }
+
+    /// <summary>Ties an existing account to a customer that gives it guest access (<see cref="GuestOfField"/>), before the grant is stored.</summary>
+    public async Task MarkGuestOfAsync(string email, string clusterId, CancellationToken cancellationToken = default)
+    {
+        if (_mongoContext.Database == null || string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(clusterId))
+        {
+            return;
+        }
+
+        await _mongoContext.Database.GetCollection<BsonDocument>("users").UpdateOneAsync(
+            await UserFilterAsync(email, cancellationToken),
+            Builders<BsonDocument>.Update.AddToSet(GuestOfField, NormalizeClusterId(clusterId)),
+            cancellationToken: cancellationToken);
+    }
+
+    /// <summary>
     /// A cluster admin's name or password change, written only while the rule of finding R19 still holds for the stored
     /// account: it carries the mark of one of <paramref name="administeredClusterIds"/> and has no role across the app.
     /// The update's own filter says so, so a save in flight when the team gives the account a role changes nothing.
@@ -296,7 +356,10 @@ public sealed class ClusterRepository
             await UserFilterAsync(email, cancellationToken),
             Builders<BsonDocument>.Filter.In(CreatedInClusterField, administeredClusterIds.Select(NormalizeClusterId)),
             new BsonDocumentFilterDefinition<BsonDocument>(new BsonDocument(
-                "roles", new BsonDocument("$not", new BsonDocument("$elemMatch", new BsonDocument("$nin", notAppWide))))));
+                "roles", new BsonDocument("$not", new BsonDocument("$elemMatch", new BsonDocument("$nin", notAppWide))))),
+            // Review B1: a guest of a customer the admin doesn't run is tied to it, open grant or ended.
+            new BsonDocumentFilterDefinition<BsonDocument>(new BsonDocument(
+                GuestOfField, new BsonDocument("$not", new BsonDocument("$elemMatch", new BsonDocument("$nin", new BsonArray(administeredClusterIds.Select(NormalizeClusterId))))))));
         var updates = new List<UpdateDefinition<BsonDocument>> { Builders<BsonDocument>.Update.Set("updatedAt", DateTime.UtcNow.ToString("O")) };
         if (!string.IsNullOrWhiteSpace(name))
         {

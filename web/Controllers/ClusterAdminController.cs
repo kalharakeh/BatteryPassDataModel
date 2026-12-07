@@ -149,13 +149,14 @@ public class ClusterAdminController : Controller
                         AccessControlService.RolesOf(user),
                         clusterIdsByEmail.GetValueOrDefault(BsonHelpers.GetString(user, "email")) ?? [],
                         managedClusterIds,
-                        BsonHelpers.GetString(user, ClusterRepository.CreatedInClusterField))))
+                        BsonHelpers.GetString(user, ClusterRepository.CreatedInClusterField),
+                        ClusterRepository.GuestOf(user))))
             .Select(user => BsonHelpers.GetString(user, "email"))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         // R13: the guests of these customers, apart from their users, and the batteries a grant may name.
         if (guests is not null)
         {
-            ViewData[BatteryPassWeb.Dpp.Pages.GuestPages.ViewKey] = await guests.ForAsync(managedClusterIds, cancellationToken);
+            ViewData[BatteryPassWeb.Dpp.Pages.GuestPages.ViewKey] = await guests.ForAsync(managedClusterIds, AccessControlService.IsAdmin(User), cancellationToken);
         }
 
         ViewData["StatusMessage"] = TempData["StatusMessage"]?.ToString() ?? string.Empty;
