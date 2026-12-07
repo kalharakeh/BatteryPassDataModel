@@ -287,8 +287,8 @@ public sealed class DppApiController(ExternalApiRepository tokens, ClusterReposi
             {
                 attribute = entry.Attribute.Label,
                 key = entry.Attribute.Property,
-                name = entry.Attribute.Name,
-                unit = entry.Attribute.Unit,
+                name = entry.Name, // an old #87 temperature reading says so (T87 review, 2)
+                unit = entry.Unit,
                 value = entry.Value,
                 measuredAt = PassportApi.Timestamp(entry.MeasuredAtUtc),
                 savedAt = PassportApi.Timestamp(entry.SavedAtUtc),

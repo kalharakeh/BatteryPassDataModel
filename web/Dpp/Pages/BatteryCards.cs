@@ -28,6 +28,17 @@ public sealed record BatteryCards(
     string? NewPassportHref = null,
     string? Locked = null)
 {
+    /// <summary>
+    /// A temperature typed in #87 before it was made from E1–E4 (package T87), which the team may remove from its page
+    /// while the passport can change (T87 review, 3); null otherwise, and always on the cluster admin's page.
+    /// </summary>
+    public Values.AttributeValue? OldTemperature =>
+        ForTeam && FrozenNote is null
+        && Pack.Values.GetValueOrDefault(Catalog.AttributeCatalog.TemperatureInformation) is { } stored
+        && Assembly.TemperatureInformation.IsOldReading(stored.Value)
+            ? stored
+            : null;
+
     /// <summary>Whether nothing on the passport changes any more (step 4c).</summary>
     public bool Frozen => FrozenAs is not null;
 

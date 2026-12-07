@@ -591,11 +591,16 @@ public sealed class SavePipeline(
         }
 
         // #87 is made from E1–E4 (package T87): a value sent for it is refused, whoever sends it; an empty one changes nothing.
+        // A battery's own #87 is only ever a temperature typed before; removing it is judged as any removal (only the team
+        // removes values), so the team can clear a wrong old reading (T87 review, 3).
         if (attribute.Property == AttributeCatalog.TemperatureInformation)
         {
-            return checkValue && IsEmpty(raw)
-                ? (KeyOutcome.KeptEmpty, "empty values never overwrite", null)
-                : (KeyOutcome.Rejected, AttributeCatalog.TemperatureInformationRefusal, null);
+            return (checkValue, IsEmpty(raw)) switch
+            {
+                (false, _) when target == TargetKind.Pack => (KeyOutcome.Saved, string.Empty, null),
+                (true, true) => (KeyOutcome.KeptEmpty, "empty values never overwrite", null),
+                _ => (KeyOutcome.Rejected, AttributeCatalog.TemperatureInformationRefusal, null),
+            };
         }
 
         if (attribute.Storage == StorageLocation.System || attribute.Editors == AttributeEditors.System)

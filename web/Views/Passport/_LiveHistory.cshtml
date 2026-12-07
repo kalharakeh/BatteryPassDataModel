@@ -75,7 +75,7 @@ else
                 {
                     <tr>
                         <td data-label="Measured">@ValueWords.Time(entry.MeasuredAtUtc)</td>
-                        <td data-label="Value">@entry.Attribute.Label @entry.Attribute.Name</td>
+                        <td data-label="Value">@entry.Attribute.Label @entry.Name</td>
                         <td data-label="Reading">@Reading(entry)</td>
                         <td data-label="Came from">@PassportPages.SourceWord(entry.Source)</td>
                     </tr>

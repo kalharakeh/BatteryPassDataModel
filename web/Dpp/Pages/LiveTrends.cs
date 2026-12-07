@@ -150,6 +150,7 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
         ArgumentNullException.ThrowIfNull(words);
         var order = AttributeCatalog.All.Select((attribute, index) => (attribute.Number, index)).ToDictionary(pair => pair.Number, pair => pair.index);
         return history
+            .Where(entry => entry.Attribute.Property != AttributeCatalog.TemperatureInformation) // old °C readings: listed, not charted (T87 review, 2)
             .GroupBy(entry => entry.Attribute.Number)
             .OrderBy(group => order.GetValueOrDefault(group.Key, int.MaxValue))
             .Select(group =>
@@ -225,8 +226,9 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
     }
 
     /// <summary>
-    /// #87 made from the four times (package T87) as the four values it is made of, E1–E4, each with its own chart, as
-    /// before #87 was made from them: so the tab shows the times once. Every other value as it is.
+    /// #87 made from the four times (package T87) as the four values it is made of, E1–E4, each with its own chart and its
+    /// own measurement time (T87 review, 1), as before #87 was made from them: so the tab shows the times once. Every other
+    /// value as it is.
     /// </summary>
     private static IEnumerable<ShownValue> TimesApart(ShownValue value)
     {
@@ -236,9 +238,9 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
         }
 
         return TemperatureInformation.Parts
-            .Select(part => (part.Time, Line: value.Lines.FirstOrDefault(line => line.Label == $"{part.Time.Label} {part.Time.Name}")))
+            .Select((part, index) => (part.Time, Line: value.Lines.FirstOrDefault(line => line.Label == $"{part.Time.Label} {part.Time.Name}"), Origin: value.PartOrigins is { } origins ? origins[index] : value.Origin))
             .Where(part => part.Line is not null)
-            .Select(part => new ShownValue(part.Time, [part.Line! with { Label = null }], value.Origin));
+            .Select(part => new ShownValue(part.Time, [part.Line! with { Label = null }], part.Origin));
     }
 
     public async Task<IReadOnlyList<LiveTile>> TilesAsync(BatteryPack pack, BatteryModel model, CancellationToken cancellationToken = default)

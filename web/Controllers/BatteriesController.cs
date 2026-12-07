@@ -260,6 +260,35 @@ public sealed class BatteriesController(BatteryPages pages, DocumentService docu
     public Task<IActionResult> SaveLiveValues(string packId, CancellationToken cancellationToken) =>
         SaveAsync(packId, liveValues: true, confirmed: true, cancellationToken);
 
+    /// <summary>What the live values card says once the team has removed an old typed temperature (T87 review, 3).</summary>
+    public const string OldTemperatureRemoved = "The old temperature reading was removed. #87 now comes from the extreme-temperature times (E1–E4), or stays empty until they arrive.";
+
+    /// <summary>
+    /// Removes a temperature typed in #87 before it was made from E1–E4 (package T87), for the team: a wrong old reading
+    /// can be cleared, through the one save path, logged as any removal. Nothing can be written to #87.
+    /// </summary>
+    [HttpPost("{packId}/live/old-temperature")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RemoveOldTemperature(string packId, [FromServices] SavePipeline pipeline, CancellationToken cancellationToken)
+    {
+        var result = await pipeline.SaveAsync(
+            ChangeSender.Team(Who),
+            new ChangeSet(TargetKind.Pack, packId, new Dictionary<string, System.Text.Json.Nodes.JsonNode?>(), "form", null, [Dpp.Catalog.AttributeCatalog.TemperatureInformation]),
+            cancellationToken: cancellationToken);
+        if (!result.Found)
+        {
+            return NotFound();
+        }
+
+        var key = result.Keys.FirstOrDefault();
+        Card(
+            packId,
+            "live",
+            key?.Outcome == KeyOutcome.Removed ? OldTemperatureRemoved : null,
+            key?.Outcome == KeyOutcome.Removed ? null : $"The old temperature reading wasn't removed: {key?.Message ?? "there is none"}.");
+        return Redirect(BatteryPages.BatteryHref(packId) + "#live");
+    }
+
     [HttpPost("{packId}/cluster")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SetCluster(string packId, [FromForm] string? clusterId, CancellationToken cancellationToken)

@@ -1,6 +1,7 @@
 @using BatteryPassWeb.Controllers
 @using BatteryPassWeb.Dpp.Pages
 @model BatteryCards
+@inject BatteryPassWeb.Dpp.Forms.AttributeForms Forms
 @* The live values card (#63, #83, E1–E4; #87 is made from E1–E4): on the team's battery page and on the cluster admin's (step 4a). *@
 <section class="bp-card bp-console-form-card bp-battery-card mt-4" id="live">
     <span class="bp-summary-title">Live values</span>
@@ -68,5 +69,15 @@
             <button type="submit" class="bp-primary-button">Save live values</button>
         </div>
     </form>
+    @* A temperature typed in #87 before it was made from E1–E4 (T87 review, 3): the team can remove a wrong one. *@
+    @if (Model.OldTemperature is { } oldTemperature)
+    {
+        <form method="post" action="@Model.Href/live/old-temperature" class="bp-live-meta mt-3" data-old-temperature>
+            @Html.AntiForgeryToken()
+            <span>#87 Temperature information still holds a temperature typed before it was made from the extreme-temperature
+            times: @string.Join(", ", ValueWords.Lines(Forms.For(BatteryPassWeb.Dpp.Catalog.AttributeCatalog.ByNumber(87)), oldTemperature.Value).Select(line => line.Text)), @ValueWords.Time(oldTemperature.GeneratedAtUtc).</span>
+            <button type="submit" class="bp-secondary-button bp-button-compact">Remove the old reading</button>
+        </form>
+    }
     }
 </section>

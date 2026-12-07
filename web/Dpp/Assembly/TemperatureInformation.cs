@@ -29,9 +29,11 @@ public static class TemperatureInformation
     ];
 
     /// <summary>
-    /// #87 for a battery with these stored values: the four times and the latest of their measurement times when all four
+    /// #87 for a battery with these stored values: the four times and the oldest of their measurement times when all four
     /// are stored (the data model wants all four); otherwise a temperature typed before, as it was; otherwise none. Its
-    /// time and source are those of the newest of the four.
+    /// time and source are those of the oldest of the four: an export may carry only some of the times, so one can be
+    /// older than the others, and #87 never claims a freshness one of its parts doesn't have (T87 review, 1). Each time's
+    /// own measurement is on the Live values tab.
     /// </summary>
     public static AttributeValue? Of(IReadOnlyDictionary<string, AttributeValue>? values)
     {
@@ -46,15 +48,15 @@ public static class TemperatureInformation
             return values.GetValueOrDefault(AttributeCatalog.TemperatureInformation);
         }
 
-        var newest = times.Select(time => time.Stored!).MaxBy(stored => stored.GeneratedAtUtc)!;
+        var oldest = times.Select(time => time.Stored!).MinBy(stored => stored.GeneratedAtUtc)!;
         var value = new JsonObject();
         foreach (var (part, stored) in times)
         {
             value[part] = stored!.Value.DeepClone();
         }
 
-        value[LastUpdate] = PassportAssembler.FormatTimestamp(newest.GeneratedAtUtc);
-        return new AttributeValue { Value = value, GeneratedAtUtc = newest.GeneratedAtUtc, Source = newest.Source, Who = newest.Who };
+        value[LastUpdate] = PassportAssembler.FormatTimestamp(oldest.GeneratedAtUtc);
+        return new AttributeValue { Value = value, GeneratedAtUtc = oldest.GeneratedAtUtc, Source = oldest.Source, Who = oldest.Who };
     }
 
     /// <summary>True for #87 made from the four times.</summary>

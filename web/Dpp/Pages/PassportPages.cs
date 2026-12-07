@@ -14,7 +14,14 @@ namespace BatteryPassWeb.Dpp.Pages;
 public sealed record ValueOrigin(DateTime GeneratedAtUtc, string Source, bool Measured);
 
 /// <summary>One attribute on a passport page: its value in words and, on the detail page, its origin.</summary>
-public sealed record ShownValue(AttributeDefinition Attribute, IReadOnlyList<ValueLine> Lines, ValueOrigin? Origin);
+public sealed record ShownValue(AttributeDefinition Attribute, IReadOnlyList<ValueLine> Lines, ValueOrigin? Origin)
+{
+    /// <summary>
+    /// #87 made from E1–E4 (package T87): each time's own origin, in E1–E4 order, for the Live values tab, which dates each
+    /// time by its own measurement (T87 review, 1); null for every other value.
+    /// </summary>
+    public IReadOnlyList<ValueOrigin?>? PartOrigins { get; init; }
+}
 
 /// <summary>
 /// A tab of the passport pages: a schema section of public data, or one audience's data (detail page). <paramref name="Tab"/>
@@ -449,7 +456,12 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
                 continue;
             }
 
-            shown.Add(new ShownValue(attribute, lines, detail ? Origin(attribute, sources, value) : null));
+            shown.Add(new ShownValue(attribute, lines, detail ? Origin(attribute, sources, value) : null)
+            {
+                PartOrigins = detail && timesInTemperature && attribute.Property == AttributeCatalog.TemperatureInformation
+                    ? TemperatureInformation.Parts.Select(part => Origin(part.Time, sources, Find(passport, part.Time))).ToArray()
+                    : null,
+            });
         }
 
         return shown;

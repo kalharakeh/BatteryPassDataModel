@@ -39,7 +39,18 @@ public sealed record WriteTarget(BatteryPack? Pack, WriteRefusal Refusal)
 }
 
 /// <summary>One saved live value from the change log, as a reader may see it.</summary>
-public sealed record LiveHistoryEntry(AttributeDefinition Attribute, JsonNode Value, DateTime MeasuredAtUtc, DateTime SavedAtUtc, string Source);
+public sealed record LiveHistoryEntry(AttributeDefinition Attribute, JsonNode Value, DateTime MeasuredAtUtc, DateTime SavedAtUtc, string Source)
+{
+    /// <summary>A temperature typed in #87 before it was made from E1–E4 (package T87): an old reading, kept in the history.</summary>
+    public bool IsOldTemperatureReading =>
+        Attribute.Property == AttributeCatalog.TemperatureInformation && BatteryPassWeb.Dpp.Assembly.TemperatureInformation.IsOldReading(Value);
+
+    /// <summary>The value's name as the history shows it: "Old temperature reading" for such a reading.</summary>
+    public string Name => IsOldTemperatureReading ? BatteryPassWeb.Dpp.Assembly.TemperatureInformation.OldReadingLabel : Attribute.Name;
+
+    /// <summary>The value's unit as the history shows it: °C for an old temperature reading (#87's own unit is minutes now).</summary>
+    public string? Unit => IsOldTemperatureReading ? "°C" : Attribute.Unit;
+}
 
 /// <summary>A batch a new battery can be made in, and the economic operators that can place it on the market.</summary>
 public sealed record CreationChoices(IReadOnlyList<BatchChoice> Batches, IReadOnlyList<EconomicOperator> Operators);
@@ -79,6 +90,12 @@ public sealed class BatteryApi(
 
     /// <summary>How far ahead of the app's clock a measurement time may be, for clocks slightly apart.</summary>
     public static readonly TimeSpan ClockTolerance = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// The values the live history lists: the live set, and #87, whose readings typed before it was made from E1–E4
+    /// (package T87) stay in the history as old temperature readings (T87 review, 2). Nothing new is saved in #87.
+    /// </summary>
+    private static readonly IReadOnlyList<AttributeDefinition> HistorySet = [.. LiveSet, AttributeCatalog.ByNumber(87)];
 
     /// <summary>The longest history one call reads, in hours (one week, as the telemetry history did).</summary>
     public const int MaxHistoryHours = 168;
@@ -242,7 +259,7 @@ public sealed class BatteryApi(
     {
         reader = await demo.OnAsync(reader, packId, cancellationToken); // finding R03
         var batteryClusters = await store.FindPublishedClusterIdsUsingAsync(packId: packId, cancellationToken: cancellationToken);
-        var visible = LiveSet.Where(attribute => AudienceRules.MaySee(reader, attribute, batteryClusters)).ToDictionary(attribute => attribute.Property, StringComparer.Ordinal);
+        var visible = HistorySet.Where(attribute => AudienceRules.MaySee(reader, attribute, batteryClusters)).ToDictionary(attribute => attribute.Property, StringComparer.Ordinal);
         if (visible.Count == 0)
         {
             return [];
