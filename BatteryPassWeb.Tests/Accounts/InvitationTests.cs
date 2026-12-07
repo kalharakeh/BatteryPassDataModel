@@ -227,6 +227,25 @@ public sealed class InvitationTests(MongoFixture mongo)
     }
 
     [Fact]
+    public async Task AClusterAdmin_ShouldNotSendANewInvitation_ToTheirPersonWhoIsAlsoInAnotherCustomer()
+    {
+        using var rig = await StartAsync(mongo);
+        await NorthAddsAsync(rig); // made in north: north's admin could send a new invitation until...
+        await rig.Clusters.UpsertClusterMembershipAsync(NewPerson, "south", AccessControlService.RoleNormalUser); // ...the team adds them to south too (R19)
+        var mails = rig.Mail.Mails.Count;
+
+        var north = AccountRig.Form(rig.ClusterAdmin(AccountRig.NorthAdmin), ("email", NewPerson));
+        await north.SendInvitation(CancellationToken.None);
+
+        Assert.Equal(AccessControlService.CantChangeThisAccount, north.TempData["ErrorMessage"]);
+        Assert.Null(north.TempData["StatusMessage"]);
+        Assert.Equal(mails, rig.Mail.Mails.Count);
+        var team = AccountRig.Form(rig.TeamMember(), ("email", NewPerson));
+        await team.SendInvitation(CancellationToken.None);
+        Assert.Equal(Invitations.SentAgain, team.TempData["StatusMessage"]); // the team still can
+    }
+
+    [Fact]
     public async Task OnlyTheTeamAndClusterAdmins_ShouldReachTheInvitationButtons()
     {
         static T? Attribute<T>(Type type, string? method = null) where T : Attribute =>
@@ -307,6 +326,7 @@ public sealed class InvitationTests(MongoFixture mongo)
         using var rig = await StartAsync(mongo);
         await TeamAddsAsync(rig);
         await rig.Auth.CreatePasswordResetAsync(NewPerson, "127.0.0.1", "http://localhost");
+        await rig.Auth.MailsHandledAsync();
         var reset = rig.Mail.LastTemporaryPassword;
 
         Assert.Equal(OneTimePasswordUse.FirstPasswordChosen, await rig.Auth.ConsumeOneTimePasswordAsync(NewPerson, reset, Chosen));

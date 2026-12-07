@@ -64,6 +64,7 @@ public sealed class FirstTeamAccountTests(MongoFixture mongo)
         }
 
         await auth.CreatePasswordResetAsync(Address, "127.0.0.1", string.Empty);
+        await auth.MailsHandledAsync(); // the mail goes out after the answer
 
         Assert.NotEmpty(mail.LastTemporaryPassword);
         var signIn = await auth.AuthenticateLoginAsync(Address, mail.LastTemporaryPassword);

@@ -54,7 +54,7 @@ public sealed record SessionCheck(bool SignOut, ClaimsPrincipal? Fresh)
     public static readonly SessionCheck Ended = new(true, null);
 }
 
-public sealed class AuthService
+public sealed class AuthService : IDisposable, IAsyncDisposable
 {
     /// <summary>A short mark of the password a session signed in with; another password ends the session (finding S02).</summary>
     public const string PasswordStampClaim = "bp:password-stamp";
@@ -128,6 +128,37 @@ public sealed class AuthService
         _ = Check(password, NoAccountHash);
         Interlocked.Increment(ref _dummyChecks);
     }
+
+    private long _dummyHashes;
+
+    /// <summary>
+    /// How many hashes "Forgot password" and "Change temporary password" have spent on nothing, so that an answer that
+    /// makes or checks no one-time password costs the same hashing as one that does (G5 review, timing); the tests read it.
+    /// </summary>
+    public long DummyHashes => Interlocked.Read(ref _dummyHashes);
+
+    /// <summary>As much hashing as making a one-time password's hash, for a request that makes none.</summary>
+    private void DummyOneTimePasswordHash()
+    {
+        _ = BCrypt.Net.BCrypt.HashPassword(CreateTemporaryPassword());
+        Interlocked.Increment(ref _dummyHashes);
+    }
+
+    /// <summary>As much hashing as checking a one-time password, for an account that has none that works.</summary>
+    private void DummyOneTimePasswordCheck(string temporaryPassword)
+    {
+        _ = BCrypt.Net.BCrypt.Verify(temporaryPassword, NoAccountHash);
+        Interlocked.Increment(ref _dummyHashes);
+    }
+
+    private readonly OneTimePasswordMailQueue _mailQueue = new();
+
+    /// <summary>Waits until the "Forgot password" mails queued so far have gone out or failed (the tests read them after it).</summary>
+    public Task MailsHandledAsync(TimeSpan? timeout = null) => _mailQueue.IdleAsync(timeout);
+
+    public void Dispose() => _mailQueue.Dispose();
+
+    public ValueTask DisposeAsync() => _mailQueue.DisposeAsync();
 
     /// <summary>A demo account (marked by the demo data) when this site's demo data is switched off: it can't sign in (finding R03).</summary>
     private bool IsSwitchedOffDemoAccount(BsonDocument user) =>
@@ -461,6 +492,11 @@ public sealed class AuthService
     /// an address with no account (weak spot W19), and an account gets at most <see cref="ResetLimits.PerHour"/> mails an
     /// hour and <see cref="ResetLimits.PerDay"/> a day, whoever asks; a request above that makes, closes and changes nothing
     /// (only the audit log notes it, once an hour).
+    /// <para>
+    /// The answer mustn't show whether the address has an account (G5 review, timing): every answer reads the account and
+    /// its limit and spends one hash, and the mail is posted to the flow after the page has answered (it waits in the
+    /// app's mail queue; a post that fails is recorded on the request as before).
+    /// </para>
     /// </summary>
     public async Task<PasswordResetOutcome> CreatePasswordResetAsync(
         string email,
@@ -475,17 +511,29 @@ public sealed class AuthService
 
         var normalizedEmail = email.Trim().ToLowerInvariant();
         var user = await ClusterRepository.FindUserAsync(_mongoContext.Database, normalizedEmail, cancellationToken);
+        var overTheLimit = await OverTheResetLimitAsync(normalizedEmail, cancellationToken);
         if (user == null)
         {
+            DummyOneTimePasswordHash();
             return PasswordResetOutcome.NoAccount;
         }
 
-        if (await OverTheResetLimitAsync(normalizedEmail, cancellationToken))
+        if (overTheLimit)
         {
+            DummyOneTimePasswordHash();
             return await NoteResetLimitAsync(normalizedEmail, remoteIp, cancellationToken) ? PasswordResetOutcome.LimitedNoted : PasswordResetOutcome.Limited;
         }
 
-        await IssueOneTimePasswordAsync(user, normalizedEmail, OneTimePasswordMail.Reset, remoteIp, start => start.AddMinutes(60), cancellationToken);
+        var issued = await CreateOneTimePasswordAsync(user, normalizedEmail, OneTimePasswordMail.Reset, remoteIp, start => start.AddMinutes(60), cancellationToken);
+        if (!_emailSender.IsConfigured)
+        {
+            await RecordNotConfiguredAsync(issued.RequestId, cancellationToken);
+        }
+        else if (!_mailQueue.TryEnqueue(stopping => DeliverAsync(issued, stopping)))
+        {
+            await RecordFailedSendAsync(issued.RequestId, "The app's mail queue is full.");
+        }
+
         return PasswordResetOutcome.Issued;
     }
 
@@ -554,31 +602,71 @@ public sealed class AuthService
     {
         if (_mongoContext.Database == null
             || string.IsNullOrWhiteSpace(email)
-            || await ClusterRepository.FindUserAsync(_mongoContext.Database, email, cancellationToken) is not { } user
-            || !string.IsNullOrWhiteSpace(BsonHelpers.GetString(user, "passwordHash")))
+            || await ClusterRepository.FindUserAsync(_mongoContext.Database, email, cancellationToken) is not { } user)
         {
             return InvitationOutcome.NotInvited;
         }
 
+        // Written only while the account still has no password: a new invitation racing a chosen password does nothing.
+        var users = _mongoContext.Database.GetCollection<BsonDocument>("users");
+        var stillWithoutPassword = WithoutPassword(user["_id"]);
         var now = _clock.GetUtcNow();
-        var (sent, validUntil) = await IssueOneTimePasswordAsync(
-            user, ClusterRepository.NormalizeEmail(BsonHelpers.GetString(user, "email")), OneTimePasswordMail.Invite, string.Empty, start => start.AddDays(Invitations.Days), cancellationToken);
-        await _mongoContext.Database.GetCollection<BsonDocument>("users").UpdateOneAsync(
-            Builders<BsonDocument>.Filter.Eq("_id", user["_id"]),
+        var validUntil = now.AddDays(Invitations.Days);
+        var claimed = await users.UpdateOneAsync(
+            stillWithoutPassword,
             Builders<BsonDocument>.Update
                 .Set(Invitations.InvitedAtField, now.ToString("O"))
                 .Set(Invitations.InvitedUntilField, validUntil.ToString("O"))
-                .Set(Invitations.SentField, sent)
+                .Set(Invitations.SentField, false)
                 .Unset(Invitations.ExpiredTriedOnField),
             cancellationToken: cancellationToken);
-        return new InvitationOutcome(true, sent, validUntil);
+        if (claimed.MatchedCount == 0)
+        {
+            return InvitationOutcome.NotInvited;
+        }
+
+        var issued = await CreateOneTimePasswordAsync(
+            user, ClusterRepository.NormalizeEmail(BsonHelpers.GetString(user, "email")), OneTimePasswordMail.Invite, string.Empty, _ => validUntil, cancellationToken);
+        // A password chosen between the two writes above closed every one-time password made before it; one made after it
+        // is closed here, before any mail goes out.
+        if (!await users.Find(stillWithoutPassword).AnyAsync(cancellationToken))
+        {
+            await CloseOneTimePasswordsAsync(_mongoContext.Database, issued.Mail.Email, _clock.GetUtcNow().ToString("O"), cancellationToken: cancellationToken);
+            return InvitationOutcome.NotInvited;
+        }
+
+        // An invitation is mailed while the admin waits (only admins send them), so the page can say when it couldn't go.
+        var sent = false;
+        if (!_emailSender.IsConfigured)
+        {
+            await RecordNotConfiguredAsync(issued.RequestId, cancellationToken);
+        }
+        else
+        {
+            sent = await DeliverAsync(issued, cancellationToken);
+        }
+
+        var noted = await users.UpdateOneAsync(stillWithoutPassword, Builders<BsonDocument>.Update.Set(Invitations.SentField, sent), cancellationToken: cancellationToken);
+        return noted.MatchedCount == 0 ? InvitationOutcome.NotInvited : new InvitationOutcome(true, sent, validUntil);
     }
 
+    /// <summary>The account, as long as it has no password (an invited account that hasn't chosen one yet).</summary>
+    private static FilterDefinition<BsonDocument> WithoutPassword(BsonValue userId) =>
+        Builders<BsonDocument>.Filter.And(
+            Builders<BsonDocument>.Filter.Eq("_id", userId),
+            Builders<BsonDocument>.Filter.Or(
+                Builders<BsonDocument>.Filter.Exists("passwordHash", false),
+                Builders<BsonDocument>.Filter.Eq("passwordHash", BsonNull.Value),
+                Builders<BsonDocument>.Filter.Eq("passwordHash", string.Empty)));
+
+    /// <summary>A one-time password made and stored (as a hash), with the mail that carries it, not yet sent.</summary>
+    private sealed record IssuedOneTimePassword(BsonValue RequestId, string RequestedAt, OneTimePasswordMail Mail);
+
     /// <summary>
-    /// One one-time password for the account (a reset or an invitation): stored as a hash, e-mailed, and, once the mail is
-    /// out, the only one of the account that works (weak spot W5). Returns whether the mail went out, and until when it works.
+    /// One one-time password for the account (a reset or an invitation), stored as a hash with the status "created". It
+    /// works only once its mail is out (<see cref="DeliverAsync"/>).
     /// </summary>
-    private async Task<(bool Sent, DateTimeOffset ValidUntil)> IssueOneTimePasswordAsync(
+    private async Task<IssuedOneTimePassword> CreateOneTimePasswordAsync(
         BsonDocument user,
         string normalizedEmail,
         string kind,
@@ -588,7 +676,6 @@ public sealed class AuthService
     {
         var now = _clock.GetUtcNow();
         var validUntil = lastsUntil(now);
-        var resetRequests = _mongoContext.Database!.GetCollection<BsonDocument>("passwordResetRequests");
         var temporaryPassword = CreateTemporaryPassword();
         var request = new BsonDocument
         {
@@ -598,48 +685,76 @@ public sealed class AuthService
             ["requestedAt"] = now.ToString("O"),
             ["expiresAt"] = validUntil.ToString("O"),
             ["usedAt"] = BsonNull.Value,
-            ["status"] = "created",
+            ["status"] = CreatedStatus,
             ["temporaryPasswordHash"] = BCrypt.Net.BCrypt.HashPassword(temporaryPassword),
         };
 
-        await resetRequests.InsertOneAsync(request, cancellationToken: cancellationToken);
+        await _mongoContext.Database!.GetCollection<BsonDocument>("passwordResetRequests").InsertOneAsync(request, cancellationToken: cancellationToken);
+        var name = BsonHelpers.GetString(user, "name");
+        return new IssuedOneTimePassword(
+            request["_id"],
+            BsonHelpers.GetString(request, "requestedAt"),
+            new OneTimePasswordMail(kind, normalizedEmail, string.IsNullOrWhiteSpace(name) ? normalizedEmail : name, temporaryPassword, validUntil, SignInUrl()));
+    }
 
-        if (!_emailSender.IsConfigured)
+    /// <summary>
+    /// Posts the mail of a one-time password to the flow. Once it is out, the one-time password works and is the only one of
+    /// the account that does (weak spot W5). One closed while its mail waited (a password was set, or a newer one went out)
+    /// is not sent. Returns whether the mail went out for a one-time password that works.
+    /// </summary>
+    private async Task<bool> DeliverAsync(IssuedOneTimePassword issued, CancellationToken cancellationToken)
+    {
+        var requests = _mongoContext.Database!.GetCollection<BsonDocument>("passwordResetRequests");
+        var stillCreated = Builders<BsonDocument>.Filter.And(
+            Builders<BsonDocument>.Filter.Eq("_id", issued.RequestId),
+            Builders<BsonDocument>.Filter.Eq("status", CreatedStatus));
+        if (!await requests.Find(stillCreated).AnyAsync(cancellationToken))
         {
-            await resetRequests.UpdateOneAsync(
-                Builders<BsonDocument>.Filter.Eq("_id", request["_id"]),
-                Builders<BsonDocument>.Update.Set("status", "email-not-configured"),
-                cancellationToken: cancellationToken);
-            return (false, validUntil);
+            return false;
         }
 
         try
         {
-            var name = BsonHelpers.GetString(user, "name");
-            await _emailSender.SendOneTimePasswordAsync(
-                new OneTimePasswordMail(kind, normalizedEmail, string.IsNullOrWhiteSpace(name) ? normalizedEmail : name, temporaryPassword, validUntil, SignInUrl()),
-                cancellationToken);
-            await resetRequests.UpdateOneAsync(
-                Builders<BsonDocument>.Filter.Eq("_id", request["_id"]),
-                Builders<BsonDocument>.Update
-                    .Set("status", "temporary-password-sent")
-                    .Set("sentAt", _clock.GetUtcNow().ToString("O")),
-                cancellationToken: cancellationToken);
-            // Weak spot W5: only the newest one-time password works; the mail that carries it is out, so every older one closes.
-            await CloseOtherOneTimePasswordsAsync(normalizedEmail, request["_id"], BsonHelpers.GetString(request, "requestedAt"), cancellationToken);
-            return (true, validUntil);
+            await _emailSender.SendOneTimePasswordAsync(issued.Mail, cancellationToken);
         }
         catch (Exception exception)
         {
-            await resetRequests.UpdateOneAsync(
-                Builders<BsonDocument>.Filter.Eq("_id", request["_id"]),
-                Builders<BsonDocument>.Update
-                    .Set("status", "email-failed")
-                    .Set("deliveryError", exception.Message),
-                cancellationToken: cancellationToken);
-            return (false, validUntil);
+            await RecordFailedSendAsync(issued.RequestId, exception.Message);
+            return false;
         }
+
+        var sent = await requests.UpdateOneAsync(
+            stillCreated,
+            Builders<BsonDocument>.Update
+                .Set("status", "temporary-password-sent")
+                .Set("sentAt", _clock.GetUtcNow().ToString("O")),
+            cancellationToken: cancellationToken);
+        if (sent.ModifiedCount != 1)
+        {
+            return false; // closed while its mail was on its way: that one-time password never works
+        }
+
+        // Weak spot W5: only the newest one-time password works; the mail that carries it is out, so every older one closes.
+        await CloseOneTimePasswordsAsync(_mongoContext.Database!, issued.Mail.Email, _clock.GetUtcNow().ToString("O"), issued.RequestId, issued.RequestedAt, cancellationToken);
+        return true;
     }
+
+    /// <summary>A post to the flow that failed, recorded on the request as it always was (its one-time password never works).</summary>
+    private async Task RecordFailedSendAsync(BsonValue requestId, string error) =>
+        await _mongoContext.Database!.GetCollection<BsonDocument>("passwordResetRequests").UpdateOneAsync(
+            Builders<BsonDocument>.Filter.And(
+                Builders<BsonDocument>.Filter.Eq("_id", requestId),
+                Builders<BsonDocument>.Filter.Eq("status", CreatedStatus)),
+            Builders<BsonDocument>.Update
+                .Set("status", "email-failed")
+                .Set("deliveryError", error),
+            cancellationToken: CancellationToken.None);
+
+    private async Task RecordNotConfiguredAsync(BsonValue requestId, CancellationToken cancellationToken) =>
+        await _mongoContext.Database!.GetCollection<BsonDocument>("passwordResetRequests").UpdateOneAsync(
+            Builders<BsonDocument>.Filter.Eq("_id", requestId),
+            Builders<BsonDocument>.Update.Set("status", "email-not-configured"),
+            cancellationToken: cancellationToken);
 
     /// <summary>The sign-in page the mail points to: APP_BASE_URL's, never one made from a request's host name.</summary>
     private string SignInUrl() =>
@@ -674,19 +789,43 @@ public sealed class AuthService
         var normalizedEmail = email.Trim().ToLowerInvariant();
         var now = _clock.GetUtcNow().ToString("O");
         var request = await FindActiveTemporaryPasswordRequestAsync(normalizedEmail, cancellationToken);
-        if (request == null
-            || !BCrypt.Net.BCrypt.Verify(temporaryPassword.Trim(), BsonHelpers.GetString(request, "temporaryPasswordHash")))
+        var hash = request is null ? null : BsonHelpers.GetString(request, "temporaryPasswordHash");
+        if (string.IsNullOrWhiteSpace(hash))
+        {
+            // No working one-time password (or no account): the same check as one, so the answer's time shows nothing.
+            DummyOneTimePasswordCheck(temporaryPassword.Trim());
+            return OneTimePasswordUse.Refused;
+        }
+
+        if (!BCrypt.Net.BCrypt.Verify(temporaryPassword.Trim(), hash))
         {
             return OneTimePasswordUse.Refused;
         }
 
-        var passwordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
         var users = _mongoContext.Database.GetCollection<BsonDocument>("users");
         if (await ClusterRepository.FindUserAsync(_mongoContext.Database, normalizedEmail, cancellationToken) is not { } account)
         {
             return OneTimePasswordUse.Refused;
         }
 
+        // Single use (G5 review): the one-time password is claimed before anything changes, so of two uses at the same
+        // moment only one gets it and sets a password.
+        var claimed = await _mongoContext.Database.GetCollection<BsonDocument>("passwordResetRequests").UpdateOneAsync(
+            Builders<BsonDocument>.Filter.And(
+                Builders<BsonDocument>.Filter.Eq("_id", request!["_id"]),
+                Builders<BsonDocument>.Filter.Eq("usedAt", BsonNull.Value),
+                Builders<BsonDocument>.Filter.Eq("status", "temporary-password-sent"),
+                Builders<BsonDocument>.Filter.Gt("expiresAt", now)),
+            Builders<BsonDocument>.Update
+                .Set("usedAt", now)
+                .Set("status", "used"),
+            cancellationToken: cancellationToken);
+        if (claimed.ModifiedCount != 1)
+        {
+            return OneTimePasswordUse.Refused;
+        }
+
+        var passwordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
         var userUpdate = await users.UpdateOneAsync(
             Builders<BsonDocument>.Filter.Eq("_id", account["_id"]),
             Builders<BsonDocument>.Update.Combine(
@@ -700,14 +839,8 @@ public sealed class AuthService
             return OneTimePasswordUse.Refused;
         }
 
-        await _mongoContext.Database.GetCollection<BsonDocument>("passwordResetRequests").UpdateOneAsync(
-            Builders<BsonDocument>.Filter.Eq("_id", request["_id"]),
-            Builders<BsonDocument>.Update
-                .Set("usedAt", now)
-                .Set("status", "used"),
-            cancellationToken: cancellationToken);
         // Weak spot W5: a used one-time password closes every other one of the account, older or newer.
-        await CloseOtherOneTimePasswordsAsync(normalizedEmail, request["_id"], before: null, cancellationToken);
+        await CloseOneTimePasswordsAsync(_mongoContext.Database, normalizedEmail, now, request["_id"], cancellationToken: cancellationToken);
         // A reset clears every count and lock of the account (finding W4, H1 round two).
         await ChangeCountAsync(() => SignInAttempts.ClearAccountAsync(_mongoContext.Database!, SignInAttempts.AccountKey(account, normalizedEmail), CancellationToken.None), _mongoContext.Database);
         return Invitations.IsOpen(account) ? OneTimePasswordUse.FirstPasswordChosen : OneTimePasswordUse.PasswordChanged;
@@ -829,32 +962,46 @@ public sealed class AuthService
             .FirstOrDefaultAsync(cancellationToken);
     }
 
-    /// <summary>The status of a one-time password that a newer one (or the use of another) closed (weak spot W5).</summary>
+    /// <summary>The status of a one-time password that a newer one, the use of another, or a password set for the account closed (weak spot W5).</summary>
     public const string ReplacedStatus = "replaced";
 
+    /// <summary>The status of a one-time password whose mail hasn't gone out yet; it doesn't work.</summary>
+    public const string CreatedStatus = "created";
+
     /// <summary>
-    /// Closes the account's other one-time passwords that still work (weak spot W5): those requested up to
-    /// <paramref name="before"/> when a new one has gone out, or all of them when one was used.
+    /// Closes the account's one-time passwords that work or whose mail is still waiting (weak spot W5, G5 review): all of
+    /// them when a password is set for the account in any way; all but <paramref name="keep"/> when one was used; those
+    /// requested up to <paramref name="before"/> when a newer one has gone out.
     /// </summary>
-    private async Task CloseOtherOneTimePasswordsAsync(string normalizedEmail, BsonValue keep, string? before, CancellationToken cancellationToken)
+    public static async Task CloseOneTimePasswordsAsync(
+        IMongoDatabase database,
+        string email,
+        string when,
+        BsonValue? keep = null,
+        string? before = null,
+        CancellationToken cancellationToken = default)
     {
         var filters = new List<FilterDefinition<BsonDocument>>
         {
-            Builders<BsonDocument>.Filter.Eq("email", normalizedEmail),
-            Builders<BsonDocument>.Filter.Ne("_id", keep),
-            Builders<BsonDocument>.Filter.Eq("status", "temporary-password-sent"),
+            Builders<BsonDocument>.Filter.Eq("email", ClusterRepository.NormalizeEmail(email)),
+            Builders<BsonDocument>.Filter.In("status", new[] { CreatedStatus, "temporary-password-sent" }),
             Builders<BsonDocument>.Filter.Eq("usedAt", BsonNull.Value),
         };
+        if (keep is not null)
+        {
+            filters.Add(Builders<BsonDocument>.Filter.Ne("_id", keep));
+        }
+
         if (!string.IsNullOrEmpty(before))
         {
             filters.Add(Builders<BsonDocument>.Filter.Lte("requestedAt", before));
         }
 
-        await _mongoContext.Database!.GetCollection<BsonDocument>("passwordResetRequests").UpdateManyAsync(
+        await database.GetCollection<BsonDocument>("passwordResetRequests").UpdateManyAsync(
             Builders<BsonDocument>.Filter.And(filters),
             Builders<BsonDocument>.Update
                 .Set("status", ReplacedStatus)
-                .Set("replacedAt", _clock.GetUtcNow().ToString("O")),
+                .Set("replacedAt", when),
             cancellationToken: cancellationToken);
     }
 

@@ -224,15 +224,19 @@ public sealed class ClusterRepository
             cancellationToken);
         if (!string.IsNullOrWhiteSpace(passwordHash))
         {
-            await ClearSignInCountAsync(normalizedEmail, cancellationToken);
+            await PasswordSetAsync(normalizedEmail, cancellationToken);
         }
     }
 
-    /// <summary>A new password clears the account's count of wrong passwords and its lock (finding W4).</summary>
-    private async Task ClearSignInCountAsync(string email, CancellationToken cancellationToken)
+    /// <summary>
+    /// A new password clears the account's count of wrong passwords and its lock (finding W4), and closes every one-time
+    /// password of the account that works or whose mail is waiting (G5 review): a password set in any way ends them.
+    /// </summary>
+    private async Task PasswordSetAsync(string email, CancellationToken cancellationToken)
     {
         if (_mongoContext.Database != null)
         {
+            await AuthService.CloseOneTimePasswordsAsync(_mongoContext.Database, email, DateTime.UtcNow.ToString("O"), cancellationToken: cancellationToken);
             await AuthService.ClearSignInCountsAsync(_mongoContext.Database, email, cancellationToken);
         }
     }
@@ -309,7 +313,7 @@ public sealed class ClusterRepository
             filter, Builders<BsonDocument>.Update.Combine(updates), cancellationToken: cancellationToken);
         if (result.MatchedCount > 0 && !string.IsNullOrWhiteSpace(passwordHash))
         {
-            await ClearSignInCountAsync(email, cancellationToken);
+            await PasswordSetAsync(email, cancellationToken);
         }
 
         return result.MatchedCount > 0;
@@ -344,7 +348,7 @@ public sealed class ClusterRepository
             cancellationToken: cancellationToken);
         if (!string.IsNullOrWhiteSpace(passwordHash))
         {
-            await ClearSignInCountAsync(email, cancellationToken);
+            await PasswordSetAsync(email, cancellationToken);
         }
     }
 
@@ -369,7 +373,7 @@ public sealed class ClusterRepository
                     .Set("updatedAt", DateTime.UtcNow.ToString("O")),
                 Invitations.Close()), // a password set for the account ends its open invitation (G5a)
             cancellationToken: cancellationToken);
-        await ClearSignInCountAsync(email, cancellationToken);
+        await PasswordSetAsync(email, cancellationToken);
     }
 
     public async Task UpdateUserEmailAsync(string currentEmail, string newEmail, CancellationToken cancellationToken = default)

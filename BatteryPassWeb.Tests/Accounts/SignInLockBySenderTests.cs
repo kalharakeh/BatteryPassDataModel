@@ -106,6 +106,7 @@ public sealed class SignInLockBySenderTests(MongoFixture mongo)
 
         var forgot = From(rig.LoginPage(), "203.0.113.1"); // the locked sender itself, and a new one for the account
         await forgot.ForgotPassword(Owner, CancellationToken.None);
+        await rig.Auth.MailsHandledAsync();
         var temporary = rig.Mail.LastTemporaryPassword;
         Assert.False(string.IsNullOrEmpty(temporary));
 

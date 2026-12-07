@@ -119,6 +119,7 @@ public sealed class SessionRevalidationTests(MongoFixture mongo)
                 break;
             default:
                 await rig.Auth.CreatePasswordResetAsync(AccountRig.NorthUser, "127.0.0.1", "http://localhost");
+                await rig.Auth.MailsHandledAsync();
                 Assert.True(await rig.Auth.ConsumeTemporaryPasswordAsync(AccountRig.NorthUser, rig.Mail.LastTemporaryPassword, AccountRig.Typed));
                 break;
         }

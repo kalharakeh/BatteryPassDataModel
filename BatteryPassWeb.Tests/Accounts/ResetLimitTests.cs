@@ -22,6 +22,7 @@ public sealed class ResetLimitTests(MongoFixture mongo)
         var page = rig.LoginPage();
         page.HttpContext.Connection.RemoteIpAddress = IPAddress.Parse($"198.51.100.{Interlocked.Increment(ref _sender) % 250 + 1}"); // a new caller each time
         await page.ForgotPassword(email, CancellationToken.None);
+        await rig.Auth.MailsHandledAsync(); // the mail goes out after the page has answered
         return page.TempData["ForgotPasswordMessage"] as string;
     }
 

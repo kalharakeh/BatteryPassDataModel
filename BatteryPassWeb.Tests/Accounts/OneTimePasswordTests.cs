@@ -15,6 +15,7 @@ public sealed class OneTimePasswordTests(MongoFixture mongo)
     private static async Task<string> ResetAsync(AccountRig rig, string email = AccountRig.NorthUser)
     {
         await rig.Auth.CreatePasswordResetAsync(email, "127.0.0.1", "http://localhost");
+        await rig.Auth.MailsHandledAsync(); // the mail goes out after the page has answered
         return rig.Mail.LastTemporaryPassword;
     }
 
@@ -35,19 +36,29 @@ public sealed class OneTimePasswordTests(MongoFixture mongo)
         Assert.True(await rig.SignsInAsync(AccountRig.NorthUser, Chosen));
     }
 
+    /// <summary>
+    /// Before the newer one is used: without W5's closing, only the newest working one-time password counts, so the older
+    /// one would work again once the newer one expired unused (an invitation lasts longer than a reset). The older one is
+    /// closed as soon as the newer one's mail is out, and stays closed.
+    /// </summary>
     [Fact]
-    public async Task TheOlderOneTimePassword_ShouldNotWork_BeforeTheNewerOneIsUsed()
+    public async Task TheOlderOneTimePassword_ShouldStayClosed_WhenTheNewerOneExpiresUnused()
     {
-        using var rig = await AccountRig.StartAsync(mongo);
-        var first = await ResetAsync(rig);
-        var second = await ResetAsync(rig);
+        const string newPerson = "new.person@example.test";
+        var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
+        using var rig = await AccountRig.StartAsync(mongo, clock: clock);
+        await AccountRig.Form(rig.TeamMember(), ("name", "New Person"), ("email", newPerson), ("systemRole", "member")).SaveUser(CancellationToken.None);
+        var invitation = rig.Mail.LastTemporaryPassword;
+        Assert.True(await AsksForANewPasswordAsync(rig, newPerson, invitation));
 
-        Assert.False(await AsksForANewPasswordAsync(rig, AccountRig.NorthUser, first));
-        Assert.False(await rig.Auth.ConsumeTemporaryPasswordAsync(AccountRig.NorthUser, first, Chosen));
+        clock.Now = clock.Now.AddMinutes(1);
+        var reset = await ResetAsync(rig, newPerson);
+        Assert.False(await AsksForANewPasswordAsync(rig, newPerson, invitation));
 
-        Assert.True(await AsksForANewPasswordAsync(rig, AccountRig.NorthUser, second));
-        Assert.True(await rig.Auth.ConsumeTemporaryPasswordAsync(AccountRig.NorthUser, second, Chosen));
-        Assert.False(await rig.Auth.ConsumeTemporaryPasswordAsync(AccountRig.NorthUser, first, "someone-elses-password-1"));
+        clock.Now = clock.Now.AddMinutes(61); // the reset expired unused; the invitation had days to go
+        Assert.False(await AsksForANewPasswordAsync(rig, newPerson, reset));
+        Assert.False(await AsksForANewPasswordAsync(rig, newPerson, invitation));
+        Assert.False(await rig.Auth.ConsumeTemporaryPasswordAsync(newPerson, invitation, Chosen));
     }
 
     [Fact]

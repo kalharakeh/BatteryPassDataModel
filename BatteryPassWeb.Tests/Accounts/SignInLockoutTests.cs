@@ -142,6 +142,7 @@ public sealed class SignInLockoutTests(MongoFixture mongo)
         using var rig = await AccountRig.StartAsync(mongo);
         await WrongPasswordsAsync(rig, AccountRig.NorthUser, 10);
         await rig.Auth.CreatePasswordResetAsync(AccountRig.NorthUser, "127.0.0.1", "https://example.test");
+        await rig.Auth.MailsHandledAsync();
 
         var changed = await rig.Auth.ConsumeTemporaryPasswordAsync(AccountRig.NorthUser, rig.Mail.LastTemporaryPassword, "a-brand-new-password-1");
 

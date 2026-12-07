@@ -114,6 +114,7 @@ public sealed class PasswordRuleTests(MongoFixture mongo)
     {
         using var rig = await AccountRig.StartAsync(mongo);
         await rig.Auth.CreatePasswordResetAsync(AccountRig.NorthUser, "127.0.0.1", "http://localhost");
+        await rig.Auth.MailsHandledAsync();
         var temporary = rig.Mail.LastTemporaryPassword;
         var page = rig.LoginPage();
 

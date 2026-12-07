@@ -214,8 +214,16 @@ internal sealed class AccountRig(ServiceProvider services, IMongoDatabase databa
         public Task SendTemporaryPasswordAsync(string recipientEmail, string temporaryPassword, CancellationToken cancellationToken = default) =>
             SendOneTimePasswordAsync(new OneTimePasswordMail(OneTimePasswordMail.Reset, recipientEmail, recipientEmail, temporaryPassword, DateTimeOffset.UtcNow, string.Empty), cancellationToken);
 
-        public Task SendOneTimePasswordAsync(OneTimePasswordMail mail, CancellationToken cancellationToken = default)
+        /// <summary>Runs as the flow gets each mail, before it counts as sent: holds it, or changes the database meanwhile.</summary>
+        public Func<OneTimePasswordMail, Task>? WhileSending { get; set; }
+
+        public async Task SendOneTimePasswordAsync(OneTimePasswordMail mail, CancellationToken cancellationToken = default)
         {
+            if (WhileSending is { } meanwhile)
+            {
+                await meanwhile(mail);
+            }
+
             if (Fails)
             {
                 throw new InvalidOperationException("The flow answered 500.");
@@ -223,7 +231,6 @@ internal sealed class AccountRig(ServiceProvider services, IMongoDatabase databa
 
             LastTemporaryPassword = mail.TemporaryPassword;
             Mails.Add(mail);
-            return Task.CompletedTask;
         }
     }
 

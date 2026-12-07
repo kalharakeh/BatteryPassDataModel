@@ -182,6 +182,22 @@ internal sealed class ShellSite : IAsyncDisposable
         return (response.StatusCode, await response.Content.ReadAsStringAsync(), response.Headers.Location?.OriginalString);
     }
 
+    /// <summary>A form POST as <paramref name="email"/> (an account in the database), or as a visitor (G5 review).</summary>
+    public async Task<(HttpStatusCode Status, string Body, string? Location)> PostFormAsync(string path, string? email, params (string Key, string Value)[] fields)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, path)
+        {
+            Content = new FormUrlEncodedContent(fields.Select(field => new KeyValuePair<string, string>(field.Key, field.Value))),
+        };
+        if (email is not null)
+        {
+            request.Headers.Add(UserHeader, email);
+        }
+
+        using var response = await _http.SendAsync(request);
+        return (response.StatusCode, await response.Content.ReadAsStringAsync(), response.Headers.Location?.OriginalString);
+    }
+
     public async ValueTask DisposeAsync()
     {
         _http.Dispose();
