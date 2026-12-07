@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using BatteryPassWeb.Dpp.Api;
+using BatteryPassWeb.Dpp.Assembly;
 using BatteryPassWeb.Dpp.Catalog;
 using BatteryPassWeb.Dpp.Editing;
 using BatteryPassWeb.Dpp.Store;
@@ -133,7 +134,7 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
     [
         (63, "State of charge", "%"),
         (83, "Full cycles", ""),
-        (87, "Temperature", "°C"),
+        (1001, "Time in extreme heat", "min"), // E1, in place of the typed temperature (#87 is the four times now, package T87)
         (59, "Capacity fade", "%"),
     ];
 
@@ -197,15 +198,18 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
         var order = AttributeCatalog.All.Select((attribute, index) => (attribute.Number, index)).ToDictionary(pair => pair.Number, pair => pair.index);
         return latest
             .Where(value => value.Attribute.Change == ChangeRule.Live)
+            .SelectMany(TimesApart)
             .OrderBy(value => order.GetValueOrDefault(value.Attribute.Number, int.MaxValue))
             .Select(value =>
             {
-                var unit = value.Attribute.Unit ?? string.Empty;
+                // #87 reaches here only as an old typed temperature, whose words carry their own unit (package T87).
+                var unit = value.Attribute.Property == AttributeCatalog.TemperatureInformation ? string.Empty : value.Attribute.Unit ?? string.Empty;
                 var name = value.Attribute.IsExtension ? $"{value.Attribute.Label} {value.Attribute.Name}" : value.Attribute.Name;
                 var note = value.Origin is { } origin
                     ? $"{(origin.Measured ? "Measured" : "Entered")} {ValueWords.Time(origin.GeneratedAtUtc)} · {PassportPages.SourceWord(origin.Source)}"
                     : "When it was measured isn't known";
-                var shown = string.Join(", ", value.Lines.Select(line => line.Text));
+                // An old typed temperature says so, as on the passport's tabs (package T87).
+                var shown = string.Join(", ", value.Lines.Select(line => line.Label == TemperatureInformation.OldReadingLabel ? $"{line.Label}: {line.Text}" : line.Text));
                 return week.TryGetValue(value.Attribute.Property, out var chart)
                     ? chart with { Value = null, Note = note, Latest = shown, Period = period }
                     : new LiveTile(unit.Length == 0 ? name : $"{name} ({unit})", value.Attribute.Property, null, unit, note, [])
@@ -218,6 +222,23 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
                     };
             })
             .ToArray();
+    }
+
+    /// <summary>
+    /// #87 made from the four times (package T87) as the four values it is made of, E1–E4, each with its own chart, as
+    /// before #87 was made from them: so the tab shows the times once. Every other value as it is.
+    /// </summary>
+    private static IEnumerable<ShownValue> TimesApart(ShownValue value)
+    {
+        if (value.Attribute.Property != AttributeCatalog.TemperatureInformation || value.Lines.Any(line => line.Label == TemperatureInformation.OldReadingLabel))
+        {
+            return [value];
+        }
+
+        return TemperatureInformation.Parts
+            .Select(part => (part.Time, Line: value.Lines.FirstOrDefault(line => line.Label == $"{part.Time.Label} {part.Time.Name}")))
+            .Where(part => part.Line is not null)
+            .Select(part => new ShownValue(part.Time, [part.Line! with { Label = null }], value.Origin));
     }
 
     public async Task<IReadOnlyList<LiveTile>> TilesAsync(BatteryPack pack, BatteryModel model, CancellationToken cancellationToken = default)
@@ -270,7 +291,7 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
 
     /// <summary>
     /// A value's number: a plain number (#83, cycles), or the number inside the schema's small object, such as
-    /// { "percentUnit": "%", "percentageValue": 76 } (#63, #59) or { "degreeCelsiusUnit": "°C", "celsiusValue": 23 } (#87).
+    /// { "percentUnit": "%", "percentageValue": 76 } (#63, #59).
     /// </summary>
     private static decimal? Number(JsonNode? node) => node switch
     {

@@ -30,7 +30,7 @@ public sealed class ClusterBatteryPagesTests(MongoFixture mongo)
         var page = await Pages(rig).BatteryAsync(NorthAdmin, rig.PackId);
 
         Assert.NotNull(page);
-        Assert.Equal(["#63", "#83", "#87", "E1", "E2", "E3", "E4"], page.Live.Sections.SelectMany(section => section.Fields).Select(field => field.Attribute.Label));
+        Assert.Equal(["#63", "#83", "E1", "E2", "E3", "E4"], page.Live.Sections.SelectMany(section => section.Fields).Select(field => field.Attribute.Label));
         Assert.Equal($"{ClusterBatteryPages.BatteryHref(rig.PackId)}/live", page.Live.SaveAction);
         Assert.False(page.Live.ForTeam); // its fields say "the team", not "your team"
         Assert.All(page.Live.Sections.SelectMany(section => section.Fields), field => Assert.EndsWith("market surveillance and the team", field.SeenByOutsideTheTeam, StringComparison.Ordinal));

@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using BatteryPassWeb.Dpp.Assembly;
+using BatteryPassWeb.Dpp.Catalog;
 using BatteryPassWeb.Dpp.Forms;
 using BatteryPassWeb.Dpp.Values;
 
@@ -52,6 +54,13 @@ public static class ValueWords
         if (form.Attribute.Number == 4 && Instant(value) is { } updated)
         {
             return [new ValueLine(null, Time(updated))];
+        }
+
+        // #87 (package T87): the four extreme-temperature times, each with its label as E1–E4 read on their own; a
+        // temperature typed before the owner's decision of 7 Dec 2026 reads as the old reading it is.
+        if (form.Attribute.Property == AttributeCatalog.TemperatureInformation)
+        {
+            return TemperatureInformationLines(value);
         }
 
         // A code from the schema's lists in words: the passport status (#2, "Active"), the battery category (#20) and the
@@ -113,6 +122,26 @@ public static class ValueWords
                     .Select(part => new ValueLine(part.Label, part.Text!))
                     .ToArray();
         }
+    }
+
+    /// <summary>#87 in words: "E1 Time spent in extreme temperatures above boundary", "120 minutes", and so on; an old reading in °C.</summary>
+    private static IReadOnlyList<ValueLine> TemperatureInformationLines(JsonNode value)
+    {
+        if (TemperatureInformation.IsOldReading(value))
+        {
+            return Decimal(value["celsiusValue"]) is { } celsius ? [new ValueLine(TemperatureInformation.OldReadingLabel, $"{Number(celsius)} °C")] : [];
+        }
+
+        if (value is not JsonObject times)
+        {
+            return [];
+        }
+
+        return TemperatureInformation.Parts
+            .Select(part => (part.Time, Minutes: Decimal(times[part.Part])))
+            .Where(part => part.Minutes is not null)
+            .Select(part => new ValueLine($"{part.Time.Label} {part.Time.Name}", $"{Number(part.Minutes!.Value)} minutes"))
+            .ToArray();
     }
 
     /// <summary>A time on the passport pages, in the app's time zone: "28 Oct 2026, 10:30".</summary>

@@ -101,7 +101,10 @@ public static class AttributeCatalog
         new(83, "Number of full charging and discharging cycles", Performance, "numberOfFullChargingAndDischargingCycles", L.Pack, A.Purchaser, G.None, Live, C.Live, null, R.Conditional, true),
         new(84, "Cycle-life reference test", Performance, "cycleLifeReferenceTest", L.Model, A.Public, G.None, E.Team, C.Fixed, null, R.Conditional, true),
         new(85, "C-rate of relevant cycle-life test", Performance, "cRateOfRelevantCycleLifeTest", L.Model, A.Public, G.None, E.Team, C.Fixed, "A/Ah", R.Conditional, true),
-        new(87, "Temperature information", Performance, "temperatureInformation", L.Pack, A.Purchaser, G.None, Live, C.Live, "°C", R.Mandatory, true),
+        // #87 is the four extreme-temperature times E1–E4, in minutes, and when they were measured, as the BatteryPass data
+        // model has it: the app makes it from them, nobody types it (the owner's decision of 7 Dec 2026, package T87). Still
+        // live, so outside the signed part; the list's requirement stays, PassportNeeds says it never blocks.
+        new(87, "Temperature information", Performance, TemperatureInformation, L.Pack, A.Purchaser, G.None, E.System, C.Live, "min", R.Mandatory, true),
         new(88, "Temperature range idle state, lower boundary", Performance, "temperatureRangeIdleStateLowerBoundary", L.Model, A.Public, G.None, E.Team, C.Fixed, "°C", R.Mandatory, true),
         new(89, "Temperature range idle state, upper boundary", Performance, "temperatureRangeIdleStateUpperBoundary", L.Model, A.Public, G.None, E.Team, C.Fixed, "°C", R.Mandatory, true),
         new(92, "Information on accidents", Performance, "informationOnAccidents", L.Pack, A.Purchaser, G.None, PurchaserEditors, C.Live, null, R.Mandatory, true),
@@ -109,7 +112,7 @@ public static class AttributeCatalog
 
     /// <summary>
     /// Decision 28: the extreme-temperature times of the Polarion dynamic attribute list (DIN DKE 99100, 6.7.7.5–6.7.7.8),
-    /// added beyond the file. Kept like #87: live pack values from the BMS, seen by the purchaser and market surveillance.
+    /// added beyond the file. Live pack values from the BMS, seen by the purchaser and market surveillance; #87 is made of them.
     /// Whole minutes (decision 28, amended). They never block publication. Numbers 1001–1004 only keep them apart; pages show E1–E4.
     /// </summary>
     public static IReadOnlyList<AttributeDefinition> TemperatureTimes { get; } =
@@ -119,6 +122,12 @@ public static class AttributeCatalog
         new(1003, "Time spent charging during extreme temperatures above boundary", Performance, "timeSpentChargingDuringExtremeTemperaturesAboveBoundary", L.Pack, A.Purchaser, G.None, Live, C.Live, "min", R.Conditional, false, "E3"),
         new(1004, "Time spent charging during extreme temperatures below boundary", Performance, "timeSpentChargingDuringExtremeTemperaturesBelowBoundary", L.Pack, A.Purchaser, G.None, Live, C.Live, "min", R.Conditional, false, "E4"),
     ];
+
+    /// <summary>#87, which the app makes from E1–E4 (the owner's decision of 7 Dec 2026, package T87).</summary>
+    public const string TemperatureInformation = "temperatureInformation";
+
+    /// <summary>Why a value sent for #87 is refused, whoever sends it.</summary>
+    public const string TemperatureInformationRefusal = "#87 is filled from the battery system's extreme-temperature times";
 
     public const string ManufacturingCity = "manufacturingCity";
     public const string ManufacturingRegion = "manufacturingRegion";

@@ -29,7 +29,7 @@ public static partial class PublishWords
             ? AttributeCatalog.All.FirstOrDefault(attribute => attribute.Label == match.Groups[1].Value)
             : null;
 
-    /// <summary>A value the battery's cluster admin can add on the battery's page, under Live values (#63, #83, #87, E1–E4).</summary>
+    /// <summary>A value the battery's cluster admin can add on the battery's page, under Live values (#63, #83, E1–E4).</summary>
     public static bool ClusterAdminAdds(AttributeDefinition? attribute) =>
         attribute is not null && attribute.Change == ChangeRule.Live && attribute.Editors.HasFlag(AttributeEditors.BatteryClusterAdmins);
 

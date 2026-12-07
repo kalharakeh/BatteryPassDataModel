@@ -398,7 +398,7 @@ public sealed class SmallLetterSerialAddressTests(MongoFixture mongo)
             Assert.NotEqual(UploadService.Refused, checkedExport.Batteries[0].Outcome);
 
             // The app's own upload file, through the upload page and the API alike.
-            var file = JsonNode.Parse(UploadSamples.LiveValuesFile(named, at, 61, 23));
+            var file = JsonNode.Parse(UploadSamples.LiveValuesFile(named, at, 61));
             var report = await uploads.RunAsync(team, file, "page", "upload.json", preview: true);
             Assert.True(report.Problem is null, report.Problem);
             Assert.Equal(battery.Id, Assert.Single(report.Batteries).PackId);
@@ -406,8 +406,8 @@ public sealed class SmallLetterSerialAddressTests(MongoFixture mongo)
         }
 
         // A file that names the battery twice, once in each case, is refused both times: it is one battery.
-        var twice = JsonNode.Parse(UploadSamples.LiveValuesFile(Serial, at, 61, 23))!;
-        twice["batteries"]!.AsArray().Add(JsonNode.Parse(UploadSamples.LiveValuesFile("VPC8C05S-00001", at, 62, 23))!["batteries"]![0]!.DeepClone());
+        var twice = JsonNode.Parse(UploadSamples.LiveValuesFile(Serial, at, 61))!;
+        twice["batteries"]!.AsArray().Add(JsonNode.Parse(UploadSamples.LiveValuesFile("VPC8C05S-00001", at, 62))!["batteries"]![0]!.DeepClone());
         var both = await uploads.RunAsync(team, twice, "page", "upload.json", preview: true);
         Assert.All(both.Batteries, line => Assert.Equal((UploadService.Refused, UploadService.NamedTwice), (line.Outcome, line.Problem)));
 

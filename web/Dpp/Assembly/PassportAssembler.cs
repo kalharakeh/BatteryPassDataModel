@@ -19,7 +19,8 @@ public sealed record PassportSources(
 
 /// <summary>
 /// Builds the v2.0.1 passport JSON for one pack (design section 3). Each attribute is read from the record the
-/// catalogue names; stored values are copied as they are, and missing ones are left out.
+/// catalogue names; stored values are copied as they are, and missing ones are left out. #87 is made from E1–E4
+/// (<see cref="TemperatureInformation"/>).
 /// </summary>
 public static class PassportAssembler
 {
@@ -52,6 +53,7 @@ public static class PassportAssembler
         attribute.Storage switch
         {
             StorageLocation.System => SystemValue(attribute.Number, header),
+            _ when attribute.Property == AttributeCatalog.TemperatureInformation => TemperatureInformation.Of(sources.Pack.Values)?.Value.DeepClone(),
             StorageLocation.Pack => Stored(sources.Pack.Values, attribute),
             StorageLocation.Operator => Stored(sources.Operator.Values, attribute),
             StorageLocation.Batch => Stored(sources.Batch.Values, attribute),

@@ -590,6 +590,14 @@ public sealed class SavePipeline(
             return (KeyOutcome.Ignored, "not in the attribute list", null);
         }
 
+        // #87 is made from E1–E4 (package T87): a value sent for it is refused, whoever sends it; an empty one changes nothing.
+        if (attribute.Property == AttributeCatalog.TemperatureInformation)
+        {
+            return checkValue && IsEmpty(raw)
+                ? (KeyOutcome.KeptEmpty, "empty values never overwrite", null)
+                : (KeyOutcome.Rejected, AttributeCatalog.TemperatureInformationRefusal, null);
+        }
+
         if (attribute.Storage == StorageLocation.System || attribute.Editors == AttributeEditors.System)
         {
             return (KeyOutcome.Rejected, $"{attribute.Label} is set by the app", null);

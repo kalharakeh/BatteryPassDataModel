@@ -169,7 +169,7 @@ public sealed class ExportMonthManufacturingDateTests(MongoFixture mongo)
         var status = Assert.IsType<string>(controller.TempData[BatteryPassWeb.Controllers.ProductDataController.StatusKey]);
         Assert.StartsWith("Draft battery created with its export's readings.", status, StringComparison.Ordinal);
         Assert.Contains("The manufacturing date was taken from the export's date, 2026-11, as the export has no production date that can be used; correct it on the battery's page before publishing if it's wrong.", status, StringComparison.Ordinal);
-        Assert.EndsWith("Type its temperature: the export has none yet.", status, StringComparison.Ordinal);
+        Assert.DoesNotContain("temperature", status, StringComparison.OrdinalIgnoreCase); // #87 is made from the export's times (T87)
         Assert.Equal("2026-11", (await rig.Store.GetAsync<BatteryPack>(packId))!.Values["manufacturingDate"].Value!.GetValue<string>());
         Assert.DoesNotContain((await rig.Publication.CheckAsync(packId))!.Blocking, item => item.StartsWith("#17 ", StringComparison.Ordinal));
     }
@@ -230,7 +230,6 @@ public sealed class ExportMonthManufacturingDateTests(MongoFixture mongo)
 
     private static void NoDateNotes(IReadOnlyList<string> notes)
     {
-        Assert.Contains(BmsExportFormat.NoTemperature, notes);
         Assert.DoesNotContain(notes, note => note.Contains("manufacturing date", StringComparison.Ordinal) || note.Contains("production date", StringComparison.Ordinal));
     }
 

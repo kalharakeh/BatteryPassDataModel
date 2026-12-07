@@ -11,7 +11,7 @@ public enum Need
     /// <summary>Needed only after February 2027: a missing value is worth knowing, nothing more.</summary>
     Later,
 
-    /// <summary>A conditional value no question decides (#49 to #52, E1 to E4): never blocks, never warns.</summary>
+    /// <summary>A conditional value no question decides (#49 to #52, E1 to E4), and #87: never blocks, never warns.</summary>
     Optional,
 
     /// <summary>The model's answer says it isn't needed: a value filled in anyway is kept and published.</summary>
@@ -35,6 +35,15 @@ public static class PassportNeeds
     public static IReadOnlyDictionary<int, string> RequiredBeyondTheList { get; } = new Dictionary<int, string>
     {
         [57] = "The Regulation (Annex VI Part A, Annex XIII 1(g)) and the Commission's guidance make the rated capacity mandatory; the owner follows them, not the list's \"no\" (R22).",
+    };
+
+    /// <summary>
+    /// Values the list marks mandatory that never block publishing, with the reason: the app makes them from values that
+    /// may not be there yet. The catalogue keeps saying what the list says; this is the owner's decision on top of it.
+    /// </summary>
+    public static IReadOnlyDictionary<int, string> NeverBlocking { get; } = new Dictionary<int, string>
+    {
+        [87] = "The app makes it from the battery system's extreme-temperature times (E1–E4); until the export brings them it is simply absent (the owner's decision of 7 Dec 2026, T87).",
     };
 
     /// <summary>A mandatory value due by February 2027: the list's mark, or one of <see cref="RequiredBeyondTheList"/>.</summary>
@@ -62,7 +71,7 @@ public static class PassportNeeds
             };
         }
 
-        if (attribute.Requirement == Requirement.Conditional)
+        if (attribute.Requirement == Requirement.Conditional || NeverBlocking.ContainsKey(attribute.Number))
         {
             return Need.Optional;
         }

@@ -728,7 +728,6 @@ public sealed class DemoDataService(
             {
                 ["stateOfChargeSoC"] = 55 + (int)Math.Round(30 * Math.Sin(point * Math.PI / 4)),
                 ["numberOfFullChargingAndDischargingCycles"] = cycles + point / 2,
-                ["temperatureInformation"] = 22 + (int)Math.Round(6 * Math.Sin(point * Math.PI / 2)),
                 ["timeSpentInExtremeTemperaturesAboveBoundary"] = 30 + point,
                 ["timeSpentInExtremeTemperaturesBelowBoundary"] = 12 + point / 4,
                 ["timeSpentChargingDuringExtremeTemperaturesAboveBoundary"] = 0,
@@ -925,7 +924,7 @@ public sealed class DemoDataService(
 
             if (hasAdmin)
             {
-                var file = JsonNode.Parse(UploadSamples.LiveValuesFile(demo.Serial, now.AddMinutes(-30), 71, 22));
+                var file = JsonNode.Parse(UploadSamples.LiveValuesFile(demo.Serial, now.AddMinutes(-30), 71));
                 var readings = await uploads.RunAsync(ChangeSender.ClusterAdmin(SeedActor, demo.Cluster), file, "page", "readings.json", preview: false, cancellationToken);
                 made.Add(readings.UploadId);
             }

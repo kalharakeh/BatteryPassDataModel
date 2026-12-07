@@ -102,14 +102,14 @@ public sealed class SavePipelineTests(MongoFixture mongo)
     }
 
     [Theory]
-    [InlineData("cluster-test", "temperatureInformation", true)]
-    [InlineData("another-cluster", "temperatureInformation", false)]
+    [InlineData("cluster-test", "timeSpentInExtremeTemperaturesAboveBoundary", true)]
+    [InlineData("another-cluster", "timeSpentInExtremeTemperaturesAboveBoundary", false)]
     [InlineData("cluster-test", "batterySerialNumber", false)]
     public async Task ClusterAdmin_ShouldChangeOnlyPurchaserDataOfTheirOwnBatteries(string adminCluster, string key, bool saved)
     {
         var (store, context, _) = await DppStoreTesting.SeededStoreAsync(mongo);
         await new ClusterRepository(context).AuthoriseAsync(BatteryTesting.North); // finding R20
-        var value = key == "temperatureInformation" ? "31" : "\"X-1\"";
+        var value = key == "timeSpentInExtremeTemperaturesAboveBoundary" ? "31" : "\"X-1\"";
 
         var result = await SavePipelineTesting.Pipeline(store, context).SaveAsync(ChangeSender.ClusterAdmin("admin@example.com", adminCluster), PackChange((key, value)));
 

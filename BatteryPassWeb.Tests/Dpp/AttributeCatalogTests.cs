@@ -57,8 +57,9 @@ public sealed class AttributeCatalogTests
     [Fact]
     public void ClusterAdmins_ShouldEditExactlyThePurchaserData()
     {
+        // Except #87, which nobody types: the app makes it from E1–E4 (package T87).
         Assert.All(AttributeCatalog.All, a => Assert.Equal(
-            a.Audience == Audience.Purchaser,
+            a.Audience == Audience.Purchaser && a.Number != 87,
             a.Editors.HasFlag(AttributeEditors.BatteryClusterAdmins)));
     }
 
@@ -69,11 +70,11 @@ public sealed class AttributeCatalogTests
     }
 
     [Fact]
-    public void TheBatterySystemFeed_ShouldWriteOnlyStateOfChargeCyclesTemperatureAndTheExtremeTemperatureTimes()
+    public void TheBatterySystemFeed_ShouldWriteOnlyStateOfChargeCyclesAndTheExtremeTemperatureTimes()
     {
         var fed = AttributeCatalog.All.Where(a => a.Editors.HasFlag(AttributeEditors.BatterySystemFeed)).Select(a => a.Label);
 
-        Assert.Equal(["#63", "#83", "#87", "E1", "E2", "E3", "E4"], fed); // E1–E4: decision 28
+        Assert.Equal(["#63", "#83", "E1", "E2", "E3", "E4"], fed); // E1–E4: decision 28; #87 is made from them (T87)
     }
 
     [Fact]

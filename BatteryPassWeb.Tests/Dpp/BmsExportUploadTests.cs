@@ -42,7 +42,7 @@ public sealed class BmsExportUploadTests(MongoFixture mongo)
             },
             entry.Values.ToDictionary(pair => pair.Key, pair => pair.Value!.ToJsonString()));
         Assert.Equal([(1, null, "MD-A1"), (2, "MD-2", "MD-A2")], entry.Modules!.Select(module => (module.Position, module.SerialNumber, module.ConnectivityId)));
-        Assert.Equal([BmsExportFormat.NoTemperature], entry.Notes);
+        Assert.Empty(entry.Notes!); // #87 is made from E1–E4 now: no note about a temperature (T87)
         Assert.Equal(["manufacturingDate"], entry.FillOnly);
         Assert.Equal(126.0m, entry.RemainingCapacityAh);
     }
@@ -126,7 +126,7 @@ public sealed class BmsExportUploadTests(MongoFixture mongo)
         Assert.Equal(6, outcomes.Count);
         Assert.All(outcomes, pair => Assert.Equal("saved", pair.Value));
         Assert.Equal("the module list was set: 2 modules", battery.GetProperty("modules").GetString());
-        Assert.Equal([BmsExportFormat.NoTemperature, BmsExportUploadTests.DateNotUsed], battery.GetProperty("notes").EnumerateArray().Select(note => note.GetString()));
+        Assert.Equal([BmsExportUploadTests.DateNotUsed], battery.GetProperty("notes").EnumerateArray().Select(note => note.GetString()));
 
         var pack = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!;
         Assert.Equal((27, "feed"), (pack.Values["stateOfChargeSoC"].Value!["percentageValue"]!.GetValue<int>(), pack.Values["stateOfChargeSoC"].Source));
@@ -135,7 +135,7 @@ public sealed class BmsExportUploadTests(MongoFixture mongo)
         Assert.Equal(["MD-A1", "MD-A2"], pack.Modules.Select(module => module.ConnectivityId));
         var logged = Assert.Single(Assert.Single(await rig.Store.ListUploadsAsync(10)).Batteries);
         Assert.Equal("the module list was set: 2 modules", logged.Modules);
-        Assert.Equal([BmsExportFormat.NoTemperature, DateNotUsed], logged.Notes);
+        Assert.Equal([DateNotUsed], logged.Notes);
         Assert.Equal("Modules of battery VPC8C05-6788 set from the battery system's export: 2 modules", (await LastAsync(rig, BatteryPages.ModulesSetEvent))["message"].AsString);
     }
 

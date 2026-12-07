@@ -33,7 +33,7 @@ public sealed class LiveTrendsTests(MongoFixture mongo)
         var charge = tiles.Single(tile => tile.Property == "stateOfChargeSoC");
         var fade = tiles.Single(tile => tile.Property == "capacityFade");
 
-        Assert.Equal(["State of charge", "Full cycles", "Temperature", "Capacity fade"], tiles.Select(tile => tile.Title));
+        Assert.Equal(["State of charge", "Full cycles", "Time in extreme heat", "Capacity fade"], tiles.Select(tile => tile.Title)); // E1 in place of a typed temperature (T87)
         Assert.Equal("61 %", charge.Shown);
         Assert.Equal([40m, 55m, 61m], charge.Points.Select(point => point.Value)); // the reading of 200 hours ago is older than 7 days
         Assert.Equal("From 40 to 61 over the last 7 days", charge.TrendWords);

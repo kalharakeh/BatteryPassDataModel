@@ -57,7 +57,7 @@ public sealed class ExportProductionDateTests(MongoFixture mongo)
         Assert.Equal(0, entry.Values["timeSpentInExtremeTemperaturesBelowBoundary"]!.GetValue<int>());
         Assert.Equal(0, entry.Values["timeSpentChargingDuringExtremeTemperaturesAboveBoundary"]!.GetValue<int>());
         Assert.Equal("2026-11", entry.Values["manufacturingDate"]!.GetValue<string>()); // package ME: the export's own month
-        Assert.Contains(BmsExportFormat.NoTemperature, entry.Notes!);
+        Assert.DoesNotContain(entry.Notes!, note => note.Contains("#87", StringComparison.Ordinal)); // made from E1–E4 (T87)
     }
 
     [Fact]

@@ -53,7 +53,11 @@ public static class PassportStaticCore
         header["lastUpdated"] = PassportAssembler.FormatTimestamp(lastUpdatedUtc);
         foreach (var attribute in NotSigned.Where(a => a.Change == ChangeRule.Live))
         {
-            if (liveValues is not null && liveValues.TryGetValue(attribute.Property, out var value))
+            // #87 is made from the live times E1–E4 (package T87), as the assembler makes it.
+            var value = attribute.Property == AttributeCatalog.TemperatureInformation
+                ? TemperatureInformation.Of(liveValues)
+                : liveValues?.GetValueOrDefault(attribute.Property);
+            if (value is not null)
             {
                 Child(Child(passport, AttributeDefinition.DataRoot), attribute.Section)[attribute.Property] = value.Value.DeepClone();
             }

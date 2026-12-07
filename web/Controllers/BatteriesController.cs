@@ -143,7 +143,8 @@ public sealed class BatteriesController(BatteryPages pages, DocumentService docu
                 }
                 else if (problem is null)
                 {
-                    TempData[ProductDataController.StatusKey] = $"Draft battery created with its export's readings. {done} Type its temperature: the export has none yet.";
+                    // Package T87: #87 is made from the export's extreme-temperature times, so nothing is left to type.
+                    TempData[ProductDataController.StatusKey] = $"Draft battery created with its export's readings. {done}";
                 }
                 else
                 {

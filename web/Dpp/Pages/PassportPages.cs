@@ -433,8 +433,15 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
     private IReadOnlyList<ShownValue> Shown(JsonObject passport, PassportSources sources, bool detail, IEnumerable<AttributeDefinition> attributes)
     {
         var shown = new List<ShownValue>();
+        // #87 made from E1–E4 shows the four times as its lines (package T87): they aren't listed again on their own.
+        var timesInTemperature = TemperatureInformation.IsTimes(Find(passport, AttributeCatalog.ByNumber(87)));
         foreach (var attribute in attributes)
         {
+            if (timesInTemperature && AttributeCatalog.TemperatureTimes.Contains(attribute))
+            {
+                continue;
+            }
+
             var value = Find(passport, attribute);
             var lines = ValueWords.Lines(forms.For(attribute), value);
             if (lines.Count == 0)
@@ -457,6 +464,7 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
     {
         var stored = attribute.Storage switch
         {
+            _ when attribute.Property == AttributeCatalog.TemperatureInformation => TemperatureInformation.Of(sources.Pack.Values), // made from E1–E4 (T87)
             StorageLocation.Pack => sources.Pack.Values.GetValueOrDefault(attribute.Property),
             StorageLocation.Operator => sources.Operator.Values.GetValueOrDefault(attribute.Property),
             StorageLocation.Batch => sources.Batch.Values.GetValueOrDefault(attribute.Property),

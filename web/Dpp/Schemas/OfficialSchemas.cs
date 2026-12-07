@@ -35,6 +35,46 @@ public sealed class OfficialSchemas
         Feb2027Document = JsonNode.Parse(feb2027Text)!;
         Full = JsonSchema.FromText(fullText, _buildOptions, new Uri(FullAddress));
         Feb2027 = JsonSchema.FromText(feb2027Text, _buildOptions, new Uri(Feb2027Address));
+        _fullWithTimes = JsonSchema.FromText(WithTemperatureTimes(fullText), _buildOptions, new Uri(BaseAddress + "other-industrial-temperature-times.json"));
+        _feb2027WithTimes = JsonSchema.FromText(WithTemperatureTimes(feb2027Text), _buildOptions, new Uri(BaseAddress + "other-industrial-feb27-temperature-times.json"));
+    }
+
+    /// <summary>The two schemas with #87 as the data model's four times (<see cref="WithTemperatureTimes"/>).</summary>
+    private readonly JsonSchema _fullWithTimes;
+
+    private readonly JsonSchema _feb2027WithTimes;
+
+    /// <summary>
+    /// The BatteryPass data model's #87 (its Performance part 1.2.0, <c>TemperatureConditionsEntity</c>): the four
+    /// extreme-temperature times and when they were measured, all required.
+    /// </summary>
+    private const string TemperatureConditions = """
+        {
+          "type": "object",
+          "properties": {
+            "timeExtremeHighTemp": { "type": "number" },
+            "timeExtremeLowTemp": { "type": "number" },
+            "timeExtremeHighTempCharging": { "type": "number" },
+            "timeExtremeLowTempCharging": { "type": "number" },
+            "lastUpdate": { "type": "string", "pattern": "^-?([1-9][0-9]{3,}|0[0-9]{3})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T(([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]+)?|(24:00:00(\\.0+)?))(Z|(\\+|-)((0[0-9]|1[0-3]):[0-5][0-9]|14:00))?$" }
+          },
+          "required": ["timeExtremeHighTemp", "timeExtremeLowTemp", "timeExtremeHighTempCharging", "timeExtremeLowTempCharging", "lastUpdate"]
+        }
+        """;
+
+    /// <summary>
+    /// A schema of the file with #87 as the data model's four times (the owner's decision of 7 Dec 2026, package T87). A
+    /// passport checks against it unless its #87 is a temperature typed before the decision, in the file's °C, which checks
+    /// against the file as published. The file's own text (<see cref="FullDocument"/>, read by the forms) is left as it is.
+    /// </summary>
+    private static string WithTemperatureTimes(string text)
+    {
+        var document = JsonNode.Parse(text)!;
+        var definitions = document["$defs"]!.AsObject();
+        definitions["temperatureConditions"] = JsonNode.Parse(TemperatureConditions);
+        var property = definitions["performanceAndDurability"]!["properties"]!["temperatureInformation"]!.AsObject();
+        property["$ref"] = DefsPrefix + "temperatureConditions";
+        return document.ToJsonString();
     }
 
     /// <summary>The full schema as JSON, for reading property definitions and required lists.</summary>
@@ -80,9 +120,24 @@ public sealed class OfficialSchemas
     public static IReadOnlyList<string> RequiredProperties(JsonNode document, string section) =>
         document["$defs"]?[section]?["required"]?.AsArray().Select(name => name!.GetValue<string>()).ToArray() ?? [];
 
-    /// <summary>Checks a whole passport against the full schema, or against the Feb-2027 variant.</summary>
-    public IReadOnlyList<SchemaIssue> CheckPassport(JsonNode passport, bool feb2027Variant) =>
-        Evaluate(feb2027Variant ? Feb2027 : Full, passport);
+    /// <summary>
+    /// Checks a whole passport against the full schema, or against the Feb-2027 variant; with #87 as the data model's
+    /// four times unless the passport's #87 is an old typed temperature (package T87).
+    /// </summary>
+    public IReadOnlyList<SchemaIssue> CheckPassport(JsonNode passport, bool feb2027Variant)
+    {
+        var oldTemperature = passport?["batteryPassportData"]?["performanceAndDurability"]?["temperatureInformation"] is JsonObject temperature
+            && temperature.ContainsKey("celsiusValue");
+        return Evaluate(
+            (feb2027Variant, oldTemperature) switch
+            {
+                (true, true) => Feb2027,
+                (false, true) => Full,
+                (true, false) => _feb2027WithTimes,
+                (false, false) => _fullWithTimes,
+            },
+            passport);
+    }
 
     /// <summary>Checks one value against its property's definition in the full schema.</summary>
     public IReadOnlyList<SchemaIssue> CheckProperty(string section, string property, JsonNode? value)

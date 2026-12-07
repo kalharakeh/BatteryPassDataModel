@@ -20,7 +20,6 @@ public sealed partial class BmsExportFormat : IUploadAdapter
     /// <summary>The mapping version the adapter was checked against; another version is read the same way, with a note.</summary>
     public const string CheckedVersion = "01.32.07";
 
-    public const string NoTemperature = "the export has no pack temperature yet, so #87 is left as it is";
     /// <summary>The earliest production month the export's date is taken for (decision 63).</summary>
     public const string EarliestProductionMonth = "2015-01";
 
@@ -99,8 +98,6 @@ public sealed partial class BmsExportFormat : IUploadAdapter
         {
             values["numberOfFullChargingAndDischargingCycles"] = (int)Math.Floor(cycles);
         }
-
-        notes.Add(NoTemperature);
 
         // E1 and E2: seconds, as whole minutes completed (decision 28).
         if (Raw(exportValues, "timeSpentInExtremeHighTemperature") is { } high)

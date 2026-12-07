@@ -214,11 +214,6 @@
         {
             <small class="bp-field-help">@hint</small>
         }
-        @if (field.ExportNote is { } exportNote)
-        {
-            @* R09: the battery system's export has no pack temperature yet; said only while #87 is empty (round two, E). *@
-            <small class="bp-field-help" data-no-export-temperature>@exportNote</small>
-        }
         @if (IdentifierForms.ActorIdNote(definition.Number, field.Texts.Values.FirstOrDefault()) is { } note)
         {
             <small class="bp-field-help text-warning-emphasis" data-actor-id-note>@note</small>

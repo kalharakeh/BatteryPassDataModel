@@ -9,9 +9,9 @@ using BatteryPassWeb.Dpp.Uploads;
 namespace BatteryPassWeb.Tests.Dpp;
 
 /// <summary>
-/// R09: a battery needs a state of charge (#63) and a temperature (#87) before it publishes. Created from its battery
-/// system's export, it takes the export's readings as its first values; the export has no temperature yet, so that one
-/// is typed.
+/// R09: a battery needs a state of charge (#63) before it publishes. Created from its battery system's export, it takes
+/// the export's readings as its first values; #87 is made from the export's extreme-temperature times (package T87), so
+/// nothing is left to type.
 /// </summary>
 [Collection(MongoCollection.Name)]
 public sealed class NewBatteryFromExportTests(MongoFixture mongo)
@@ -32,7 +32,7 @@ public sealed class NewBatteryFromExportTests(MongoFixture mongo)
     }
 
     [Fact]
-    public async Task ABatteryCreatedFromItsExport_ShouldHaveItsStateOfChargeWithoutTyping_AndStillNeedItsTemperature()
+    public async Task ABatteryCreatedFromItsExport_ShouldHaveItsStateOfChargeAndTemperatureInformationWithoutTyping()
     {
         var rig = await PublicationTesting.RigAsync(mongo).WithClustersAsync();
         var created = await BatteryTesting.Creation(rig).CreateAsync(
@@ -49,13 +49,14 @@ public sealed class NewBatteryFromExportTests(MongoFixture mongo)
         Assert.Equal(12, pack.Values["numberOfFullChargingAndDischargingCycles"].Value!.GetValue<int>());
         Assert.Equal("2026-03", pack.Values["manufacturingDate"].Value!.GetValue<string>());
         Assert.False(pack.Values.ContainsKey("temperatureInformation"));
+        Assert.True(BatteryPassWeb.Dpp.Assembly.TemperatureInformation.IsTimes(BatteryPassWeb.Dpp.Assembly.TemperatureInformation.Of(pack.Values)?.Value)); // #87 from E1–E4 (T87)
         var blocking = (await rig.Publication.CheckAsync(packId))!.Blocking;
         Assert.DoesNotContain(blocking, item => item.StartsWith("#63 ", StringComparison.Ordinal));
-        Assert.Contains(blocking, item => item.StartsWith("#87 ", StringComparison.Ordinal));
+        Assert.DoesNotContain(blocking, item => item.StartsWith("#87 ", StringComparison.Ordinal) || item.Contains("temperatureInformation", StringComparison.Ordinal));
     }
 
     [Fact]
-    public async Task TheNewBatteryPage_ShouldCreateTheBatteryWithItsExportsReadings_AndSayToTypeTheTemperature()
+    public async Task TheNewBatteryPage_ShouldCreateTheBatteryWithItsExportsReadings_AndNotAskForTheTemperature()
     {
         var rig = await PublicationTesting.RigAsync(mongo).WithClustersAsync();
         var bytes = Bytes(BmsExportUploadTests.Export(Serial));
@@ -67,7 +68,7 @@ public sealed class NewBatteryFromExportTests(MongoFixture mongo)
         var url = Assert.IsType<RedirectResult>(result).Url;
         var status = Assert.IsType<string>(controller.TempData[BatteryPassWeb.Controllers.ProductDataController.StatusKey]);
         Assert.StartsWith("Draft battery created with its export's readings.", status, StringComparison.Ordinal);
-        Assert.EndsWith("Type its temperature: the export has none yet.", status, StringComparison.Ordinal);
+        Assert.DoesNotContain("temperature", status, StringComparison.OrdinalIgnoreCase); // #87 is made from the times (T87)
         var pack = (await rig.Store.GetAsync<BatteryPack>(url["/admin/batteries/".Length..]))!;
         Assert.Equal(27, pack.Values["stateOfChargeSoC"].Value!["percentageValue"]!.GetValue<int>());
     }
@@ -88,15 +89,16 @@ public sealed class NewBatteryFromExportTests(MongoFixture mongo)
     }
 
     [Fact]
-    public async Task TheTemperatureField_ShouldSayThatTheExportHasNone_OnlyWhileItIsEmpty()
+    public async Task TheLiveValuesEditor_ShouldOfferNoTemperatureField_WhenTheAppMakesItFromTheTimes()
     {
+        // Package T87: #87 is made from E1–E4, so it is neither typed nor asked for, with or without a value.
         var rig = await PublicationTesting.RigAsync(mongo).WithClustersAsync();
-        string? Note(BatteryPassWeb.Dpp.Pages.BatteryPage page) => page.Live.Sections.SelectMany(section => section.Fields).Single(field => field.Attribute.Number == 87).ExportNote;
+        bool Offered(BatteryPassWeb.Dpp.Pages.BatteryPage page) => page.Live.Sections.SelectMany(section => section.Fields).Any(field => field.Attribute.Number == 87);
 
-        Assert.Null(Note((await BatteryTesting.Pages(rig).BatteryAsync(rig.PackId))!)); // the seed battery has a temperature
+        Assert.False(Offered((await BatteryTesting.Pages(rig).BatteryAsync(rig.PackId))!)); // the seed battery has an old typed temperature
         await rig.Store.SetValuesAsync<BatteryPack>(rig.PackId, new Dictionary<string, BatteryPassWeb.Dpp.Values.AttributeValue>(), ["temperatureInformation"]);
-        Assert.Equal("The battery system's export has no temperature yet: type it here.", Note((await BatteryTesting.Pages(rig).BatteryAsync(rig.PackId))!));
-        Assert.Contains("field.ExportNote", File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "ProductData", "_EditorField.cshtml")), StringComparison.Ordinal); // the page shows it
+        Assert.False(Offered((await BatteryTesting.Pages(rig).BatteryAsync(rig.PackId))!));
+        Assert.DoesNotContain("export has no temperature", File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "ProductData", "_EditorField.cshtml")), StringComparison.Ordinal);
     }
 
     [Fact]

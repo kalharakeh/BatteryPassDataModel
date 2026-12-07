@@ -26,7 +26,7 @@ public sealed class UploadServiceTests(MongoFixture mongo)
     {
         var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
 
-        var report = await Run(rig, PublicationTesting.Team, File(Entry(Serial(rig), """{ "stateOfChargeSoC": 55, "temperatureInformation": 21, "batteryMass": 500, "colour": "red" }""", "2026-10-29T07:00:00Z")));
+        var report = await Run(rig, PublicationTesting.Team, File(Entry(Serial(rig), """{ "stateOfChargeSoC": 55, "timeSpentInExtremeTemperaturesAboveBoundary": 21, "batteryMass": 500, "colour": "red" }""", "2026-10-29T07:00:00Z")));
 
         Assert.Null(report.Problem);
         var battery = Assert.Single(report.Batteries);

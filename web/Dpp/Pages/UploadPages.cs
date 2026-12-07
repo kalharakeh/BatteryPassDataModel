@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using BatteryPassWeb.Dpp.Access;
+using BatteryPassWeb.Dpp.Assembly;
 using BatteryPassWeb.Dpp.Catalog;
 using BatteryPassWeb.Dpp.Editing;
 using BatteryPassWeb.Dpp.Forms;
@@ -323,10 +324,13 @@ public sealed class UploadPages(UploadService uploads, AttributeForms forms, Att
                 KeyOutcome.Ignored => "Ignored: not in the attribute list",
                 _ => $"Not saved: {value.Message}",
             };
+            // #87 is made from E1–E4 (package T87): "Now" is what the passport shows, and what the file sent is shown as sent.
+            var temperature = attribute?.Property == AttributeCatalog.TemperatureInformation;
             return new UploadValueRow(
                 label,
-                attribute is null || !MaySeeNow(attribute, pack, forTeam) ? string.Empty : Text(attribute, pack.Values.GetValueOrDefault(value.Key)?.Value),
-                attribute is null ? sent?.ToJsonString() ?? string.Empty : Text(attribute, sent is null ? null : normalizer.Normalize(attribute, sent)),
+                attribute is null || !MaySeeNow(attribute, pack, forTeam) ? string.Empty
+                    : Text(attribute, temperature ? TemperatureInformation.Of(pack.Values)?.Value : pack.Values.GetValueOrDefault(value.Key)?.Value),
+                attribute is null || temperature ? sent?.ToJsonString() ?? string.Empty : Text(attribute, sent is null ? null : normalizer.Normalize(attribute, sent)),
                 result,
                 value.Outcome == KeyOutcome.Rejected,
                 value.Outcome is KeyOutcome.Ignored or KeyOutcome.KeptEmpty || value.Kept);

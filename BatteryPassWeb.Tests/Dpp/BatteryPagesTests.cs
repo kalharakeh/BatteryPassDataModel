@@ -19,7 +19,7 @@ public sealed class BatteryPagesTests(MongoFixture mongo)
     public void ABattery_ShouldTypeItsOwnValuesAndItsLiveValuesInTwoForms()
     {
         Assert.Equal([11, 13, 17, 19], RecordEditor.AttributesOf(TargetKind.Pack).Select(attribute => attribute.Number));
-        Assert.Equal(["#63", "#83", "#87", "E1", "E2", "E3", "E4"], RecordEditor.LiveAttributes.Select(attribute => attribute.Label)); // E1–E4: decision 28
+        Assert.Equal(["#63", "#83", "E1", "E2", "E3", "E4"], RecordEditor.LiveAttributes.Select(attribute => attribute.Label)); // E1–E4: decision 28; #87 is made from them (T87)
         Assert.Equal([13], BatteryPages.ValueAttributes(published: true).Select(attribute => attribute.Number));
         Assert.Equal([11, 13, 17, 19], BatteryPages.ValueAttributes(published: false).Select(attribute => attribute.Number));
     }
@@ -97,7 +97,7 @@ public sealed class BatteryPagesTests(MongoFixture mongo)
     public async Task ADraftsPage_ShouldSayWhatIsMissingUnderTheRecordThatHoldsIt()
     {
         var rig = await PublicationTesting.RigAsync(mongo).WithClustersAsync();
-        await rig.Store.SetValuesAsync<BatteryPack>(rig.PackId, new Dictionary<string, AttributeValue>(), ["thirdPartyServiceProvider", "temperatureInformation"]);
+        await rig.Store.SetValuesAsync<BatteryPack>(rig.PackId, new Dictionary<string, AttributeValue>(), ["thirdPartyServiceProvider", "stateOfChargeSoC"]);
         await rig.Store.SetValuesAsync<BatteryModel>(rig.Seed.Sources.Model.Id, new Dictionary<string, AttributeValue>(), ["batteryMass"]);
 
         var page = await BatteryTesting.Pages(rig).BatteryAsync(rig.PackId);
@@ -108,7 +108,7 @@ public sealed class BatteryPagesTests(MongoFixture mongo)
         Assert.Collection(
             page.Publication.Missing,
             group => Assert.Equal(("This battery", "/admin/batteries/pack-VPC8C05-6788#values", 13), (group.Record, group.Href, group.Attributes.Single().Number)),
-            group => Assert.Equal(("This battery's live values", "/admin/batteries/pack-VPC8C05-6788#live", 87), (group.Record, group.Href, group.Attributes.Single().Number)),
+            group => Assert.Equal(("This battery's live values", "/admin/batteries/pack-VPC8C05-6788#live", 63), (group.Record, group.Href, group.Attributes.Single().Number)),
             group => Assert.Equal(($"Model {rig.Seed.Sources.Model.Name}", $"{ProductDataPages.FamilyHref(rig.Seed.Sources.Model.FamilyId, rig.Seed.Sources.Model.Id)}#editor", 21), (group.Record, group.Href, group.Attributes.Single().Number)));
         Assert.Equal(3, page.Publication.MissingCount);
         Assert.Equal([11, 13, 17, 19], page.Values.Sections.SelectMany(section => section.Fields).Select(field => field.Attribute.Number));
@@ -175,14 +175,14 @@ public sealed class BatteryPagesTests(MongoFixture mongo)
         await rig.Pipeline.SaveAsync(
             ChangeSender.Feed("bms@example.com", BatteryTesting.North),
             new ChangeSet(TargetKind.Pack, rig.PackId, new Dictionary<string, JsonNode?> { ["stateOfChargeSoC"] = 61 }, "feed"));
-        form[BatteryTesting.Field("temperatureInformation")] = "19";
+        form[BatteryTesting.Field("timeSpentInExtremeTemperaturesAboveBoundary")] = "19";
 
         var (_, save) = (await pages.SaveAsync(Who, rig.PackId, liveValues: true, PageTesting.Field(form), stamp, null, confirmed: false))!.Value;
 
         Assert.Equal(1, save.SavedCount);
         var values = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values;
         Assert.Equal(61, values["stateOfChargeSoC"].Value["percentageValue"]!.GetValue<int>());
-        Assert.Equal(19, values["temperatureInformation"].Value["celsiusValue"]!.GetValue<int>());
+        Assert.Equal(19, values["timeSpentInExtremeTemperaturesAboveBoundary"].Value.GetValue<int>());
     }
 
     [Fact]

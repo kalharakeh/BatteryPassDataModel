@@ -85,15 +85,15 @@ public sealed class ClusterBatteriesControllerTests(MongoFixture mongo)
     public async Task LiveValues_ShouldBeSavedAndThePageOpenAtTheirCard()
     {
         var rig = await RigAsync();
-        var form = await LiveFormAsync(rig, "temperatureInformation", "21");
+        var form = await LiveFormAsync(rig, "timeSpentInExtremeTemperaturesAboveBoundary", "21");
         var controller = Controller(rig, NorthAdmin, "clusterAdmin", form);
 
         var redirect = Assert.IsType<RedirectResult>(await controller.SaveLiveValues(rig.PackId, CancellationToken.None));
 
         Assert.Equal($"{ClusterBatteryPages.BatteryHref(rig.PackId)}#live", redirect.Url);
         Assert.Equal("live", controller.TempData[BatteriesController.CardKey]);
-        var temperature = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values["temperatureInformation"];
-        Assert.Equal(21, temperature.Value!["celsiusValue"]!.GetValue<int>());
+        var temperature = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values["timeSpentInExtremeTemperaturesAboveBoundary"];
+        Assert.Equal(21, temperature.Value!.GetValue<int>());
         Assert.Equal(NorthAdmin, temperature.Who);
     }
 

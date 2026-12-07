@@ -1012,10 +1012,10 @@
           "percentageValue": 76
         },
         "numberOfFullChargingAndDischargingCycles": 412,
-        "temperatureInformation": {
-          "degreeCelsiusUnit": "°C",
-          "celsiusValue": 23
-        }
+        "timeSpentInExtremeTemperaturesAboveBoundary": 45,
+        "timeSpentInExtremeTemperaturesBelowBoundary": 12,
+        "timeSpentChargingDuringExtremeTemperaturesAboveBoundary": 0,
+        "timeSpentChargingDuringExtremeTemperaturesBelowBoundary": 0
       },
       "publish": true,
       "newVersion": {
@@ -1050,10 +1050,10 @@
           "percentageValue": 81
         },
         "numberOfFullChargingAndDischargingCycles": 96,
-        "temperatureInformation": {
-          "degreeCelsiusUnit": "°C",
-          "celsiusValue": 21
-        }
+        "timeSpentInExtremeTemperaturesAboveBoundary": 50,
+        "timeSpentInExtremeTemperaturesBelowBoundary": 14,
+        "timeSpentChargingDuringExtremeTemperaturesAboveBoundary": 0,
+        "timeSpentChargingDuringExtremeTemperaturesBelowBoundary": 0
       },
       "publish": true,
       "modules": 7,
@@ -1076,10 +1076,10 @@
           "percentageValue": 95
         },
         "numberOfFullChargingAndDischargingCycles": 3,
-        "temperatureInformation": {
-          "degreeCelsiusUnit": "°C",
-          "celsiusValue": 21
-        }
+        "timeSpentInExtremeTemperaturesAboveBoundary": 55,
+        "timeSpentInExtremeTemperaturesBelowBoundary": 16,
+        "timeSpentChargingDuringExtremeTemperaturesAboveBoundary": 0,
+        "timeSpentChargingDuringExtremeTemperaturesBelowBoundary": 0
       }
     },
     {
@@ -1097,10 +1097,10 @@
           "percentageValue": 64
         },
         "numberOfFullChargingAndDischargingCycles": 655,
-        "temperatureInformation": {
-          "degreeCelsiusUnit": "°C",
-          "celsiusValue": 25
-        }
+        "timeSpentInExtremeTemperaturesAboveBoundary": 60,
+        "timeSpentInExtremeTemperaturesBelowBoundary": 18,
+        "timeSpentChargingDuringExtremeTemperaturesAboveBoundary": 0,
+        "timeSpentChargingDuringExtremeTemperaturesBelowBoundary": 0
       },
       "publish": true,
       "history": true,
@@ -1141,10 +1141,10 @@
           "percentageValue": 90
         },
         "numberOfFullChargingAndDischargingCycles": 0,
-        "temperatureInformation": {
-          "degreeCelsiusUnit": "°C",
-          "celsiusValue": 20
-        }
+        "timeSpentInExtremeTemperaturesAboveBoundary": 65,
+        "timeSpentInExtremeTemperaturesBelowBoundary": 20,
+        "timeSpentChargingDuringExtremeTemperaturesAboveBoundary": 0,
+        "timeSpentChargingDuringExtremeTemperaturesBelowBoundary": 0
       }
     },
     {
@@ -1162,10 +1162,10 @@
           "percentageValue": 58
         },
         "numberOfFullChargingAndDischargingCycles": 1210,
-        "temperatureInformation": {
-          "degreeCelsiusUnit": "°C",
-          "celsiusValue": 27
-        }
+        "timeSpentInExtremeTemperaturesAboveBoundary": 70,
+        "timeSpentInExtremeTemperaturesBelowBoundary": 22,
+        "timeSpentChargingDuringExtremeTemperaturesAboveBoundary": 0,
+        "timeSpentChargingDuringExtremeTemperaturesBelowBoundary": 0
       },
       "publish": true,
       "history": true,
@@ -1186,10 +1186,10 @@
           "percentageValue": 88
         },
         "numberOfFullChargingAndDischargingCycles": 0,
-        "temperatureInformation": {
-          "degreeCelsiusUnit": "°C",
-          "celsiusValue": 19
-        }
+        "timeSpentInExtremeTemperaturesAboveBoundary": 75,
+        "timeSpentInExtremeTemperaturesBelowBoundary": 24,
+        "timeSpentChargingDuringExtremeTemperaturesAboveBoundary": 0,
+        "timeSpentChargingDuringExtremeTemperaturesBelowBoundary": 0
       }
     },
     {
@@ -1207,10 +1207,10 @@
           "percentageValue": 0
         },
         "numberOfFullChargingAndDischargingCycles": 2950,
-        "temperatureInformation": {
-          "degreeCelsiusUnit": "°C",
-          "celsiusValue": 15
-        }
+        "timeSpentInExtremeTemperaturesAboveBoundary": 80,
+        "timeSpentInExtremeTemperaturesBelowBoundary": 26,
+        "timeSpentChargingDuringExtremeTemperaturesAboveBoundary": 0,
+        "timeSpentChargingDuringExtremeTemperaturesBelowBoundary": 0
       },
       "publish": true,
       "modules": 10,

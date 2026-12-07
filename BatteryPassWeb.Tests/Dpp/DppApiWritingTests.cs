@@ -84,8 +84,8 @@ public sealed class DppApiWritingTests(MongoFixture mongo)
         var rig = await PublicationTesting.RigAsync(mongo).WithClustersAsync();
         var tokens = await TokensAsync(rig);
 
-        var cluster = Assert.IsType<ObjectResult>(await Write(rig, tokens["north-write"], Serial(rig), """{ "values": { "temperatureInformation": 22 } }"""));
-        var team = await Write(rig, tokens["global-write"], Serial(rig), """{ "values": { "temperatureInformation": 22 } }""");
+        var cluster = Assert.IsType<ObjectResult>(await Write(rig, tokens["north-write"], Serial(rig), """{ "values": { "timeSpentInExtremeTemperaturesAboveBoundary": 22 } }"""));
+        var team = await Write(rig, tokens["global-write"], Serial(rig), """{ "values": { "timeSpentInExtremeTemperaturesAboveBoundary": 22 } }""");
 
         Assert.Equal(StatusCodes.Status404NotFound, cluster.StatusCode);
         Assert.Equal(DppApiController.NoBattery, DppApiControllerTests.Json(cluster).GetProperty("message").GetString());

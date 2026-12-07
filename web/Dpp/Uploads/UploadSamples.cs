@@ -32,21 +32,20 @@ public static class UploadSamples
             ["values"] = new JsonObject
             {
                 ["stateOfChargeSoC"] = 64,
-                ["temperatureInformation"] = 22,
                 ["capacityFade"] = 7,
             },
         }),
     }.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
 
     /// <summary>An upload file of live values only, as a cluster admin might send one (the demo data's second upload).</summary>
-    public static string LiveValuesFile(string serial, DateTime measuredAtUtc, int stateOfCharge, int temperature) => new JsonObject
+    public static string LiveValuesFile(string serial, DateTime measuredAtUtc, int stateOfCharge) => new JsonObject
     {
         ["format"] = NativeUploadFormat.Format,
         ["batteries"] = new JsonArray(new JsonObject
         {
             ["batterySerialNumber"] = serial,
             ["measuredAt"] = Stamp(measuredAtUtc),
-            ["values"] = new JsonObject { ["stateOfChargeSoC"] = stateOfCharge, ["temperatureInformation"] = temperature },
+            ["values"] = new JsonObject { ["stateOfChargeSoC"] = stateOfCharge },
         }),
     }.ToJsonString();
 

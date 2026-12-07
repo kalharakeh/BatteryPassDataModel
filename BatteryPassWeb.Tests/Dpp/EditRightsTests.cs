@@ -26,7 +26,7 @@ public sealed class EditRightsTests
     [InlineData("cluster-admin", 59, null, false)] // a model record has no cluster
     [InlineData("feed", 63, OwnCluster, true)] // live values only (J-10)
     [InlineData("feed", 83, OwnCluster, true)]
-    [InlineData("feed", 87, OwnCluster, true)]
+    [InlineData("feed", 87, OwnCluster, false)] // made from E1–E4 (T87); a feed sends E1–E4
     [InlineData("feed", 92, OwnCluster, false)]
     [InlineData("feed", 22, OwnCluster, false)]
     [InlineData("feed", 63, "another-cluster", false)]

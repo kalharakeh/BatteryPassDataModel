@@ -71,7 +71,7 @@ public sealed class BatteryApi(
 
     /// <summary>
     /// The live values (design 7.3): the attributes that change in place and that a battery system feeds, from the
-    /// catalogue. Today #63, #83, #87 and E1–E4 (decision 28).
+    /// catalogue. Today #63, #83 and E1–E4 (decision 28); #87 is made from E1–E4 (package T87).
     /// </summary>
     public static IReadOnlyList<AttributeDefinition> LiveSet { get; } = AttributeCatalog.All
         .Where(attribute => attribute.Change == ChangeRule.Live && attribute.Editors.HasFlag(AttributeEditors.BatterySystemFeed))
@@ -83,7 +83,7 @@ public sealed class BatteryApi(
     /// <summary>The longest history one call reads, in hours (one week, as the telemetry history did).</summary>
     public const int MaxHistoryHours = 168;
 
-    /// <summary>"#63, #83, #87, E1, E2, E3 and E4", for messages.</summary>
+    /// <summary>"#63, #83, E1, E2, E3 and E4", for messages.</summary>
     public static string LiveSetWords { get; } =
         $"{string.Join(", ", LiveSet.SkipLast(1).Select(attribute => attribute.Label))} and {LiveSet[^1].Label}";
 
@@ -194,8 +194,9 @@ public sealed class BatteryApi(
         ArgumentNullException.ThrowIfNull(sender);
         ArgumentNullException.ThrowIfNull(pack);
         ArgumentNullException.ThrowIfNull(values);
+        // #87 goes on to the save pipeline, which refuses it with its own reason (package T87).
         var notLive = values.Keys
-            .Where(key => AttributeCatalog.FindByProperty(key) is { } attribute && !LiveSet.Contains(attribute))
+            .Where(key => AttributeCatalog.FindByProperty(key) is { } attribute && !LiveSet.Contains(attribute) && attribute.Property != AttributeCatalog.TemperatureInformation)
             .ToHashSet(StringComparer.Ordinal);
         var live = values.Where(entry => !notLive.Contains(entry.Key)).ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.Ordinal);
         var saved = live.Count == 0

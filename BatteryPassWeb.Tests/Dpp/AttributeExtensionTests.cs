@@ -31,8 +31,8 @@ public sealed class AttributeExtensionTests(MongoFixture mongo)
         Assert.All(AttributeCatalog.TemperatureTimes, attribute =>
         {
             Assert.True(attribute.IsExtension);
-            Assert.Equal((temperature.Section, StorageLocation.Pack, ChangeRule.Live, temperature.Audience, temperature.Editors),
-                (attribute.Section, attribute.Storage, attribute.Change, attribute.Audience, attribute.Editors));
+            Assert.Equal((temperature.Section, StorageLocation.Pack, ChangeRule.Live, temperature.Audience, AttributeEditors.BatterySystemFeed | AttributeEditors.Team | AttributeEditors.BatteryClusterAdmins),
+                (attribute.Section, attribute.Storage, attribute.Change, attribute.Audience, attribute.Editors)); // #87 itself is the app's, made from them (T87)
             Assert.Equal(("min", Requirement.Conditional, false), (attribute.Unit, attribute.Requirement, attribute.MandatoryFromFeb2027)); // minutes: decision 28, amended
         });
         Assert.Equal(73, AttributeCatalog.FileAttributes.Count);

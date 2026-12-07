@@ -22,8 +22,9 @@ public sealed class BatteryApiTests(MongoFixture mongo)
     [Fact]
     public void TheLiveValues_ShouldBeTheCataloguesLiveSetThatABatterySystemFeeds()
     {
-        Assert.Equal(["#63", "#83", "#87", "E1", "E2", "E3", "E4"], BatteryApi.LiveSet.Select(attribute => attribute.Label));
-        Assert.Equal("#63, #83, #87, E1, E2, E3 and E4", BatteryApi.LiveSetWords);
+        // #87 is made from E1–E4, so a battery system doesn't send it (package T87).
+        Assert.Equal(["#63", "#83", "E1", "E2", "E3", "E4"], BatteryApi.LiveSet.Select(attribute => attribute.Label));
+        Assert.Equal("#63, #83, E1, E2, E3 and E4", BatteryApi.LiveSetWords);
     }
 
     [Fact]
@@ -77,9 +78,10 @@ public sealed class BatteryApiTests(MongoFixture mongo)
 
         Assert.True(result.Saved);
         Assert.Equal(
-            ["stateOfChargeSoC:Saved", "temperatureInformation:Saved", "timeSpentInExtremeTemperaturesAboveBoundary:Saved", "batteryStatus:Rejected", "ipAddress:Ignored"],
+            ["stateOfChargeSoC:Saved", "temperatureInformation:Rejected", "timeSpentInExtremeTemperaturesAboveBoundary:Saved", "batteryStatus:Rejected", "ipAddress:Ignored"],
             result.Keys.Select(key => $"{key.Key}:{key.Outcome}"));
-        Assert.Equal("#22 is not a live value; this call takes #63, #83, #87, E1, E2, E3 and E4", result.Keys[3].Message);
+        Assert.Equal(AttributeCatalog.TemperatureInformationRefusal, result.Keys[1].Message); // made from E1–E4 (T87)
+        Assert.Equal("#22 is not a live value; this call takes #63, #83, E1, E2, E3 and E4", result.Keys[3].Message);
         var stored = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values;
         Assert.Equal(64, stored["stateOfChargeSoC"].Value!["percentageValue"]!.GetValue<int>());
         Assert.Equal(measured, stored["stateOfChargeSoC"].GeneratedAtUtc);
@@ -139,7 +141,7 @@ public sealed class BatteryApiTests(MongoFixture mongo)
         var api = Api(rig);
         var now = rig.Clock.Now.UtcDateTime;
         var pack = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!;
-        await api.WriteLiveValuesAsync(NorthFeed, pack, Values(("stateOfChargeSoC", 70), ("temperatureInformation", 21)), now.AddHours(-30), preview: false);
+        await api.WriteLiveValuesAsync(NorthFeed, pack, Values(("stateOfChargeSoC", 70), ("numberOfFullChargingAndDischargingCycles", 420)), now.AddHours(-30), preview: false);
         await api.WriteLiveValuesAsync(NorthFeed, pack, Values(("stateOfChargeSoC", 64)), now.AddHours(-2), preview: false);
         await api.WriteLiveValuesAsync(NorthFeed, pack, Values(("timeSpentInExtremeTemperaturesAboveBoundary", 120)), now.AddHours(-1), preview: false);
 
@@ -152,7 +154,7 @@ public sealed class BatteryApiTests(MongoFixture mongo)
         Assert.Equal(64, own[1].Value["percentageValue"]!.GetValue<int>());
         Assert.Equal(AttributeCatalog.TemperatureTimes[0].Unit, own[0].Attribute.Unit);
         Assert.All(own, entry => Assert.Equal(BatteryApi.FeedSource, entry.Source));
-        Assert.Equal(["E1", "#63", "#63", "#87"], week.Select(entry => entry.Attribute.Label));
+        Assert.Equal(["E1", "#63", "#63", "#83"], week.Select(entry => entry.Attribute.Label));
         Assert.Empty(other);
     }
 

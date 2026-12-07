@@ -22,7 +22,7 @@ public sealed class AttributeFormsTests
     [InlineData(59, FormKind.Single, InputKind.Integer, "%")]
     [InlineData(81, FormKind.Single, InputKind.Number, "years")]
     [InlineData(82, FormKind.Single, InputKind.Integer, null)]
-    [InlineData(87, FormKind.Single, InputKind.Integer, "°C")]
+    [InlineData(87, FormKind.Single, InputKind.Integer, "min")] // never typed: the app makes #87 from E1–E4 (T87); ValueWords reads its four times
     [InlineData(30, FormKind.Single, InputKind.Number, "kgCO2eq/kWh")]
     [InlineData(42, FormKind.Single, InputKind.Choices, null)] // chosen from the EU's list (R1, G16)
     [InlineData(22, FormKind.Single, InputKind.Select, null)]
