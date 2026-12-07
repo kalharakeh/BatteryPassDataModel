@@ -177,7 +177,7 @@ public class LoginController : Controller
                 model.Email.Trim().ToLowerInvariant(),
                 "account",
                 "login",
-                "Signed in for the first time and chose a password.",
+                "Logged in for the first time and chose a password.",
                 new BsonDocument { ["email"] = model.Email.Trim().ToLowerInvariant() },
                 "account",
                 model.Email.Trim().ToLowerInvariant(),

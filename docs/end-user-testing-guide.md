@@ -106,7 +106,7 @@ Log in.
    **Expected:** it becomes demo-north's. `demo.fleet.user` then sees it as the public does.
 10. Admin, Users and API tokens.
     **Expected:**
-    - "Add user" with a new address makes an account in demo-north;
+    - "Add user" with a new address (no password field) makes an account in demo-north and sends an invitation; the row says "Invited, not logged in yet (until …)"; the invitation's one-time password leads to "Change temporary password", and the person's own password then works;
     - "Add user" with `demo.msa@example.test` and a typed password gives "This person already has an account. They were added to your customer; …", and the name and password stay as they were;
     - a person from another customer, a team account or your own account can't be changed: "You can't change this person's account here. Ask the Scania team.";
     - the x beside a customer asks first ("Remove from this customer"), then removes the person;

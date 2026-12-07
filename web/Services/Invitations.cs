@@ -75,7 +75,7 @@ public static class Invitations
         }
 
         return Until(user) is { } until && until > now
-            ? $"Invited, not signed in yet (until {TimeZoneInfo.ConvertTime(until, TimeZoneInfo.Local).ToString("d MMM yyyy", English)})"
+            ? $"Invited, not logged in yet (until {TimeZoneInfo.ConvertTime(until, TimeZoneInfo.Local).ToString("d MMM yyyy", English)})"
             : ExpiredWords;
     }
 

@@ -152,9 +152,9 @@ public sealed class InvitationTests(MongoFixture mongo)
         await NorthAddsAsync(rig);
 
         var team = await TeamRowAsync(rig, NewPerson);
-        Assert.StartsWith("Invited, not signed in yet (until ", team.Invitation, StringComparison.Ordinal);
+        Assert.StartsWith("Invited, not logged in yet (until ", team.Invitation, StringComparison.Ordinal);
         Assert.True(team.InvitationOpen);
-        Assert.StartsWith("Invited, not signed in yet (until ", (await NorthRowAsync(rig, NewPerson)).Invitation, StringComparison.Ordinal);
+        Assert.StartsWith("Invited, not logged in yet (until ", (await NorthRowAsync(rig, NewPerson)).Invitation, StringComparison.Ordinal);
         Assert.Null((await TeamRowAsync(rig, AccountRig.NorthUser)).Invitation); // an account that has a password shows nothing
         Assert.False((await TeamRowAsync(rig, AccountRig.NorthUser)).InvitationOpen);
 
@@ -192,7 +192,7 @@ public sealed class InvitationTests(MongoFixture mongo)
         await AccountRig.Form(rig.ClusterAdmin(AccountRig.NorthAdmin), ("email", NewPerson)).SendInvitation(CancellationToken.None);
 
         Assert.Equal(LoginAuthenticationStatus.RequiresTemporaryPasswordChange, await SignInAsync(rig, NewPerson, rig.Mail.LastTemporaryPassword));
-        Assert.StartsWith("Invited, not signed in yet", (await TeamRowAsync(rig, NewPerson)).Invitation, StringComparison.Ordinal);
+        Assert.StartsWith("Invited, not logged in yet", (await TeamRowAsync(rig, NewPerson)).Invitation, StringComparison.Ordinal);
     }
 
     [Fact]
