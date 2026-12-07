@@ -24,6 +24,7 @@ public sealed class PassportAssemblerTests
                 StorageLocation.Operator => sources.Operator.Values,
                 StorageLocation.Batch => sources.Batch.Values,
                 StorageLocation.Site => sources.Site.Values,
+                StorageLocation.Version or StorageLocation.VersionWithPackOverride => sources.Version!.Values,
                 _ => sources.Model.Values,
             };
             Assert.True(record.ContainsKey(attribute.Property), $"#{attribute.Number} {attribute.Property} is missing from the seed");
@@ -35,7 +36,7 @@ public sealed class PassportAssemblerTests
     {
         var validator = new AttributeValueValidator(Schemas);
         var sources = DppTestSeed.Load().Sources;
-        var stored = new[] { sources.Pack.Values, sources.Operator.Values, sources.Batch.Values, sources.Site.Values, sources.Model.Values }
+        var stored = new[] { sources.Pack.Values, sources.Operator.Values, sources.Batch.Values, sources.Site.Values, sources.Model.Values, sources.Version!.Values }
             .SelectMany(values => values);
 
         foreach (var (property, value) in stored)

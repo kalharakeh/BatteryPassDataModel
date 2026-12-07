@@ -19,8 +19,8 @@ public sealed class StatusChangeAndNewValuesTests(MongoFixture mongo)
     {
         var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
         var test = AttributeCatalog.FindByProperty(AttributeCatalog.NotInUseTemperatureRangeTest)!;
-        var kept = (await rig.Store.GetAsync<BatteryModel>("model-test"))!.Values[test.Property];
-        await rig.Store.SetValuesAsync<BatteryModel>("model-test", new Dictionary<string, AttributeValue>(), [test.Property]); // as v3.8 left it
+        var kept = (await rig.Store.GetAsync<SoftwareVersion>(DppTestSeed.VersionId))!.Values[test.Property];
+        await rig.Store.SetValuesAsync<SoftwareVersion>(DppTestSeed.VersionId, new Dictionary<string, AttributeValue>(), [test.Property]); // as v3.8 left it
 
         var refused = await StatusChangeTests.Service(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, await RepairAsync(rig));
 
@@ -28,7 +28,7 @@ public sealed class StatusChangeAndNewValuesTests(MongoFixture mongo)
         Assert.Contains("E10 Test of the idle temperature range", refused.Problem, StringComparison.Ordinal);
         Assert.Equal(1, (await rig.Store.GetActiveVersionAsync(rig.PackId))!.Number);
 
-        await rig.Store.SetValuesAsync<BatteryModel>("model-test", new Dictionary<string, AttributeValue> { [test.Property] = kept });
+        await rig.Store.SetValuesAsync<SoftwareVersion>(DppTestSeed.VersionId, new Dictionary<string, AttributeValue> { [test.Property] = kept });
         var done = await StatusChangeTests.Service(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, await RepairAsync(rig));
 
         Assert.Null(done.Problem);

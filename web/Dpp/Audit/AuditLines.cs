@@ -463,6 +463,7 @@ public sealed class AuditLines(DppStore store, DocumentStore documents, Attribut
     {
         "dpp-family" => "battery family",
         "dpp-model" => "model",
+        "dpp-version" => "software version",
         "dpp-batch" => "batch",
         "dpp-site" => "manufacturing site",
         "dpp-operator" => "economic operator",
@@ -475,6 +476,7 @@ public sealed class AuditLines(DppStore store, DocumentStore documents, Attribut
     {
         "dpp-family" => "Battery family",
         "dpp-model" => "Battery model",
+        "dpp-version" => "Software version",
         "dpp-batch" => "Batch",
         "dpp-site" => "Site",
         "dpp-operator" => "Operator",
@@ -517,7 +519,7 @@ public sealed class AuditLines(DppStore store, DocumentStore documents, Attribut
     private static string NameFrom(string message, string suffix)
     {
         var text = message.EndsWith(suffix, StringComparison.Ordinal) ? message[..^suffix.Length] : message.Split(suffix, 2)[0];
-        foreach (var prefix in new[] { "Battery family ", "Battery model ", "Batch ", "Manufacturing site ", "Economic operator ", "Battery " })
+        foreach (var prefix in new[] { "Battery family ", "Battery model ", "Software version ", "Batch ", "Manufacturing site ", "Economic operator ", "Battery " })
         {
             if (text.StartsWith(prefix, StringComparison.Ordinal))
             {
@@ -578,7 +580,8 @@ public sealed class AuditLines(DppStore store, DocumentStore documents, Attribut
 
             string[] Of(string type) => ids.Where(entity => entity.Type == type).Select(entity => entity.Id).Distinct().ToArray();
             var batches = await store.GetManyAsync<ProductionBatch>(Of("dpp-batch"), cancellationToken);
-            var models = await store.GetManyAsync<BatteryModel>(Of("dpp-model").Concat(batches.Select(batch => batch.ModelId)).Distinct(), cancellationToken);
+            var versions = await store.GetManyAsync<SoftwareVersion>(Of("dpp-version"), cancellationToken);
+            var models = await store.GetManyAsync<BatteryModel>(Of("dpp-model").Concat(batches.Select(batch => batch.ModelId)).Concat(versions.Select(version => version.ModelId)).Distinct(), cancellationToken);
             var families = await store.GetManyAsync<BatteryFamily>(Of("dpp-family").Concat(models.Select(model => model.FamilyId)).Distinct(), cancellationToken);
             var sites = await store.GetManyAsync<ManufacturingSite>(Of("dpp-site").Concat(batches.Select(batch => batch.SiteId)).Distinct(), cancellationToken);
             var operators = await store.GetManyAsync<EconomicOperator>(Of("dpp-operator"), cancellationToken);
@@ -599,6 +602,15 @@ public sealed class AuditLines(DppStore store, DocumentStore documents, Attribut
                     model.Name,
                     $"{ProductDataPages.FamilyHref(model.FamilyId, model.Id)}#editor",
                     familyById.TryGetValue(model.FamilyId, out var family) ? $"of family {family.Name}" : null);
+            }
+
+            foreach (var version in versions)
+            {
+                result.names[("dpp-version", version.Id)] = new(
+                    "software version",
+                    version.Number,
+                    $"{ProductDataPages.SoftwareVersionHref(version.Id)}#editor",
+                    modelById.TryGetValue(version.ModelId, out var model) ? $"of model {model.Name}" : null);
             }
 
             foreach (var site in sites)

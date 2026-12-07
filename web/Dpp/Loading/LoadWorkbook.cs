@@ -116,6 +116,12 @@ public sealed class LoadWorkbook
     public List<LoadProblem> Problems { get; } = [];
 
     /// <summary>
+    /// The Performance and durability rows the Models sheet still had (package SV1): those values belong to the model's
+    /// software versions now, so a load leaves them as they are and says so. Their names, in sheet order.
+    /// </summary>
+    public List<string> VersionRows { get; } = [];
+
+    /// <summary>
     /// Reads the sheets by their keys (column "Key (do not change)", wherever it is) and by the words of their header
     /// row, never by a fixed position: the owner may widen, reorder or hide columns.
     /// </summary>
@@ -172,6 +178,12 @@ public sealed class LoadWorkbook
                     Problems.Add(new LoadProblem(name, $"row {row}", string.Empty, "this row has something typed in it but it isn't one of the workbook's rows, so the app can't tell what it is. Type it in the row it belongs to"));
                 }
 
+                continue;
+            }
+
+            if (record == LoadRecord.Model && LoadFields.IsVersionRow(key))
+            {
+                VersionRows.Add(rowName.Length > 0 ? rowName : key);
                 continue;
             }
 

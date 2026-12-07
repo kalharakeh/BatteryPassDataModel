@@ -56,6 +56,12 @@ public sealed class DppStore
     public const string Uploads = "dpp_uploads";
     public const string UploadChecks = "dpp_upload_checks";
 
+    /// <summary>The models' software versions (package SV1).</summary>
+    public const string SoftwareVersions = "dpp_software_versions";
+
+    /// <summary>The unique index on a version's model and number (package SV1).</summary>
+    public const string ModelNumberIndex = "model_number";
+
     /// <summary>The battery IDs the team released in advance (step 6d), keyed by the serial number's letters and digits.</summary>
     public const string BatteryIds = "dpp_battery_ids";
 
@@ -77,6 +83,7 @@ public sealed class DppStore
         [typeof(HandOver)] = HandOvers,
         [typeof(UploadRecord)] = Uploads,
         [typeof(UploadCheck)] = UploadChecks,
+        [typeof(SoftwareVersion)] = SoftwareVersions,
         [typeof(Identifiers.ReleasedBatteryId)] = BatteryIds,
         [typeof(RemovedPassport)] = RemovedPassports,
     };
@@ -238,6 +245,17 @@ public sealed class DppStore
                 Builders<BatteryModel>.IndexKeys.Ascending(model => model.FamilyId),
                 new CreateIndexOptions { Name = "family" }),
             cancellationToken: cancellationToken);
+        // Package SV1: a version's number is unique within its model, and a version edit finds its batteries by index.
+        await Collection<SoftwareVersion>().Indexes.CreateOneAsync(
+            new CreateIndexModel<SoftwareVersion>(
+                Builders<SoftwareVersion>.IndexKeys.Ascending(version => version.ModelId).Ascending(version => version.Number),
+                new CreateIndexOptions { Unique = true, Name = ModelNumberIndex }),
+            cancellationToken: cancellationToken);
+        await Collection<BatteryPack>().Indexes.CreateOneAsync(
+            new CreateIndexModel<BatteryPack>(
+                Builders<BatteryPack>.IndexKeys.Ascending(pack => pack.SoftwareVersionId),
+                new CreateIndexOptions { Name = "software_version", Sparse = true }),
+            cancellationToken: cancellationToken);
         await Collection<PassportVersion>().Indexes.CreateManyAsync(
         [
             new CreateIndexModel<PassportVersion>(
@@ -278,6 +296,7 @@ public sealed class DppStore
             new CreateIndexModel<Identifiers.ReleasedBatteryId>(Builders<Identifiers.ReleasedBatteryId>.IndexKeys.Ascending(item => item.PackId), new CreateIndexOptions { Name = "pack", Sparse = true }),
             new CreateIndexModel<Identifiers.ReleasedBatteryId>(Builders<Identifiers.ReleasedBatteryId>.IndexKeys.Ascending(item => item.Status).Ascending(item => item.ModelId), new CreateIndexOptions { Name = "status_model" }),
         ], cancellationToken);
+
         return collisions;
     }
 
@@ -1192,7 +1211,58 @@ public sealed class DppStore
         var economicOperator = await GetAsync<EconomicOperator>(pack.OperatorId, cancellationToken);
         return model is null || site is null || economicOperator is null
             ? null
-            : new PassportSources(pack, batch, model, site, economicOperator);
+            : new PassportSources(pack, batch, model, site, economicOperator, VersionOf(pack, model, pack.SoftwareVersionId is { } versionId ? await GetAsync<SoftwareVersion>(versionId, cancellationToken) : null));
+    }
+
+    /// <summary>
+    /// The battery's software version (package SV1), only when it is a version of the battery's own model: a version of
+    /// another model is as good as none, so the battery can't publish with values that aren't its model's.
+    /// </summary>
+    public static SoftwareVersion? VersionOf(BatteryPack pack, BatteryModel model, SoftwareVersion? version) =>
+        version is not null && pack?.SoftwareVersionId == version.Id && version.ModelId == model?.Id ? version : null;
+
+    /// <summary>A model's software versions, the newest made first (package SV1).</summary>
+    public async Task<IReadOnlyList<SoftwareVersion>> ListSoftwareVersionsAsync(string modelId, CancellationToken cancellationToken = default)
+    {
+        if (_database is null || string.IsNullOrWhiteSpace(modelId))
+        {
+            return [];
+        }
+
+        return await Collection<SoftwareVersion>().Find(version => version.ModelId == modelId).SortByDescending(version => version.CreatedAtUtc).ThenByDescending(version => version.Number).ToListAsync(cancellationToken);
+    }
+
+    /// <summary>The batteries that run this software version (package SV1).</summary>
+    public async Task<IReadOnlyList<string>> FindPackIdsOnVersionAsync(string versionId, CancellationToken cancellationToken = default)
+    {
+        if (_database is null || string.IsNullOrWhiteSpace(versionId))
+        {
+            return [];
+        }
+
+        return await Collection<BatteryPack>().Find(pack => pack.SoftwareVersionId == versionId).Project(pack => pack.Id).ToListAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Sets a battery's software version and adds its history line in one update (package SV1), only while the battery
+    /// still has <paramref name="expectedVersionId"/>: two changes at once can't both win. False when it changed meanwhile.
+    /// </summary>
+    public async Task<bool> SetSoftwareVersionAsync(string packId, string? expectedVersionId, string versionId, SoftwareChange line, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        var result = await Collection<BatteryPack>().UpdateOneAsync(
+            pack => pack.Id == packId && pack.SoftwareVersionId == expectedVersionId,
+            Builders<BatteryPack>.Update.Set(pack => pack.SoftwareVersionId, versionId).Push(pack => pack.SoftwareHistory, line),
+            cancellationToken: cancellationToken);
+        return result.ModifiedCount == 1;
+    }
+
+    /// <summary>Adds a line to a battery's software history without changing its version (package SV1: an export showed another).</summary>
+    public async Task<bool> AddSoftwareHistoryAsync(string packId, SoftwareChange line, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        var result = await Collection<BatteryPack>().UpdateOneAsync(pack => pack.Id == packId, Builders<BatteryPack>.Update.Push(pack => pack.SoftwareHistory, line), cancellationToken: cancellationToken);
+        return result.ModifiedCount == 1;
     }
 
     /// <summary>The pack's active version; the newest one if two briefly overlap while a version is published.</summary>

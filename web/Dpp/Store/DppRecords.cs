@@ -78,6 +78,67 @@ public sealed class BatteryModel : IDppRecord
     public string? SerialFormat { get; set; }
 }
 
+/// <summary>
+/// One software version of a model (the owner's decision of 7 Dec 2026, package SV1): the battery system's main software,
+/// ACO, such as "01.32.07", which the battery system's export calls <c>mappingVersion</c>. It holds the model's whole
+/// Performance and durability block (#57, #59, #64 to #67, #69 to #72, #74, #78, #79, #81, #82, #84, #85, #88, #89 and
+/// E10); each battery points to one version of its model. A version is a copy, not a link: once saved it keeps its own
+/// values, and a later change of another version never changes it.
+/// </summary>
+public sealed class SoftwareVersion : IDppRecord
+{
+    [BsonId]
+    public required string Id { get; init; }
+
+    /// <summary>Made by the demo data seed (decision 32); clearing the demo data removes it.</summary>
+    public bool IsDemo { get; set; }
+
+    public required string ModelId { get; init; }
+
+    /// <summary>The version's number as the battery system shows it, such as "01.32.07"; unique within its model.</summary>
+    public required string Number { get; init; }
+
+    /// <summary>The Performance and durability values, keyed by v2.0.1 property name, as on the other records.</summary>
+    public Dictionary<string, AttributeValue> Values { get; init; } = new(StringComparer.Ordinal);
+
+    /// <summary>The version whose values it was copied from when it was made; null for a first version or a moved model's.</summary>
+    public string? CreatedFrom { get; init; }
+
+    [BsonDateTimeOptions(Kind = DateTimeKind.Utc)]
+    public required DateTime CreatedAtUtc { get; init; }
+
+    /// <summary>Who made it: a person's e-mail, or the app's one-off step.</summary>
+    public string? CreatedBy { get; init; }
+}
+
+/// <summary>
+/// One line of a battery's software history (package SV1): its software version was set or changed, or an export showed
+/// another version without changing it. App data, not passport data; entries are never changed or removed.
+/// </summary>
+public sealed class SoftwareChange
+{
+    [BsonDateTimeOptions(Kind = DateTimeKind.Utc)]
+    public required DateTime AtUtc { get; init; }
+
+    /// <summary>The version number before; null when the battery had none.</summary>
+    public string? From { get; init; }
+
+    /// <summary>The version number after, or the number an export showed when nothing changed.</summary>
+    public string? To { get; init; }
+
+    /// <summary>True when the battery's version changed; false for a line that only records what an export showed.</summary>
+    public bool Changed { get; init; }
+
+    /// <summary>The person's e-mail, the token's name, or the app.</summary>
+    public required string Who { get; init; }
+
+    /// <summary>The sender's kind (<c>SenderKind</c>), or "system" for the app's own steps.</summary>
+    public required string WhoAs { get; init; }
+
+    /// <summary>What the line says, in words: "Set when the battery was created", "export showed 01.33.00".</summary>
+    public required string Note { get; init; }
+}
+
 /// <summary>Manufacturer identifier and information, and the manufacturing place (#12, #15, #16).</summary>
 public sealed class ManufacturingSite : IDppRecord
 {
@@ -164,6 +225,17 @@ public sealed class BatteryPack : IDppRecord
     /// (decision 34).
     /// </summary>
     public List<RepairEntry> Repairs { get; set; } = [];
+
+    /// <summary>
+    /// The software version of its model it runs (package SV1): its Performance and durability values come from it, apart
+    /// from those the battery re-states. Null for a battery from before the versions until the one-off step gives it one;
+    /// a battery without one can't be published.
+    /// </summary>
+    [BsonIgnoreIfNull]
+    public string? SoftwareVersionId { get; set; }
+
+    /// <summary>The battery's software history (package SV1), oldest first. App data, like <see cref="Repairs"/>; never changed.</summary>
+    public List<SoftwareChange> SoftwareHistory { get; set; } = [];
 
     /// <summary>The latest remaining capacity its battery system exported (step 5b); null when none was.</summary>
     public RemainingCapacityReading? RemainingCapacity { get; set; }

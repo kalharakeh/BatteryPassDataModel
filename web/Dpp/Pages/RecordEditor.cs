@@ -222,6 +222,7 @@ public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, Dp
         (TargetKind.Site, "identifiersAndProductData") => "The manufacturer and the place where the batteries are made.",
         (TargetKind.Operator, "identifiersAndProductData") => "The economic operator that places the batteries on the market.",
         (TargetKind.Pack, "identifiersAndProductData") => "This battery's own values. The serial number, manufacturing date and warranty are fixed once its passport is published.",
+        (TargetKind.Version, "performanceAndDurability") => "This software version's values. Fades and expected lifetime are starting values; each battery re-states them when its status changes.",
         (TargetKind.Pack, "performanceAndDurability") => "Measured on the battery. Its battery system sends them; type them here before it does, for example the end-of-line values, or to correct one.",
         _ => SectionTexts[section].Note,
     };
@@ -233,7 +234,8 @@ public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, Dp
     public static IReadOnlyList<AttributeDefinition> AttributesOf(TargetKind kind) => AttributeCatalog.All
         .Where(attribute => kind switch
         {
-            TargetKind.Model => attribute.Storage is StorageLocation.Model or StorageLocation.ModelWithPackOverride,
+            TargetKind.Model => attribute.Storage == StorageLocation.Model,
+            TargetKind.Version => attribute.Storage is StorageLocation.Version or StorageLocation.VersionWithPackOverride,
             TargetKind.Batch => attribute.Storage == StorageLocation.Batch,
             TargetKind.Site => attribute.Storage == StorageLocation.Site,
             TargetKind.Operator => attribute.Storage == StorageLocation.Operator,
@@ -600,6 +602,7 @@ public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, Dp
             TargetKind.Site => await store.FindPackIdsUsingAsync(siteId: id, cancellationToken: cancellationToken),
             TargetKind.Batch => await store.FindPackIdsUsingAsync(batchId: id, cancellationToken: cancellationToken),
             TargetKind.Operator => await store.FindPackIdsUsingAsync(operatorId: id, cancellationToken: cancellationToken),
+            TargetKind.Version => await store.FindPackIdsOnVersionAsync(id, cancellationToken), // only the batteries that run it (SV1)
             _ => [id],
         };
         var versions = (await store.ListActiveVersionsAsync(packIds, cancellationToken)).ToDictionary(version => version.PackId, StringComparer.Ordinal);

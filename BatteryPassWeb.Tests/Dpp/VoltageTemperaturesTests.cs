@@ -65,11 +65,11 @@ public sealed class VoltageTemperaturesTests(MongoFixture mongo)
     [Fact]
     public void TheModelsEditor_ShouldMarkAndCountAVoltageWithoutTemperatures()
     {
-        var model = DppTestSeed.Load().Sources.Model;
-        var before = RecordEditor.CountMissing(TargetKind.Model, model.Values, DppTestSeed.Answers);
-        model.Values["minimumVoltage"] = new AttributeValue { Value = Voltage(withTemperatures: false), GeneratedAtUtc = DppTestSeed.GeneratedAtUtc, Source = "seed" };
+        var version = DppTestSeed.Load().Sources.Version!;
+        var before = RecordEditor.CountMissing(TargetKind.Version, version.Values, DppTestSeed.Answers);
+        version.Values["minimumVoltage"] = new AttributeValue { Value = Voltage(withTemperatures: false), GeneratedAtUtc = DppTestSeed.GeneratedAtUtc, Source = "seed" };
 
-        Assert.Equal(before + 1, RecordEditor.CountMissing(TargetKind.Model, model.Values, DppTestSeed.Answers));
+        Assert.Equal(before + 1, RecordEditor.CountMissing(TargetKind.Version, version.Values, DppTestSeed.Answers));
         var field = new EditorField(AttributeFormsTests.Forms.For(AttributeCatalog.ByNumber(64)), new Dictionary<string, string>(), 0, null, null, HasValue: true)
         {
             Answers = DppTestSeed.Answers,
@@ -84,9 +84,9 @@ public sealed class VoltageTemperaturesTests(MongoFixture mongo)
     {
         var rig = await PublicationTesting.PublishedRigAsync(mongo);
 
-        // A model saved before the rule: its minimum voltage has no temperatures (written as v3.8 left it; a save that
-        // would make a published model lack them is refused, LackingRefusalTests). Another change to the model follows.
-        await rig.Store.SetValuesAsync<BatteryModel>("model-test", new Dictionary<string, AttributeValue>
+        // A version saved before the rule: its minimum voltage has no temperatures (written as v3.8 left it on the model;
+        // a save that would make a published battery lack them is refused, LackingRefusalTests). A change to the model follows.
+        await rig.Store.SetValuesAsync<SoftwareVersion>(DppTestSeed.VersionId, new Dictionary<string, AttributeValue>
         {
             ["minimumVoltage"] = new() { Value = Voltage(withTemperatures: false), GeneratedAtUtc = DppTestSeed.GeneratedAtUtc, Source = "form" },
         });
@@ -100,7 +100,7 @@ public sealed class VoltageTemperaturesTests(MongoFixture mongo)
 
         var filled = Voltage(withTemperatures: true);
         filled["temperatureRangeLowerBoundaryValue"] = -10;
-        await rig.Pipeline.SaveAsync(PublicationTesting.Team, new ChangeSet(TargetKind.Model, "model-test", new Dictionary<string, JsonNode?> { ["minimumVoltage"] = filled }, "form"));
+        await rig.Pipeline.SaveAsync(PublicationTesting.Team, new ChangeSet(TargetKind.Version, DppTestSeed.VersionId, new Dictionary<string, JsonNode?> { ["minimumVoltage"] = filled }, "form"));
 
         Assert.Equal(2, (await rig.Store.GetActiveVersionAsync(rig.PackId))!.Number);
     }

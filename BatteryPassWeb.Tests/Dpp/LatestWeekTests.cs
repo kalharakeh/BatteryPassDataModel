@@ -74,7 +74,7 @@ public sealed class LatestWeekTests(MongoFixture mongo)
         }
 
         var sources = (await rig.Store.LoadSourcesAsync(rig.PackId))!;
-        var charge = (await new LiveTrends(new ApplicationAuditService(rig.Context), rig.Clock).TilesAsync(sources.Pack, sources.Model)).Single(tile => tile.Property == "stateOfChargeSoC");
+        var charge = (await new LiveTrends(new ApplicationAuditService(rig.Context), rig.Clock).TilesAsync(sources)).Single(tile => tile.Property == "stateOfChargeSoC");
 
         Assert.Equal([30m, 45m, 61m], charge.Points.Select(point => point.Value));
         Assert.Equal(LiveTrends.WeekDates(now.AddDays(-10)), charge.Period);

@@ -1,3 +1,4 @@
+using BatteryPassWeb.Dpp.Assembly;
 using BatteryPassWeb.Dpp.Access;
 using System.Text.Json.Nodes;
 using BatteryPassWeb.Dpp.Catalog;
@@ -85,7 +86,7 @@ public sealed class SuccessionService(
         var values = CarriedValues
             .Where(old.Values.ContainsKey)
             .ToDictionary(key => key, key => old.Values[key].Value?.DeepClone(), StringComparer.Ordinal);
-        var created = await creation.CreateAsync(sender, new NewPack(old.BatchId, operatorId, old.ClusterId, values, "form", PredecessorPackId: old.Id, IsDemo: old.IsDemo), cancellationToken);
+        var created = await creation.CreateAsync(sender, new NewPack(old.BatchId, operatorId, old.ClusterId, values, "form", PredecessorPackId: old.Id, IsDemo: old.IsDemo, SoftwareVersionId: old.SoftwareVersionId), cancellationToken);
         if (created.Pack is not { } pack)
         {
             return (null, created.Problem ?? "the new passport couldn't be made");
@@ -97,9 +98,9 @@ public sealed class SuccessionService(
         {
             ["batteryStatus"] = new() { Value = new JsonObject { ["batteryStatusValues"] = succession.Status }, GeneratedAtUtc = now, Source = "system", Who = sender.Who },
         };
-        foreach (var attribute in StatusChangeService.RestatedAttributes(sources.Model))
+        foreach (var attribute in StatusChangeService.RestatedAttributes(sources))
         {
-            if ((old.Values.GetValueOrDefault(attribute.Property) ?? sources.Model.Values.GetValueOrDefault(attribute.Property)) is { } value)
+            if (SourceValues.Of(attribute, sources) is { } value)
             {
                 carried[attribute.Property] = value;
             }

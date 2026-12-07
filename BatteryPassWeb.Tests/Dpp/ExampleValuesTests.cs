@@ -71,6 +71,11 @@ public sealed class ExampleValuesTests(MongoFixture mongo)
         await RewriteAsync<BatteryPack>(rig, sources.Pack.Id, sources.Pack.Values);
         await RewriteAsync<ProductionBatch>(rig, sources.Batch.Id, sources.Batch.Values);
         await RewriteAsync<BatteryModel>(rig, sources.Model.Id, sources.Model.Values);
+        if (sources.Version is { } version)
+        {
+            await RewriteAsync<SoftwareVersion>(rig, version.Id, version.Values);
+        }
+
         await RewriteAsync<ManufacturingSite>(rig, sources.Site.Id, sources.Site.Values);
         await RewriteAsync<EconomicOperator>(rig, sources.Operator.Id, sources.Operator.Values);
         var documents = rig.Services.GetRequiredService<DocumentService>();

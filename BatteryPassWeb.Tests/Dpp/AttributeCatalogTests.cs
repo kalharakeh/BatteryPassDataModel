@@ -89,7 +89,9 @@ public sealed class AttributeCatalogTests
     [InlineData(7, StorageLocation.Operator)]
     [InlineData(14, StorageLocation.Operator)]
     [InlineData(11, StorageLocation.Pack)]
-    [InlineData(59, StorageLocation.ModelWithPackOverride)]
+    [InlineData(59, StorageLocation.VersionWithPackOverride)] // package SV1: the software version holds the model's Performance block
+    [InlineData(57, StorageLocation.Version)]
+    [InlineData(21, StorageLocation.Model)]
     [InlineData(10, StorageLocation.Batch)]
     [InlineData(1, StorageLocation.System)]
     public void Storage_ShouldFollowTheDataModel(int number, StorageLocation expected)

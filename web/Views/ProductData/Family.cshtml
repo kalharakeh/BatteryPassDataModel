@@ -306,6 +306,44 @@
 
     @if (selected is not null)
     {
+        @* Package SV1: the model's Performance and durability values belong to its software versions. *@
+        <section class="bp-card bp-product-editor-section bp-console-form-card mt-4" id="versions">
+            <div class="bp-product-section-heading">
+                <div>
+                    <h2>Software versions of model @selected.Name</h2>
+                    <p class="bp-help-text mb-0">
+                        Each battery runs one software version of its model. The Performance and durability values are set per
+                        version: each battery's passport takes them from its own version.
+                    </p>
+                </div>
+            </div>
+            @if (Model.SoftwareVersions.Count == 0)
+            {
+                <p>No software versions yet, so no battery of this model can be created.</p>
+            }
+            else
+            {
+                <div class="bp-table-scroll">
+                    <table class="table table-hover align-middle bp-console-table mb-0">
+                        <thead>
+                            <tr><th>Version</th><th>Values</th><th>Batteries</th><th class="bp-action-cell">Actions</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in Model.SoftwareVersions)
+                            {
+                                <tr>
+                                    <td>@row.Version.Number</td>
+                                    <td>@await Html.PartialAsync("_Completeness", new Completeness(row.Filled, row.Total, row.Missing))</td>
+                                    <td>@row.Packs</td>
+                                    <td class="bp-action-cell"><a class="bp-secondary-button bp-button-compact text-nowrap" href="@ProductDataPages.SoftwareVersionHref(row.Version.Id)#editor">Edit version</a></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+
         <section class="bp-card bp-product-editor-section bp-console-form-card mt-4" id="batches">
             <div class="bp-product-section-heading">
                 <div>

@@ -31,7 +31,7 @@ public sealed class PublicDocumentUploadTests(MongoFixture mongo)
     public void ThePublicDocumentSlots_ShouldBeEveryLinkFormOfAModelOrBatch()
     {
         var links = AttributeCatalog.All
-            .Where(attribute => attribute.Storage is StorageLocation.Model or StorageLocation.Batch or StorageLocation.ModelWithPackOverride)
+            .Where(attribute => attribute.Storage is StorageLocation.Model or StorageLocation.Batch or StorageLocation.Version or StorageLocation.VersionWithPackOverride)
             .Where(attribute => AttributeFormsTests.Forms.For(attribute).Kind == FormKind.Link)
             .Select(attribute => attribute.Property)
             .Order(StringComparer.Ordinal);

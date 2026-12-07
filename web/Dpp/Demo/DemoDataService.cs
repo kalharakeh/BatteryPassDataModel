@@ -1,3 +1,5 @@
+using BatteryPassWeb.Dpp.Assembly;
+using BatteryPassWeb.Dpp.Catalog;
 using System.Text;
 using System.Text.Json.Nodes;
 using BatteryPassWeb.Configuration;
@@ -276,7 +278,16 @@ public sealed class DemoDataService(
             var id = await productData.CreateModelAsync(who, families[model.Family], model.Name, cancellationToken: cancellationToken)
                 ?? throw new InvalidOperationException($"The demo model {model.Name} couldn't be made.");
             await MarkAsync(DppStore.Models, id, cancellationToken);
-            await SaveAsync(team, TargetKind.Model, id, model.Values, cancellationToken);
+            await SaveAsync(team, TargetKind.Model, id, OnlyVersionValues(model.Values, false), cancellationToken);
+
+            // Package SV1: each demo model runs one software version, 01.32.07, which holds its Performance and durability values.
+            var (versionId, versionProblem) = await productData.CreateVersionAsync(who, id, DemoSoftwareVersion, isDemo: true, cancellationToken: cancellationToken);
+            if (versionId is null)
+            {
+                throw new InvalidOperationException($"The demo model {model.Name}'s software version couldn't be made: {versionProblem}");
+            }
+
+            await SaveAsync(team, TargetKind.Version, versionId, OnlyVersionValues(model.Values, true), cancellationToken);
             foreach (var (property, title) in model.Documents)
             {
                 await UploadAsync(team, TargetKind.Model, id, property, $"{title} - {model.Name}", cancellationToken);
@@ -402,6 +413,7 @@ public sealed class DemoDataService(
                 await documentStore.DeleteFileAsync(fileId, cancellationToken);
             }
         }
+        await ClearSoftwareVersionsAsync(notes, Count, cancellationToken);
         await ClearUnlessUsedAsync<ManufacturingSite>(DppStore.Sites, "sites", (DppStore.Batches, "SiteId"), "real batches", null, notes, Count, cancellationToken);
         foreach (var family in await Collection(DppStore.Families).Find(Builders<BsonDocument>.Filter.Eq(Mark, true)).ToListAsync(cancellationToken))
         {
@@ -737,6 +749,33 @@ public sealed class DemoDataService(
         }
     }
 
+    /// <summary>
+    /// The demo's software versions (package SV1), after the models: one real batteries run stays, unmarked and named,
+    /// and so does one whose model stays because real batches use it; the others go.
+    /// </summary>
+    private async Task ClearSoftwareVersionsAsync(List<string> notes, Action<string> count, CancellationToken cancellationToken)
+    {
+        foreach (var record in await Collection(DppStore.SoftwareVersions).Find(Builders<BsonDocument>.Filter.Eq(Mark, true)).ToListAsync(cancellationToken))
+        {
+            var id = record["_id"].AsString;
+            var used = await Collection(DppStore.Packs).CountDocumentsAsync(Builders<BsonDocument>.Filter.Eq(nameof(BatteryPack.SoftwareVersionId), id), cancellationToken: cancellationToken);
+            var modelKept = await store.GetAsync<BatteryModel>(record.GetValue(nameof(SoftwareVersion.ModelId), string.Empty).ToString()!, cancellationToken) is not null;
+            if (used > 0 || modelKept)
+            {
+                await Unmark(DppStore.SoftwareVersions, id, cancellationToken);
+                if (used > 0)
+                {
+                    notes.Add($"Kept software version {record.GetValue(nameof(SoftwareVersion.Number), id)}: {used} real batteries run it, so it is no longer marked as demo data.");
+                }
+
+                continue;
+            }
+
+            await store.DeleteAsync<SoftwareVersion>(id, cancellationToken);
+            count("software versions");
+        }
+    }
+
     private async Task ClearUnlessUsedAsync<T>(
         string collection,
         string plural,
@@ -769,8 +808,22 @@ public sealed class DemoDataService(
         }
     }
 
+    /// <summary>The demo models' software version (package SV1), the one the sample exports show.</summary>
+    public const string DemoSoftwareVersion = "01.32.07";
+
+    /// <summary>A demo model's catalogue values split (package SV1): the software version's Performance block, or the model's own.</summary>
+    private static JsonObject OnlyVersionValues(JsonObject values, bool versionValues) =>
+        new(values
+            .Where(pair => (AttributeCatalog.FindByProperty(pair.Key) is { } attribute && SourceValues.IsVersionValue(attribute)) == versionValues)
+            .Select(pair => KeyValuePair.Create(pair.Key, pair.Value?.DeepClone())));
+
     private async Task SaveAsync(ChangeSender team, TargetKind kind, string id, JsonObject values, CancellationToken cancellationToken)
     {
+        if (values.Count == 0)
+        {
+            return;
+        }
+
         var result = await pipeline.SaveAsync(team, new ChangeSet(kind, id, Values(values), "form"), cancellationToken: cancellationToken);
         var rejected = result.Keys.Where(key => key.Outcome == KeyOutcome.Rejected).Select(key => $"{key.Key}: {key.Message}").ToList();
         if (!result.Saved || rejected.Count > 0)
@@ -800,10 +853,10 @@ public sealed class DemoDataService(
     {
         var sources = await store.LoadSourcesAsync(packId, cancellationToken) ?? throw new InvalidOperationException($"The demo battery {demo.Serial} is missing.");
         var restated = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
-        foreach (var attribute in StatusChangeService.RestatedAttributes(sources.Model))
+        foreach (var attribute in StatusChangeService.RestatedAttributes(sources))
         {
             restated[attribute.Property] = status.Restated?[attribute.Property]?.DeepClone()
-                ?? (sources.Pack.Values.GetValueOrDefault(attribute.Property) ?? sources.Model.Values.GetValueOrDefault(attribute.Property))?.Value?.DeepClone();
+                ?? SourceValues.Of(attribute, sources)?.Value?.DeepClone();
         }
 
         var day = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).AddDays(-status.DaysAgo).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);

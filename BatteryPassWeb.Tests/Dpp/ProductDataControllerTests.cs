@@ -43,14 +43,14 @@ public sealed class ProductDataControllerTests(MongoFixture mongo)
     public async Task ARefusedValue_ShouldShowThePageAgainWithWhatWasTyped()
     {
         var rig = await PublicationTesting.RigAsync(mongo);
-        var form = PageTesting.ShownForm(TargetKind.Model, (await rig.Store.GetAsync<BatteryModel>("model-test"))!.Values);
+        var form = PageTesting.ShownForm(TargetKind.Version, (await rig.Store.GetAsync<SoftwareVersion>(DppTestSeed.VersionId))!.Values);
         form["v.initialRoundTripEnergyEfficiency"] = "120";
         var controller = PageTesting.Controller(rig, form);
 
-        var view = Assert.IsType<ViewResult>(await controller.SaveModel("model-test", confirmed: false, CancellationToken.None));
+        var view = Assert.IsType<ViewResult>(await controller.SaveSoftwareVersion(DppTestSeed.VersionId, confirmed: false, CancellationToken.None));
 
-        Assert.Equal("Family", view.ViewName);
-        var field = Assert.IsType<FamilyPage>(view.Model).ModelEditor!.Sections.SelectMany(section => section.Fields).Single(f => f.Attribute.Number == 71);
+        Assert.Equal("SoftwareVersion", view.ViewName);
+        var field = Assert.IsType<SoftwareVersionPage>(view.Model).Editor.Sections.SelectMany(section => section.Fields).Single(f => f.Attribute.Number == 71);
         Assert.NotNull(field.Refusal);
         Assert.Equal("120", field.Text("v.initialRoundTripEnergyEfficiency"));
         Assert.Contains("1 value not saved", (string)controller.ViewData[ProductDataController.EditorErrorKey]!);

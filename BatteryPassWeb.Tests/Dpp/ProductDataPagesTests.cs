@@ -31,10 +31,13 @@ public sealed class ProductDataPagesTests(MongoFixture mongo)
         var family = Assert.Single((await pages.FamiliesAsync()).Families);
         var page = (await pages.FamilyAsync("family-test", modelId))!;
 
-        Assert.Equal(39, family.Missing); // the seeded model and batch are complete; #20 is filled in on creation; #57 counts (R22)
+        // The seeded model and batch are complete; #20 is filled in on creation. The Performance values (#57 among them,
+        // R22) are a software version's since SV1, and a new model has none yet.
+        Assert.Equal(25, family.Missing);
         var chips = page.Models.ToDictionary(chip => chip.Model.Id, chip => chip.Missing);
-        Assert.Equal((0, 39), (chips["model-test"], chips[modelId]));
-        Assert.Equal(39, page.ModelEditor!.Missing);
+        Assert.Equal((0, 25), (chips["model-test"], chips[modelId]));
+        Assert.Equal(25, page.ModelEditor!.Missing);
+        Assert.Empty(page.SoftwareVersions);
     }
 
     [Fact]
@@ -64,7 +67,8 @@ public sealed class ProductDataPagesTests(MongoFixture mongo)
         Assert.Equal("model-test", page.SelectedModel?.Id);
         var batch = Assert.Single(page.Batches);
         Assert.Equal(("Example plant", 17, 17, 1, 0), (batch.SiteName, batch.Filled, batch.Total, batch.Packs, batch.Published));
-        Assert.Equal((TargetKind.Model, 49, 49), (page.ModelEditor!.Kind, page.ModelEditor.Filled, page.ModelEditor.Total));
+        Assert.Equal((TargetKind.Model, 29, 29), (page.ModelEditor!.Kind, page.ModelEditor.Filled, page.ModelEditor.Total));
+        Assert.Equal(("01.32.07", 20, 20, 0, 1), page.SoftwareVersions.Select(row => (row.Version.Number, row.Filled, row.Total, row.Missing, row.Packs)).Single());
         Assert.Equal("/admin/models/model-test", page.ModelEditor.SaveAction);
         Assert.Null(await PageTesting.Pages(rig).FamilyAsync("no-such-family", null));
     }
@@ -74,17 +78,17 @@ public sealed class ProductDataPagesTests(MongoFixture mongo)
     {
         var rig = await PublicationTesting.PublishedRigAsync(mongo);
         var editor = PageTesting.Editor(rig);
-        var stored = (await rig.Store.GetAsync<BatteryModel>("model-test"))!.Values;
-        var form = PageTesting.ShownForm(TargetKind.Model, stored);
+        var stored = (await rig.Store.GetAsync<SoftwareVersion>(DppTestSeed.VersionId))!.Values;
+        var form = PageTesting.ShownForm(TargetKind.Version, stored);
         form["v.ratedCapacity"] = "210";
-        var post = editor.Read(TargetKind.Model, stored, PageTesting.Field(form));
-        var save = await editor.SaveAsync(PublicationTesting.Team, TargetKind.Model, "model-test", post, confirmed: false);
+        var post = editor.Read(TargetKind.Version, stored, PageTesting.Field(form));
+        var save = await editor.SaveAsync(PublicationTesting.Team, TargetKind.Version, DppTestSeed.VersionId, post, confirmed: false);
 
-        var page = (await PageTesting.Pages(rig).FamilyAsync("family-test", "model-test", new EditorState(post, save)))!;
+        var page = (await PageTesting.Pages(rig).SoftwareVersionAsync(DppTestSeed.VersionId, new EditorState(post, save)))!;
 
-        Assert.Equal("VPC8C05-6788", Assert.Single(page.ModelEditor!.Confirm).SerialNumber);
-        Assert.Equal(1, page.ModelEditor.PublishedPassports);
-        Assert.Equal("210", page.ModelEditor.Sections.SelectMany(section => section.Fields).Single(field => field.Attribute.Number == 57).Text("v.ratedCapacity"));
+        Assert.Equal("VPC8C05-6788", Assert.Single(page.Editor.Confirm).SerialNumber);
+        Assert.Equal(1, page.Editor.PublishedPassports);
+        Assert.Equal("210", page.Editor.Sections.SelectMany(section => section.Fields).Single(field => field.Attribute.Number == 57).Text("v.ratedCapacity"));
     }
 
     [Fact]

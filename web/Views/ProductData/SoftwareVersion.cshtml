@@ -1,0 +1,33 @@
+@using BatteryPassWeb.Dpp.Pages
+@model SoftwareVersionPage
+@{
+    ViewData["Title"] = $"Software version {Model.Version.Number} · {Model.Model.Name}";
+}
+
+@* Package SV1: a model's software version, with its Performance and durability values. *@
+<main class="bp-page bp-admin-page">
+    <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
+    <nav class="bp-breadcrumb" aria-label="Breadcrumb">
+        <a href="/admin/families">Battery families</a>
+        <a href="@ProductDataPages.FamilyHref(Model.Family.Id)">@Model.Family.Name</a>
+        <a href="@ProductDataPages.FamilyHref(Model.Family.Id, Model.Model.Id)#versions">@Model.Model.Name</a>
+        <span aria-current="page">Software version @Model.Version.Number</span>
+    </nav>
+    <header class="bp-page-heading">
+        <span class="bp-summary-title">Software version</span>
+        <h1>@Model.Version.Number</h1>
+        <p class="mb-0">
+            Model @Model.Model.Name of @Model.Family.Name. @(Model.Packs == 1 ? "1 battery runs" : $"{Model.Packs} batteries run") this
+            version and takes its Performance and durability values.
+        </p>
+    </header>
+
+    @await Html.PartialAsync("_Messages")
+    @await Html.PartialAsync("_RecordEditor", Model.Editor)
+    @await Html.PartialAsync("_ConfirmModal")
+</main>
+
+@section Scripts {
+    <script src="~/js/bp-record-editor.js" asp-append-version="true"></script>
+    <script src="~/js/bp-confirm.js" asp-append-version="true"></script>
+}

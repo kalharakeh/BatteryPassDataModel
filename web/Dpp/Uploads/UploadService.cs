@@ -1,3 +1,4 @@
+using BatteryPassWeb.Dpp.Assembly;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using BatteryPassWeb.Dpp.Access;
@@ -469,7 +470,7 @@ public sealed class UploadService(
         var sources = await store.LoadSourcesAsync(pack.Id, cancellationToken);
         var restated = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
         var kept = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var attribute in sources is null ? [] : StatusChangeService.RestatedAttributes(sources.Model))
+        foreach (var attribute in sources is null ? [] : StatusChangeService.RestatedAttributes(sources))
         {
             if (entry.Values.TryGetValue(attribute.Property, out var given) && given is not null
                 && !(given.GetValueKind() == JsonValueKind.String && string.IsNullOrWhiteSpace(given.GetValue<string>())))
@@ -478,7 +479,7 @@ public sealed class UploadService(
             }
             else
             {
-                restated[attribute.Property] = (pack.Values.GetValueOrDefault(attribute.Property)?.Value ?? sources!.Model.Values.GetValueOrDefault(attribute.Property)?.Value)?.DeepClone();
+                restated[attribute.Property] = SourceValues.Of(attribute, sources! with { Pack = pack })?.Value?.DeepClone();
                 kept.Add(attribute.Property);
             }
         }

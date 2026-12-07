@@ -187,7 +187,7 @@ public sealed class ClusterBatteryPages(
             await documentStore.ListAsync(TargetKind.Pack, pack.Id, DocumentService.Accidents, cancellationToken))
         {
             Status = await status.CardAsync(sources, active: frozenAs is null, href, forTeam: false, cancellationToken: cancellationToken, cannotChange: cannotChange),
-            Tiles = trends is null ? [] : await trends.TilesAsync(sources.Pack, sources.Model, cancellationToken),
+            Tiles = trends is null ? [] : await trends.TilesAsync(sources, cancellationToken),
             Chain = await PassportChains.ForAsync(store, pack, cancellationToken),
             HandOver = new HandOverCardView($"{href}/handover", serial, waiting, waiting is null ? null : names.GetValueOrDefault(waiting.ToClusterId) ?? waiting.ToClusterId, cannotChange),
             History = history is null ? [] : await history.ForAsync(pack, sender.ClusterIds, cancellationToken),

@@ -478,17 +478,9 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
     /// </summary>
     public static ValueOrigin? Origin(AttributeDefinition attribute, PassportSources sources, JsonNode? shown)
     {
-        var stored = attribute.Storage switch
-        {
-            _ when attribute.Property == AttributeCatalog.TemperatureInformation => TemperatureInformation.Of(sources.Pack.Values), // made from E1–E4 (T87)
-            StorageLocation.Pack => sources.Pack.Values.GetValueOrDefault(attribute.Property),
-            StorageLocation.Operator => sources.Operator.Values.GetValueOrDefault(attribute.Property),
-            StorageLocation.Batch => sources.Batch.Values.GetValueOrDefault(attribute.Property),
-            StorageLocation.Site => sources.Site.Values.GetValueOrDefault(attribute.Property),
-            StorageLocation.Model => sources.Model.Values.GetValueOrDefault(attribute.Property),
-            StorageLocation.ModelWithPackOverride => sources.Pack.Values.GetValueOrDefault(attribute.Property) ?? sources.Model.Values.GetValueOrDefault(attribute.Property),
-            _ => null,
-        };
+        var stored = attribute.Property == AttributeCatalog.TemperatureInformation
+            ? TemperatureInformation.Of(sources.Pack.Values) // made from E1–E4 (T87)
+            : SourceValues.Of(attribute, sources); // the software version's Performance values included (SV1)
         // Compared as the passport carries it: #42 and E9 are kept as the EU's addresses and published as words (R1 round two, L7).
         return stored is null || !FormValues.SameValue(PassportAssembler.Published(attribute, stored.Value), shown)
             ? null

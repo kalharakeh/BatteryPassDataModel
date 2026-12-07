@@ -397,6 +397,7 @@ public sealed class DemoSweepTests(MongoFixture mongo, ITestOutputHelper output)
 
         await store.InsertAsync(new BatteryFamily { Id = seed.Sources.Model.FamilyId, Name = "Test battery family" });
         await store.InsertAsync(seed.Sources.Model);
+        await store.InsertAsync(seed.Sources.Version!);
         await store.InsertAsync(seed.Sources.Site);
         await store.InsertAsync(seed.Sources.Batch);
         await store.InsertAsync(seed.Sources.Operator);

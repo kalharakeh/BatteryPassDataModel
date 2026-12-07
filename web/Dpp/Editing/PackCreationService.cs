@@ -8,7 +8,11 @@ using BatteryPassWeb.Services;
 
 namespace BatteryPassWeb.Dpp.Editing;
 
-/// <summary>A new pack: its batch (which gives model and site), operator, cluster and the values the team enters (#11 required; #13, #17, #19 optional).</summary>
+/// <summary>
+/// A new pack: its batch (which gives model and site), operator, cluster and the values the team enters (#11 required;
+/// #13, #17, #19 optional), and its software version (package SV1): one of the model's, required unless the model has
+/// exactly one.
+/// </summary>
 public sealed record NewPack(
     string BatchId,
     string OperatorId,
@@ -17,7 +21,8 @@ public sealed record NewPack(
     string Source = "form",
     string? PredecessorPackId = null,
     bool IsDemo = false,
-    bool FromPool = false);
+    bool FromPool = false,
+    string? SoftwareVersionId = null);
 
 /// <summary>The created pack, or the problem that stopped it; <see cref="Keys"/> says what happened to each value.</summary>
 public sealed record PackCreationResult(BatteryPack? Pack, IReadOnlyList<KeyResult> Keys, string? Problem);
@@ -52,6 +57,17 @@ public sealed class PackCreationService(
 
     /// <summary>#13's key.</summary>
     public const string ServiceProviderKey = "thirdPartyServiceProvider";
+
+    /// <summary>Package SV1: the battery's software version isn't one of its model's.</summary>
+    public static string NotTheModelsVersion(string modelName) => $"that software version isn't one of model {modelName}'s";
+
+    /// <summary>Package SV1: no version was chosen and the model has none, or more than one to choose from.</summary>
+    public static string VersionRequired(string modelName, IReadOnlyList<SoftwareVersion> versions) => versions.Count == 0
+        ? $"model {modelName} has no software version yet; add one on the model's page first"
+        : $"choose the battery's software version: model {modelName} has {string.Join(", ", versions.Select(version => version.Number))}";
+
+    /// <summary>The history line of a battery's first version (package SV1).</summary>
+    public const string VersionSetAtCreation = "Set when the battery was created";
 
     /// <summary>The start of the refusal when the serial number can't make a battery ID (6d).</summary>
     public const string CantGetId = "the battery can't get its battery ID";
@@ -121,6 +137,16 @@ public sealed class PackCreationService(
         var economicOperator = (await store.GetAsync<EconomicOperator>(request.OperatorId, cancellationToken))!;
         var onDemoData = model is not null && DemoDataRule.UsesDemoData(batch, model, economicOperator);
 
+        // Package SV1: the battery runs one software version of its model, chosen now (required), or the model's only one.
+        var versions = model is null ? [] : await store.ListSoftwareVersionsAsync(model.Id, cancellationToken);
+        var version = request.SoftwareVersionId is { Length: > 0 } wantedVersion
+            ? versions.FirstOrDefault(item => item.Id == wantedVersion)
+            : versions.Count == 1 ? versions[0] : null;
+        if (version is null)
+        {
+            return Failed(request.SoftwareVersionId is { Length: > 0 } ? NotTheModelsVersion(model?.Name ?? batch.ModelId) : VersionRequired(model?.Name ?? batch.ModelId, versions));
+        }
+
         var now = clock.GetUtcNow().UtcDateTime;
         var pack = new BatteryPack
         {
@@ -130,7 +156,9 @@ public sealed class PackCreationService(
             ClusterId = string.IsNullOrWhiteSpace(request.ClusterId) ? null : ClusterRepository.NormalizeClusterId(request.ClusterId), // finding W13
             SuccessorOf = request.PredecessorPackId,
             IsDemo = request.IsDemo, // a demo battery's ID is marked TEST
+            SoftwareVersionId = version.Id,
         };
+        pack.SoftwareHistory.Add(new SoftwareChange { AtUtc = now, To = version.Number, Changed = true, Who = sender.Who, WhoAs = sender.Kind.ToString(), Note = VersionSetAtCreation });
         pack.Values["batteryStatus"] = Stored(new JsonObject { ["batteryStatusValues"] = "original" }, now, "system", sender.Who);
         pack.Values["informationOnAccidents"] = Stored(links.AccidentPageLink(pack.Id), now, "system", sender.Who);
         foreach (var (key, value) in evaluation.Accepted)

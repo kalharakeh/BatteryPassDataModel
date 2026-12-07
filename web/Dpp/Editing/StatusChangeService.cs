@@ -1,3 +1,4 @@
+using BatteryPassWeb.Dpp.Assembly;
 using BatteryPassWeb.Dpp.Access;
 using System.Globalization;
 using System.Text.RegularExpressions;
@@ -135,14 +136,15 @@ public sealed class StatusChangeService(
 
     /// <summary>
     /// The values a status change re-states (decision 15): capacity fade, power fade, internal resistance increase and
-    /// expected lifetime, and the round trip efficiency fade where the model has it (#74 is conditional).
+    /// expected lifetime, and the round trip efficiency fade where the battery's software version has it (#74 is
+    /// conditional; the version holds the model's Performance values since package SV1).
     /// </summary>
-    public static IReadOnlyList<AttributeDefinition> RestatedAttributes(BatteryModel model)
+    public static IReadOnlyList<AttributeDefinition> RestatedAttributes(PassportSources sources)
     {
-        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(sources);
         return AttributeCatalog.All
             .Where(attribute => attribute.Change == ChangeRule.RestatedOnStatusChange)
-            .Where(attribute => attribute.Requirement != Requirement.Conditional || model.Values.ContainsKey(attribute.Property))
+            .Where(attribute => attribute.Requirement != Requirement.Conditional || sources.Version?.Values.ContainsKey(attribute.Property) == true)
             .OrderBy(attribute => attribute.Number)
             .ToArray();
     }
@@ -371,7 +373,7 @@ public sealed class StatusChangeService(
         {
             [StatusProperty] = new JsonObject { ["batteryStatusValues"] = to },
         };
-        foreach (var attribute in RestatedAttributes(sources.Model))
+        foreach (var attribute in RestatedAttributes(sources))
         {
             values[attribute.Property] = change.Restated.GetValueOrDefault(attribute.Property)?.DeepClone();
         }

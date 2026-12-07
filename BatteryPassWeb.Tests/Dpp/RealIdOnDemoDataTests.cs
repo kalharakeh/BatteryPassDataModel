@@ -95,7 +95,8 @@ public sealed class RealIdOnDemoDataTests(MongoFixture mongo)
             new ProductionBatch { Id = "b", ModelId = "m", SiteId = "s", Year = 2026, IsDemo = demoBatch },
             new BatteryModel { Id = "m", Name = "M", FamilyId = "f", IsDemo = demoModel },
             new ManufacturingSite { Id = "s", Name = "S" },
-            new EconomicOperator { Id = "o", Name = "O", IsDemo = demoOperator });
+            new EconomicOperator { Id = "o", Name = "O", IsDemo = demoOperator },
+            null);
 
         Assert.Equal(conflict, DemoDataRule.Conflicts(sources));
     }

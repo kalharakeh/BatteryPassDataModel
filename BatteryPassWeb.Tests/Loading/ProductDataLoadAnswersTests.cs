@@ -31,19 +31,21 @@ public sealed class ProductDataLoadAnswersTests(MongoFixture mongo)
     }
 
     [Fact]
-    public async Task YesAndNoneForTheValueYesAsksFor_ShouldBeAProblem_NotAStopPartWay()
+    public async Task YesAndNoneForTheValueYesAsksFor_ShouldLoadTheAnswer_AndLeaveTheVersionsValue()
     {
+        // Since SV1 the cycles (#82) are the software version's: the Models sheet's row is left with a note, so "none"
+        // there removes nothing. Refusing a removal the published passports need comes back with the Excel sheet of
+        // software versions (SV2).
         var rig = await PublishedAsync(cyclingStored: false);
 
         var result = await rig.LoadAsync(ForTheSeedModel("Yes"), []);
 
-        Assert.False(result.Loaded);
-        SameLines(
-            ["Models, Expected lifetime: number of charge-discharge cycles, Core800: The published passports need this value with the answers in this workbook, so it can't be removed. Change it instead, or answer the question as before"],
-            result.Check.Texts());
+        Assert.True(result.Loaded, result.Message);
+        Assert.Empty(result.Check.Texts());
+        Assert.Contains(result.Check.Notes, note => note.Contains("Performance and durability row", StringComparison.Ordinal));
         var model = (await rig.Store.GetAsync<BatteryModel>("model-test"))!;
-        Assert.False(model.MadeForCyclingUse); // nothing saved
-        Assert.True(model.Values.ContainsKey("expectedLifetimeNumberOfChargeDischargeCycles"));
+        Assert.True(model.MadeForCyclingUse);
+        Assert.True((await rig.Store.GetAsync<SoftwareVersion>(DppTestSeed.VersionId))!.Values.ContainsKey("expectedLifetimeNumberOfChargeDischargeCycles"));
         Assert.Empty(await rig.AuditAsync(BatteryPassWeb.Dpp.Loading.ProductDataLoader.StoppedEvent));
     }
 
@@ -59,15 +61,16 @@ public sealed class ProductDataLoadAnswersTests(MongoFixture mongo)
         var model = (await rig.Store.GetAsync<BatteryModel>("model-test"))!;
         Assert.False(model.MadeForCyclingUse);
         Assert.False(model.Values.ContainsKey("expectedLifetimeNumberOfChargeDischargeCycles"));
+        Assert.True((await rig.Store.GetAsync<SoftwareVersion>(DppTestSeed.VersionId))!.Values.ContainsKey("expectedLifetimeNumberOfChargeDischargeCycles")); // the version's, untouched
     }
 
     [Fact]
-    public async Task YesKeptAndNone_ShouldStillBeRefusedInTheFormsOwnWords()
+    public async Task YesKeptAndNone_ShouldSayNothingOfTheVersionsValue()
     {
         var rig = await PublishedAsync(cyclingStored: true);
 
         var check = await rig.CheckAsync(ForTheSeedModel("Yes"), []);
 
-        SameLines(["Models, Expected lifetime: number of charge-discharge cycles, Core800: The published passports need this value, so it can't be removed. Change it instead"], check.Texts());
+        Assert.Empty(check.Texts()); // the row is the software version's since SV1 (see above)
     }
 }

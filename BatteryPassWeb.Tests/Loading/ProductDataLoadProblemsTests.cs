@@ -29,7 +29,7 @@ public sealed class ProductDataLoadProblemsTests(MongoFixture mongo)
         // The manager's check 4: a text in a number cell, a missing file, a small-letter yes, a comma decimal and an
         // unknown model on the documents sheet.
         var workbook = Core()
-            .Set(ModelSheet, "model|ratedCapacity|amperehourMiliamperehourValue", "Core800", "about 220")
+            .Set(ModelSheet, "model|batteryMass|gramKilogramValue", "Core800", "about 470") // SV1: a model value; #57 is the version's
             .Set(ModelSheet, "model|MadeForCyclingUse", "Core800s", "yes")
             .Set(ModelSheet, "model|batteryMass|gramKilogramValue", "Core700", "4,7")
             .DocumentCell("Core700", "model", "safetyMeasures", LoadWorkbook.ModelHeader, "Core900")
@@ -44,8 +44,8 @@ public sealed class ProductDataLoadProblemsTests(MongoFixture mongo)
             [
                 "Documents and links, Safety measures (Core900), Model: the sheet Models has no model called Core900. Write a model's name as it is on that sheet",
                 "Models, Battery mass, Core700: 4,7 is not a number; type the number only, with a point for decimals",
+                "Models, Battery mass, Core800: about 470 is not a number; type the number only",
                 "Models, Is this battery made for cycling use?, Core800s: yes isn't one of the two answers. Choose Yes or No from the cell's list",
-                "Models, Rated capacity, Core800: about 220 is not a number; type the number only",
             ],
             result.Check.Texts().Order(StringComparer.Ordinal));
         Assert.Equal(Nothing, await rig.CountsAsync());
@@ -56,10 +56,7 @@ public sealed class ProductDataLoadProblemsTests(MongoFixture mongo)
     public async Task WhatTheFormsWouldRefuse_ShouldBeRefusedInTheirWords_AtTheCellItIsAbout()
     {
         var problems = await ProblemsAsync(Core()
-            .SetNumber(ModelSheet, "model|initialRoundTripEnergyEfficiency|percentageValue", "Core800", 120) // over 100 %
-            .SetNumber(ModelSheet, "model|ratedCapacity|amperehourMiliamperehourValue", "Core800s", 220.5) // a whole number is asked
             .Set(ModelSheet, "model|batteryChemistry|chemicalCodeValue", "Core700", "Lithium") // not one of the choices
-            .SetNumber(ModelSheet, "model|nominalVoltage|temperatureRangeLowerBoundaryValue", "Core700", -20.5)
             .SetNumber(ModelSheet, "model|batteryMass|gramKilogramValue", "Core700", -1)
             .Set(BatchSheet, "batch|webLinkToPublicCarbonFootprintStudy", FirstBatch, "www.sib-scania-eubp.eu/core/study")
             .Set(OperatorSheet, "operator|economicOperatorInformation|name", "Operator 1", "none") // a part the value can't be without
@@ -71,9 +68,6 @@ public sealed class ProductDataLoadProblemsTests(MongoFixture mongo)
                 "Batches, Web link to the public carbon footprint study, Batch of Core800: www.sib-scania-eubp.eu/core/study must be a web address starting with https:// or http://",
                 "Models, Battery chemistry, Core700: Chemistry must be one of the listed choices",
                 "Models, Battery mass, Core700: -1 must be at least 0",
-                "Models, Initial round trip energy efficiency, Core800: 120 must be at most 100",
-                "Models, Nominal voltage: valid from this temperature, Core700: Test temperature from must be a whole number",
-                "Models, Rated capacity, Core800s: 220.5 must be a whole number",
                 "Operator, Economic operator: name, Operator 1: Name is missing",
             ],
             problems.Order(StringComparer.Ordinal));

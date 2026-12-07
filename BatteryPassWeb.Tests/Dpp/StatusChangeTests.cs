@@ -1,3 +1,4 @@
+using BatteryPassWeb.Dpp.Assembly;
 using System.Text.Json.Nodes;
 using BatteryPassWeb.Dpp.Catalog;
 using BatteryPassWeb.Dpp.Editing;
@@ -19,11 +20,14 @@ public sealed class StatusChangeTests(MongoFixture mongo)
     private static readonly ChangeSender NorthAdmin = ChangeSender.ClusterAdmin("north-admin@example.com", BatteryTesting.North);
 
     [Fact]
-    public void TheRestatedValues_ShouldBeTheFadesAndLifetimeWithRoundTripFadeOnlyWhereTheModelHasIt()
+    public void TheRestatedValues_ShouldBeTheFadesAndLifetimeWithRoundTripFadeOnlyWhereTheVersionHasIt()
     {
-        var with = new BatteryModel { Id = "m1", FamilyId = "f", Name = "With" };
-        with.Values["energyRoundTripEfficiencyFade"] = new BatteryPassWeb.Dpp.Values.AttributeValue { Value = JsonNode.Parse("{\"percentageValue\":0,\"percentUnit\":\"%\"}")!, GeneratedAtUtc = DateTime.UtcNow, Source = "form" };
-        var without = new BatteryModel { Id = "m2", FamilyId = "f", Name = "Without" };
+        // Package SV1: the software version holds #74's starting value, so it decides, not the model.
+        var seed = DppTestSeed.Load().Sources;
+        var with = seed with { Version = new SoftwareVersion { Id = "v1", ModelId = seed.Model.Id, Number = "1", CreatedAtUtc = DateTime.UtcNow } };
+        with.Version!.Values["energyRoundTripEfficiencyFade"] = new BatteryPassWeb.Dpp.Values.AttributeValue { Value = JsonNode.Parse("{\"percentageValue\":0,\"percentUnit\":\"%\"}")!, GeneratedAtUtc = DateTime.UtcNow, Source = "form" };
+        var without = seed with { Version = new SoftwareVersion { Id = "v2", ModelId = seed.Model.Id, Number = "2", CreatedAtUtc = DateTime.UtcNow } };
+        without.Model.Values["energyRoundTripEfficiencyFade"] = with.Version.Values["energyRoundTripEfficiencyFade"]; // a stale model value decides nothing
 
         Assert.Equal([59, 69, 74, 79, 81], StatusChangeService.RestatedAttributes(with).Select(attribute => attribute.Number));
         Assert.Equal([59, 69, 79, 81], StatusChangeService.RestatedAttributes(without).Select(attribute => attribute.Number));
@@ -281,9 +285,9 @@ public sealed class StatusChangeTests(MongoFixture mongo)
     internal static async Task<Dictionary<string, JsonNode?>> CurrentAsync(PublicationRig rig)
     {
         var sources = (await rig.Store.LoadSourcesAsync(rig.PackId))!;
-        return StatusChangeService.RestatedAttributes(sources.Model).ToDictionary(
+        return StatusChangeService.RestatedAttributes(sources).ToDictionary(
             attribute => attribute.Property,
-            attribute => (sources.Pack.Values.GetValueOrDefault(attribute.Property) ?? sources.Model.Values[attribute.Property]).Value?.DeepClone(),
+            attribute => SourceValues.Of(attribute, sources)!.Value?.DeepClone(),
             StringComparer.Ordinal);
     }
 

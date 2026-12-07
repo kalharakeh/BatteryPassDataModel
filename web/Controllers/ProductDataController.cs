@@ -427,6 +427,58 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
             : await UploadAsync(TargetKind.Model, modelId, property, file, title, language, confirmed, ProductDataPages.FamilyHref(model.FamilyId, modelId), cancellationToken);
     }
 
+    /// <summary>A software version's page (package SV1): its Performance and durability values, edited by the team.</summary>
+    [HttpGet("versions/{versionId}")]
+    public async Task<IActionResult> SoftwareVersion(string versionId, CancellationToken cancellationToken)
+    {
+        var page = await pages.SoftwareVersionAsync(versionId, cancellationToken: cancellationToken);
+        return page is null ? NotFound() : View(page);
+    }
+
+    [HttpPost("versions/{versionId}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveSoftwareVersion(string versionId, [FromForm] bool confirmed, CancellationToken cancellationToken)
+    {
+        var version = await store.GetAsync<SoftwareVersion>(versionId, cancellationToken);
+        if (version is null)
+        {
+            return NotFound();
+        }
+
+        return await SaveAsync<SoftwareVersion>(
+            TargetKind.Version,
+            versionId,
+            null,
+            null,
+            version.Values,
+            confirmed,
+            ProductDataPages.SoftwareVersionHref(versionId),
+            async state => View("SoftwareVersion", await pages.SoftwareVersionAsync(versionId, state, cancellationToken)),
+            cancellationToken);
+    }
+
+    [HttpPost("versions/{versionId}/remove")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RemoveSoftwareVersion(string versionId, CancellationToken cancellationToken)
+    {
+        var version = await store.GetAsync<SoftwareVersion>(versionId, cancellationToken);
+        var model = version is null ? null : await store.GetAsync<BatteryModel>(version.ModelId, cancellationToken);
+        if (version is null || model is null)
+        {
+            return NotFound();
+        }
+
+        var (removed, problem, name) = await pages.RemoveAsync(Who, RecordKind.Version, versionId, cancellationToken);
+        if (!removed)
+        {
+            TempData[EditorErrorKey] = $"The software version wasn't removed: {problem}";
+            return Redirect(ProductDataPages.SoftwareVersionHref(versionId) + EditorAnchor);
+        }
+
+        TempData[StatusKey] = $"Software version {name} removed.";
+        return Redirect(ProductDataPages.FamilyHref(model.FamilyId, model.Id) + "#versions");
+    }
+
     [HttpGet("batches/{batchId}")]
     public async Task<IActionResult> Batch(string batchId, CancellationToken cancellationToken)
     {

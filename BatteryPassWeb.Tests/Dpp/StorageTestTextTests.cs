@@ -22,10 +22,10 @@ public sealed class StorageTestTextTests(MongoFixture mongo)
     [Fact]
     public void TheStorageTest_ShouldBeARequiredPublicTextOfTheModel_BesideTheIdleRange()
     {
-        Assert.Equal(("E10", StorageLocation.Model, Audience.Public), (Test.Label, Test.Storage, Test.Audience));
+        Assert.Equal(("E10", StorageLocation.Version, Audience.Public), (Test.Label, Test.Storage, Test.Audience));
         Assert.Equal(AttributeCatalog.ByNumber(88).Section, Test.Section);
         Assert.Equal(Need.Required, PassportNeeds.NeedOf(Test, ModelAnswers.NotAnswered));
-        Assert.Contains(Test, RecordEditor.AttributesOf(TargetKind.Model));
+        Assert.Contains(Test, RecordEditor.AttributesOf(TargetKind.Version));
 
         var input = Assert.Single(AttributeFormsTests.Forms.For(Test).Inputs);
         Assert.Equal((InputKind.LanguageText, true), (input.Kind, input.Required));
@@ -45,10 +45,10 @@ public sealed class StorageTestTextTests(MongoFixture mongo)
     {
         var rig = await PublicationTesting.RigAsync(mongo);
 
-        var saved = await rig.Pipeline.SaveAsync(PublicationTesting.Team, new ChangeSet(TargetKind.Model, "model-test", new Dictionary<string, JsonNode?> { [AttributeCatalog.NotInUseTemperatureRangeTest] = JsonValue.Create("Storage at -30 °C to 55 °C for 30 days") }, "upload"));
+        var saved = await rig.Pipeline.SaveAsync(PublicationTesting.Team, new ChangeSet(TargetKind.Version, DppTestSeed.VersionId, new Dictionary<string, JsonNode?> { [AttributeCatalog.NotInUseTemperatureRangeTest] = JsonValue.Create("Storage at -30 °C to 55 °C for 30 days") }, "upload"));
 
         Assert.Equal(KeyOutcome.Saved, Assert.Single(saved.Keys).Outcome);
-        var model = (await rig.Store.GetAsync<BatteryModel>("model-test"))!;
+        var model = (await rig.Store.GetAsync<SoftwareVersion>(DppTestSeed.VersionId))!;
         Assert.Equal("""{"en-GB":"Storage at -30 °C to 55 °C for 30 days"}""", model.Values[AttributeCatalog.NotInUseTemperatureRangeTest].Value.ToJsonString(new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
     }
 

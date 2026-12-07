@@ -74,13 +74,14 @@ public static partial class ExampleValues
         return items.OrderBy(item => item.Number).Select(item => item.Item).ToArray();
     }
 
-    /// <summary>Every example value and file a battery's passport would hold: its own, its batch's, model's, site's and operator's.</summary>
+    /// <summary>Every example value and file a battery's passport would hold: its own, its batch's, model's, software version's, site's and operator's.</summary>
     public static IReadOnlyList<ExampleItem> InPassport(PassportSources sources)
     {
         ArgumentNullException.ThrowIfNull(sources);
         return Of(sources.Pack.Values)
             .Concat(Of(sources.Batch.Values, sources.Batch.ExampleDocumentIds))
-            .Concat(Of(sources.Model.Values, sources.Model.ExampleDocumentIds))
+            .Concat(Of(SourceValues.ModelOwn(sources.Model), sources.Model.ExampleDocumentIds))
+            .Concat(Of(sources.Version?.Values ?? new Dictionary<string, AttributeValue>(StringComparer.Ordinal))) // the software version's (SV1)
             .Concat(Of(sources.Site.Values))
             .Concat(Of(sources.Operator.Values))
             .DistinctBy(item => item.Label)

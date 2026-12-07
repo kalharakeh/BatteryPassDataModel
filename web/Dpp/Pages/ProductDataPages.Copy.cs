@@ -1,3 +1,4 @@
+using BatteryPassWeb.Dpp.Assembly;
 using System.Text.Json.Nodes;
 using BatteryPassWeb.Dpp.Documents;
 using BatteryPassWeb.Dpp.Editing;
@@ -116,7 +117,7 @@ public sealed partial class ProductDataPages
                 Id = modelId,
                 FamilyId = family.Id,
                 Name = source.Name,
-                Values = CopyValues(source.Values, documentIds, who, now),
+                Values = CopyValues(SourceValues.ModelOwn(source), documentIds, who, now), // its Performance values are its versions' (SV1)
                 ModuleDescription = source.ModuleDescription,
                 SerialFormat = source.SerialFormat, // the model's serial number format comes with it (decision 81); the demo's models have none
                 PictureContentType = source.PictureContentType,
@@ -136,6 +137,17 @@ public sealed partial class ProductDataPages
             trail.Add(() => store.DeleteAsync<BatteryModel>(model.Id, CancellationToken.None));
             await StepAsync("model");
             models++;
+
+            // The model's software versions come with it, each with its values (package SV1): real, not demo data.
+            foreach (var sourceVersion in await store.ListSoftwareVersionsAsync(source.Id, cancellationToken))
+            {
+                var versionId = NewId("version");
+                await store.InsertAsync(
+                    new SoftwareVersion { Id = versionId, ModelId = model.Id, Number = sourceVersion.Number, Values = CopyValues(sourceVersion.Values, documentIds, who, now), CreatedAtUtc = now, CreatedBy = who },
+                    cancellationToken);
+                trail.Add(() => store.DeleteAsync<SoftwareVersion>(versionId, CancellationToken.None));
+            }
+
             foreach (var sourceBatch in await store.ListBatchesAsync(source.Id, cancellationToken))
             {
                 if (!sites.TryGetValue(sourceBatch.SiteId, out var siteId))
@@ -250,7 +262,12 @@ public sealed partial class ProductDataPages
         var sites = (await store.ListAsync<ManufacturingSite>(cancellationToken)).ToDictionary(site => site.Id, site => site.Name, StringComparer.Ordinal);
         foreach (var model in models.Where(model => !model.IsDemo))
         {
-            groups.AddRange(ExampleGroup.Of($"Model {model.Name}", ExampleValues.Of(model.Values, model.ExampleDocumentIds)));
+            groups.AddRange(ExampleGroup.Of($"Model {model.Name}", ExampleValues.Of(SourceValues.ModelOwn(model), model.ExampleDocumentIds)));
+            foreach (var version in (await store.ListSoftwareVersionsAsync(model.Id, cancellationToken)).Where(version => !version.IsDemo))
+            {
+                groups.AddRange(ExampleGroup.Of($"Model {model.Name}, software version {version.Number}", ExampleValues.Of(version.Values)));
+            }
+
             foreach (var batch in (await store.ListBatchesAsync(model.Id, cancellationToken)).Where(batch => !batch.IsDemo))
             {
                 groups.AddRange(ExampleGroup.Of($"Model {model.Name}, batch {batch.Year} · {sites.GetValueOrDefault(batch.SiteId, batch.SiteId)}", ExampleValues.Of(batch.Values, batch.ExampleDocumentIds)));

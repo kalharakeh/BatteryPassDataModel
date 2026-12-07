@@ -1,3 +1,4 @@
+using BatteryPassWeb.Dpp.Assembly;
 using BatteryPassWeb.Configuration;
 using BatteryPassWeb.Dpp.Catalog;
 using BatteryPassWeb.Dpp.Documents;
@@ -19,6 +20,9 @@ public enum RecordKind
     Batch,
     Site,
     Operator,
+
+    /// <summary>A model's software version (package SV1).</summary>
+    Version,
 }
 
 /// <summary>Where a record is removed, and why it can't be yet (null when it can).</summary>
@@ -56,6 +60,7 @@ public sealed record RecordEditorView(
         TargetKind.Site => "Manufacturing site",
         TargetKind.Operator => "Economic operator",
         TargetKind.Pack => "Battery",
+        TargetKind.Version => "Software version",
         _ => "Record",
     };
 
@@ -139,6 +144,9 @@ public sealed record FamilyPage(
 
     /// <summary>The other models with the very same serial number format as the selected one (decision 81): allowed, and named on the page.</summary>
     public IReadOnlyList<string> SerialFormatSharedWith { get; init; } = [];
+
+    /// <summary>The selected model's software versions, newest first, with how many batteries run each (package SV1).</summary>
+    public IReadOnlyList<SoftwareVersionRow> SoftwareVersions { get; init; } = [];
 }
 
 /// <summary>
@@ -153,6 +161,12 @@ public sealed record SerialFormatSave(string? Problem, bool Saved, bool Changed,
     /// <summary>Nothing is saved yet: the page says how many batteries don't fit and asks.</summary>
     public bool NeedsConfirmation => Problem is null && !Saved;
 }
+
+/// <summary>One software version on its model's page (package SV1): its number, its missing values and its batteries.</summary>
+public sealed record SoftwareVersionRow(SoftwareVersion Version, int Filled, int Total, int Missing, int Packs);
+
+/// <summary>A software version's page (package SV1): its Performance and durability values, edited as a model's were.</summary>
+public sealed record SoftwareVersionPage(SoftwareVersion Version, BatteryModel Model, BatteryFamily Family, RecordEditorView Editor, int Packs);
 
 public sealed record BatchPage(ProductionBatch Batch, BatteryModel Model, BatteryFamily Family, ManufacturingSite Site, RecordEditorView Editor)
 {
@@ -254,6 +268,7 @@ public sealed partial class ProductDataPages(
             CopySources = copySources,
             Examples = await ExamplesOfAsync(family, models, cancellationToken),
             SerialFormatSharedWith = await SerialFormatSharedWithAsync(selected.Id, selected.SerialFormat, cancellationToken),
+            SoftwareVersions = await SoftwareVersionRowsAsync(selected, cancellationToken),
         };
     }
 
@@ -266,6 +281,107 @@ public sealed partial class ProductDataPages(
             .OrderBy(source => source.FamilyName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(source => source.Model.Name, StringComparer.OrdinalIgnoreCase);
         return own.Select(model => new CopySource(family.Name, model)).Concat(others).ToArray();
+    }
+
+    private async Task<IReadOnlyList<SoftwareVersionRow>> SoftwareVersionRowsAsync(BatteryModel model, CancellationToken cancellationToken)
+    {
+        var total = RecordEditor.AttributesOf(TargetKind.Version).Count;
+        var rows = new List<SoftwareVersionRow>();
+        foreach (var version in await store.ListSoftwareVersionsAsync(model.Id, cancellationToken))
+        {
+            rows.Add(new SoftwareVersionRow(
+                version,
+                RecordEditor.CountFilled(TargetKind.Version, version.Values),
+                total,
+                RecordEditor.CountMissing(TargetKind.Version, version.Values, model.Answers()),
+                (await store.FindPackIdsOnVersionAsync(version.Id, cancellationToken)).Count));
+        }
+
+        return rows;
+    }
+
+    /// <summary>A software version's page with its editor (package SV1); null when the version or its model is missing.</summary>
+    public async Task<SoftwareVersionPage?> SoftwareVersionAsync(string versionId, EditorState? state = null, CancellationToken cancellationToken = default)
+    {
+        var version = await store.GetAsync<SoftwareVersion>(versionId, cancellationToken);
+        var model = version is null ? null : await store.GetAsync<BatteryModel>(version.ModelId, cancellationToken);
+        var family = model is null ? null : await store.GetAsync<BatteryFamily>(model.FamilyId, cancellationToken);
+        if (version is null || model is null || family is null)
+        {
+            return null;
+        }
+
+        var href = SoftwareVersionHref(version.Id);
+        var view = await EditorAsync(TargetKind.Version, version.Id, $"Software version {version.Number}", version.Values, href, href, state, cancellationToken, model.Answers());
+        return new SoftwareVersionPage(version, model, family, view, (await store.FindPackIdsOnVersionAsync(version.Id, cancellationToken)).Count);
+    }
+
+    /// <summary>Why a version number can't be used, or null: it must be given, short, and new within its model (package SV1).</summary>
+    public static string? VersionNumberProblem(string? number, IReadOnlyList<SoftwareVersion> existing)
+    {
+        var wanted = number?.Trim() ?? string.Empty;
+        return wanted.Length == 0 ? "type the software version's number, such as 01.32.07"
+            : wanted.Length > MaxVersionNumber ? $"a software version's number has at most {MaxVersionNumber} characters"
+            : existing.Any(version => string.Equals(version.Number, wanted, StringComparison.OrdinalIgnoreCase)) ? $"this model already has software version {wanted}"
+            : null;
+    }
+
+    /// <summary>The longest software version number kept, in characters.</summary>
+    public const int MaxVersionNumber = 40;
+
+    /// <summary>
+    /// A new software version of a model (package SV1), as a copy of <paramref name="copyFromId"/>'s values (one of the
+    /// same model's versions), or empty. Its id, or the problem; the team only makes versions.
+    /// </summary>
+    public async Task<(string? VersionId, string? Problem)> CreateVersionAsync(string who, string modelId, string? number, string? copyFromId = null, bool isDemo = false, CancellationToken cancellationToken = default)
+    {
+        if (await store.GetAsync<BatteryModel>(modelId, cancellationToken) is not { } model)
+        {
+            return (null, "the battery model was not found");
+        }
+
+        var existing = await store.ListSoftwareVersionsAsync(model.Id, cancellationToken);
+        if (VersionNumberProblem(number, existing) is { } problem)
+        {
+            return (null, problem);
+        }
+
+        var source = copyFromId is { Length: > 0 } ? existing.FirstOrDefault(version => version.Id == copyFromId) : null;
+        var now = clock.GetUtcNow().UtcDateTime;
+        var values = OneWayValues(TargetKind.Version, who);
+        foreach (var (property, value) in source?.Values ?? [])
+        {
+            values[property] = new AttributeValue { Value = value.Value.DeepClone(), GeneratedAtUtc = now, Source = "form", Who = who };
+        }
+
+        var version = new SoftwareVersion
+        {
+            Id = NewId("version"),
+            ModelId = model.Id,
+            Number = number!.Trim(),
+            Values = values,
+            CreatedFrom = source?.Id,
+            CreatedAtUtc = now,
+            CreatedBy = who,
+            IsDemo = isDemo,
+        };
+        try
+        {
+            await store.InsertAsync(version, cancellationToken);
+        }
+        catch (MongoWriteException exception) when (exception.WriteError?.Category == ServerErrorCategory.DuplicateKey)
+        {
+            return (null, $"this model already has software version {version.Number}");
+        }
+
+        await AuditAsync(
+            CreatedEvent,
+            who,
+            source is null ? $"Software version {version.Number} of model {model.Name} created" : $"Software version {version.Number} of model {model.Name} created as a copy of {source.Number}",
+            "dpp-version",
+            version.Id,
+            cancellationToken);
+        return (version.Id, null);
     }
 
     public async Task<BatchPage?> BatchAsync(string batchId, EditorState? state = null, CancellationToken cancellationToken = default)
@@ -352,6 +468,23 @@ public sealed partial class ProductDataPages(
 
         var model = new BatteryModel { Id = NewId("model"), FamilyId = familyId, Name = name.Trim(), Values = values };
         await store.InsertAsync(model, cancellationToken);
+
+        // A copy starts with the source's newest software version as its first one (package SV1).
+        if (source is not null && (await store.ListSoftwareVersionsAsync(source.Id, cancellationToken)).FirstOrDefault() is { } newest)
+        {
+            var now = clock.GetUtcNow().UtcDateTime;
+            await store.InsertAsync(
+                new SoftwareVersion
+                {
+                    Id = NewId("version"),
+                    ModelId = model.Id,
+                    Number = newest.Number,
+                    Values = newest.Values.ToDictionary(pair => pair.Key, pair => new AttributeValue { Value = pair.Value.Value.DeepClone(), GeneratedAtUtc = now, Source = "form", Who = who }, StringComparer.Ordinal),
+                    CreatedAtUtc = now,
+                    CreatedBy = who,
+                },
+                cancellationToken);
+        }
         await AuditAsync(
             CreatedEvent,
             who,
@@ -407,6 +540,10 @@ public sealed partial class ProductDataPages(
             case RecordKind.Operator:
                 var operatorPacks = (await store.FindPackIdsUsingAsync(operatorId: id, cancellationToken: cancellationToken)).Count;
                 return operatorPacks > 0 ? $"{Words.Count(operatorPacks, "battery", "batteries")} {(operatorPacks == 1 ? "names" : "name")} it as economic operator." : null;
+            case RecordKind.Version:
+                // A version that batteries run can't be removed (package SV1).
+                var versionPacks = (await store.FindPackIdsOnVersionAsync(id, cancellationToken)).Count;
+                return versionPacks > 0 ? $"{Words.Count(versionPacks, "battery", "batteries")} {(versionPacks == 1 ? "runs" : "run")} it." : null;
             default:
                 throw new ArgumentOutOfRangeException(nameof(kind), kind, null);
         }
@@ -422,6 +559,7 @@ public sealed partial class ProductDataPages(
             RecordKind.Batch => await store.GetAsync<ProductionBatch>(id, cancellationToken) is { } batch ? $"Batch {batch.Year}" : null,
             RecordKind.Site => (await store.GetAsync<ManufacturingSite>(id, cancellationToken))?.Name,
             RecordKind.Operator => (await store.GetAsync<EconomicOperator>(id, cancellationToken))?.Name,
+            RecordKind.Version => (await store.GetAsync<SoftwareVersion>(id, cancellationToken))?.Number,
             _ => null,
         };
         if (name is null)
@@ -448,6 +586,14 @@ public sealed partial class ProductDataPages(
             case RecordKind.Model:
                 await store.DeleteAsync<BatteryModel>(id, cancellationToken);
                 await documents.DeleteOwnedAsync(TargetKind.Model, id, cancellationToken);
+                foreach (var version in await store.ListSoftwareVersionsAsync(id, cancellationToken))
+                {
+                    await store.DeleteAsync<SoftwareVersion>(version.Id, cancellationToken); // no battery runs them: the model has none (SV1)
+                }
+
+                break;
+            case RecordKind.Version:
+                await store.DeleteAsync<SoftwareVersion>(id, cancellationToken);
                 break;
             case RecordKind.Batch:
                 await store.DeleteAsync<ProductionBatch>(id, cancellationToken);
@@ -471,6 +617,7 @@ public sealed partial class ProductDataPages(
         RecordKind.Model => "Battery model",
         RecordKind.Batch => "Batch",
         RecordKind.Site => "Manufacturing site",
+        RecordKind.Version => "Software version",
         _ => "Economic operator",
     };
 
@@ -816,7 +963,10 @@ public sealed partial class ProductDataPages(
         var packIds = await store.FindPackIdsUsingAsync(modelId: model.Id, cancellationToken: cancellationToken);
         var published = (await store.ListActiveVersionsAsync(packIds, cancellationToken)).Select(version => version.PackId).ToHashSet(StringComparer.Ordinal);
         var packs = await store.GetManyAsync<BatteryPack>(published, cancellationToken);
-        return packs.Count(pack => newlyNeeded.Any(attribute => !pack.Values.ContainsKey(attribute.Property) && !model.Values.ContainsKey(attribute.Property)));
+        var versions = (await store.ListSoftwareVersionsAsync(model.Id, cancellationToken)).ToDictionary(version => version.Id, StringComparer.Ordinal);
+        return packs.Count(pack => newlyNeeded.Any(attribute => SourceValues.IsVersionValue(attribute)
+            ? SourceValues.Performance(attribute, pack, pack.SoftwareVersionId is { } versionId ? versions.GetValueOrDefault(versionId) : null) is null // the battery's software version's (SV1)
+            : !pack.Values.ContainsKey(attribute.Property) && !model.Values.ContainsKey(attribute.Property)));
     }
 
     /// <summary>The family's picture; null when the family or its picture doesn't exist.</summary>
@@ -903,6 +1053,9 @@ public sealed partial class ProductDataPages(
             ? $"/admin/families/{Uri.EscapeDataString(familyId)}"
             : $"/admin/families/{Uri.EscapeDataString(familyId)}?model={Uri.EscapeDataString(modelId)}";
 
+    /// <summary>A software version's page (package SV1), where the team edits its Performance and durability values.</summary>
+    public static string SoftwareVersionHref(string versionId) => $"/admin/versions/{Uri.EscapeDataString(versionId)}";
+
     public static string SitesHref(string kind, string id) => $"/admin/sites-and-operators?{kind}={Uri.EscapeDataString(id)}";
 
     /// <summary>A link back to a family page, passed along when the team goes to add a site; anything else is dropped.</summary>
@@ -930,6 +1083,7 @@ public sealed partial class ProductDataPages(
             TargetKind.Model => RecordKind.Model,
             TargetKind.Batch => RecordKind.Batch,
             TargetKind.Site => RecordKind.Site,
+            TargetKind.Version => RecordKind.Version,
             _ => RecordKind.Operator,
         };
         return new RecordEditorView(

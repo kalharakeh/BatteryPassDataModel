@@ -27,7 +27,7 @@ public sealed class ProductDataLoadCellFormatTests(MongoFixture mongo)
         var workbook = Core()
             .SetFormatted(BatchSheet, "batch|renewableContentShare|percentageValue", FirstBatch, 0.16, 9) // 16 %
             .SetFormatted(BatchSheet, "batch|nickelRecycledContentShare|percentageValue", FirstBatch, 1, 9) // 100 %
-            .SetFormatted(ModelSheet, "model|capacityFade|percentageValue", "Core800", 0.07, 164, "0.0%"); // 7.0 %, the workbook's own format
+            .SetFormatted(BatchSheet, "batch|cobaltRecycledContentShare|percentageValue", FirstBatch, 0.07, 164, "0.0%"); // 7.0 %, the workbook's own format
         var bytes = workbook.AsExcelSaves();
 
         var check = await rig.Loader.CheckAsync(WorkbookName, bytes, CoreFiles());
@@ -39,7 +39,7 @@ public sealed class ProductDataLoadCellFormatTests(MongoFixture mongo)
         var batch = (await rig.Store.ListAsync<ProductionBatch>()).First();
         Assert.Equal("16", batch.Values["renewableContentShare"].Value!["percentageValue"]!.ToJsonString());
         Assert.Equal("100", batch.Values["nickelRecycledContentShare"].Value!["percentageValue"]!.ToJsonString());
-        Assert.All(await rig.Store.ListAsync<BatteryModel>(), model => Assert.Equal("7", model.Values["capacityFade"].Value!["percentageValue"]!.ToJsonString()));
+        Assert.Equal("7", batch.Values["cobaltRecycledContentShare"].Value!["percentageValue"]!.ToJsonString());
     }
 
     [Fact]
@@ -78,8 +78,8 @@ public sealed class ProductDataLoadCellFormatTests(MongoFixture mongo)
         var rig = await EmptyAsync(mongo);
         var workbook = Core()
             .SetFormatted(ModelSheet, "model|batteryMass|gramKilogramValue", "Core800", 46000, 14) // shows 9 Dec 2025
-            .SetFormatted(ModelSheet, "model|ratedCapacity|amperehourMiliamperehourValue", "Core800s", 220, 165, "yyyy-mm-dd")
-            .SetFormulaWithoutValue(ModelSheet, "model|nominalVoltage|voltValue", "Core700")
+            .SetFormatted(ModelSheet, "model|batteryMass|gramKilogramValue", "Core800s", 220, 165, "yyyy-mm-dd")
+            .SetFormulaWithoutValue(ModelSheet, "model|batteryMass|gramKilogramValue", "Core700") // since SV1 the Performance rows are the software version's
             .SetNumber(BatchSheet, "batch|renewableContentShare|percentageValue", FirstBatch, 1e30);
 
         var check = await CheckSavedByExcelAsync(rig, workbook);
@@ -88,9 +88,9 @@ public sealed class ProductDataLoadCellFormatTests(MongoFixture mongo)
         SameLines(
             [
                 "Batches, Renewable content share, Batch of Core800: 1E+30 is far too large to be a value of the passport; type the value itself",
+                "Models, Battery mass, Core700: this cell holds a formula without a value; type the value",
                 "Models, Battery mass, Core800: this cell is formatted as a date or a time in Excel, so it doesn't hold what it shows. Format it as text or as a number and type the value again",
-                "Models, Nominal voltage, Core700: this cell holds a formula without a value; type the value",
-                "Models, Rated capacity, Core800s: this cell is formatted as a date or a time in Excel, so it doesn't hold what it shows. Format it as text or as a number and type the value again",
+                "Models, Battery mass, Core800s: this cell is formatted as a date or a time in Excel, so it doesn't hold what it shows. Format it as text or as a number and type the value again",
             ],
             check.Texts().Order(StringComparer.Ordinal));
         Assert.Equal(Nothing, await rig.CountsAsync());

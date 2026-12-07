@@ -45,7 +45,8 @@ public sealed class VersioningTests(MongoFixture mongo)
     }
 
     [Theory]
-    [InlineData(TargetKind.Model, "model-test", "ratedCapacity", "210")]
+    [InlineData(TargetKind.Version, DppTestSeed.VersionId, "ratedCapacity", "210")]
+    [InlineData(TargetKind.Model, "model-test", "batteryMass", """{"gramKilogramUnit":"kg","gramKilogramValue":600}""")]
     [InlineData(TargetKind.Batch, "batch-test-2026", "carbonFootprintPerformanceClass", "\"Class A\"")]
     [InlineData(TargetKind.Site, "site-test", "manufacturingPlace", "\"New plant, Stockholm, Sweden\"")]
     [InlineData(TargetKind.Operator, "operator-test", "economicOperatorId", "\"urn:test:operator:renamed\"")]
@@ -86,7 +87,7 @@ public sealed class VersioningTests(MongoFixture mongo)
         var rig = await PublicationTesting.PublishedRigAsync(mongo);
         await PublicationServiceTests.RemoveStoredValueAsync(rig, "thirdPartyServiceProvider"); // e.g. data damaged outside the app
 
-        var result = await rig.Pipeline.SaveAsync(PublicationTesting.Team, new ChangeSet(TargetKind.Model, "model-test", Values(("ratedCapacity", "210")), "form"));
+        var result = await rig.Pipeline.SaveAsync(PublicationTesting.Team, new ChangeSet(TargetKind.Version, DppTestSeed.VersionId, Values(("ratedCapacity", "210")), "form"));
 
         Assert.True(result.Saved); // the save itself stands
         var version = Assert.Single(await rig.Store.ListVersionsAsync(rig.PackId));

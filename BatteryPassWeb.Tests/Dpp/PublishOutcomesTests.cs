@@ -32,14 +32,14 @@ public sealed class PublishOutcomesTests(MongoFixture mongo)
     }
 
     [Fact]
-    public async Task AModelChangeThePassportDoesntShow_ShouldSayNothingChangedForIt()
+    public async Task AVersionChangeThePassportDoesntShow_ShouldSayNothingChangedForIt()
     {
-        // The seed battery re-states its own capacity fade (#59), so the model's #59 isn't in its passport.
+        // The seed battery re-states its own capacity fade (#59), so the version's #59 isn't in its passport.
         var rig = await PublicationTesting.PublishedRigAsync(mongo);
         var fade = new JsonObject { ["percentUnit"] = "%", ["percentageValue"] = 1 };
         var post = new EditorPost(new Dictionary<string, JsonNode>(StringComparer.Ordinal) { ["capacityFade"] = fade }, new Dictionary<string, string>(), new Dictionary<string, int>());
 
-        var save = await PageTesting.Editor(rig).SaveAsync(PublicationTesting.Team, TargetKind.Model, ModelId, post, confirmed: true);
+        var save = await PageTesting.Editor(rig).SaveAsync(PublicationTesting.Team, TargetKind.Version, DppTestSeed.VersionId, post, confirmed: true);
 
         var (outcome, serial) = Assert.Single(save.Outcomes);
         Assert.Equal(PublishOutcome.NothingChanged, outcome.Outcome);

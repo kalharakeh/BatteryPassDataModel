@@ -277,10 +277,11 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
             .ToArray();
     }
 
-    public async Task<IReadOnlyList<LiveTile>> TilesAsync(BatteryPack pack, BatteryModel model, CancellationToken cancellationToken = default)
+    /// <param name="sources">The battery's records: its own values, and its software version for #59 until it re-states it (SV1).</param>
+    public async Task<IReadOnlyList<LiveTile>> TilesAsync(PassportSources sources, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(pack);
-        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(sources);
+        var pack = sources.Pack;
         // The latest week with readings (R7): the stored live values say when the battery last reported, so no history scan.
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var wanted = Tiles.Select(tile => AttributeCatalog.ByNumber(tile.Number).Property).ToHashSet(StringComparer.Ordinal);
@@ -316,7 +317,7 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
         return Tiles.Select(tile =>
         {
             var property = AttributeCatalog.ByNumber(tile.Number).Property;
-            var stored = pack.Values.GetValueOrDefault(property) ?? model.Values.GetValueOrDefault(property);
+            var stored = SourceValues.Of(property, sources);
             var note = tile.Number == 59
                 ? "Re-stated at each status change"
                 : stored is null ? "Not measured yet" : $"Measured {ValueWords.Time(stored.GeneratedAtUtc)}";

@@ -46,7 +46,7 @@ public sealed class EuViewCheckTests(MongoFixture mongo)
     public async Task ADraft_ShouldSayWhatItsEuViewWouldLack()
     {
         var rig = await PublicationTesting.RigAsync(mongo);
-        await rig.Store.SetValuesAsync<BatteryModel>("model-test", new Dictionary<string, AttributeValue>
+        await rig.Store.SetValuesAsync<SoftwareVersion>(DppTestSeed.VersionId, new Dictionary<string, AttributeValue>
         {
             ["minimumVoltage"] = new() { Value = new JsonObject { ["voltValue"] = 520, ["voltUnit"] = "V" }, GeneratedAtUtc = DppTestSeed.GeneratedAtUtc, Source = "form" },
         });

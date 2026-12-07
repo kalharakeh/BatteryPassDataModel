@@ -89,8 +89,8 @@ public sealed class AuditLinesTests(MongoFixture mongo)
         await SaveAsync(
             rig,
             ("batteryMass", """{"gramKilogramValue":600,"gramKilogramUnit":"kg"}"""),
-            ("ratedCapacity", """{"amperehourMiliamperehourValue":210,"ampereHourMiliamperehourUnit":"Ah"}"""),
-            ("capacityFade", """{"percentageValue":120,"percentUnit":"%"}"""));
+            ("extinguishingAgent", """{"agentFireClass":"B","extinguishingAgent":"Foam"}"""),
+            ("capacityFade", """{"percentageValue":12,"percentUnit":"%"}""")); // refused: the software version's (SV1)
 
         var line = Assert.Single(await LinesAsync(rig, SavePipeline.AuditEventType));
         Assert.Equal($"{Who} saved 2 values of model {model.Name}; 1 was refused", line.Text);

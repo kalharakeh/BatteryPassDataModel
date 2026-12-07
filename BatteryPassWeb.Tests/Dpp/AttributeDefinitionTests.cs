@@ -20,7 +20,7 @@ public sealed class AttributeDefinitionTests
     [InlineData(10, AttributeLevel.Batch, StorageLocation.Batch)]
     [InlineData(12, AttributeLevel.Site, StorageLocation.Site)]
     [InlineData(21, AttributeLevel.Model, StorageLocation.Model)]
-    [InlineData(59, AttributeLevel.ModelRestatedPerPack, StorageLocation.ModelWithPackOverride)]
+    [InlineData(59, AttributeLevel.ModelRestatedPerPack, StorageLocation.VersionWithPackOverride)]
     public void Storage_ShouldFollowTheLevelExceptForOperatorAttributes(int number, AttributeLevel level, StorageLocation expected)
     {
         Assert.Equal(expected, Definition(number, "identifiersAndProductData", "anyProperty", level).Storage);

@@ -135,7 +135,7 @@ public sealed class ProductDataLoadOneVersionTests(MongoFixture mongo)
         var values = seed.Pack.Values.ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.Ordinal);
         values["batterySerialNumber"] = new AttributeValue { Value = JsonValue.Create("VPC8C05-6790"), GeneratedAtUtc = values["batterySerialNumber"].GeneratedAtUtc, Source = "seed" };
         values["uniqueProductIdentifier"] = new AttributeValue { Value = JsonValue.Create("urn:test:battery:VPC8C05-6790"), GeneratedAtUtc = values["uniqueProductIdentifier"].GeneratedAtUtc, Source = "seed" };
-        var pack = new BatteryPack { Id = "pack-test-2", BatchId = batch.Id, OperatorId = seed.Pack.OperatorId, ClusterId = seed.Pack.ClusterId, Values = values };
+        var pack = new BatteryPack { Id = "pack-test-2", BatchId = batch.Id, OperatorId = seed.Pack.OperatorId, ClusterId = seed.Pack.ClusterId, SoftwareVersionId = DppTestSeed.VersionId, Values = values };
         await rig.Store.InsertAsync(batch);
         await rig.Store.InsertAsync(pack);
         Assert.Null((await rig.Rig.Publication.PublishAsync(PublicationTesting.Team, pack.Id)).Problem);

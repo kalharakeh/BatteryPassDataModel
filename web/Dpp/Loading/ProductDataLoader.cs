@@ -73,6 +73,11 @@ public sealed partial class ProductDataLoader(
         var content = LoadWorkbook.Read(book, _fields);
         var plan = new LoadPlan();
         plan.Problems.AddRange(content.Problems);
+        if (content.VersionRows.Count > 0)
+        {
+            plan.Notes.Add(VersionRowsNote(content.VersionRows.Count));
+        }
+
         var sent = new SentFiles(files, plan.Problems);
 
         await PlanNamedAsync(content.Sites, LoadRecord.Site, "site|Name", plan, plan.Sites, cancellationToken);
@@ -1433,6 +1438,13 @@ public sealed partial class ProductDataLoader(
 
         return held.Select(pair => new LoadHeld(pair.Key, pair.Value.Batteries, pair.Value.Missing)).ToArray();
     }
+
+    /// <summary>
+    /// What a load says about the Performance and durability rows on the Models sheet (package SV1): the models' software
+    /// versions hold those values now, so the load leaves them as they are.
+    /// </summary>
+    public static string VersionRowsNote(int rows) =>
+        $"The sheet {LoadFields.ModelsSheet} still has {Words.Count(rows, "Performance and durability row")}. Those values belong to each model's software version now, so this load leaves them as they are: change them on the software version's page.";
 
     /// <summary>A battery's records as the load would leave them: the workbook's values, removals, documents and answers.</summary>
     private void AsLoaded(LoadPlan plan, PassportSources sources)

@@ -48,15 +48,15 @@ public sealed class RatedCapacityRequiredTests(MongoFixture mongo)
     public async Task TheModelEditor_ShouldMarkAnEmptyRatedCapacityAsMissing()
     {
         var rig = await PublicationTesting.RigAsync(mongo);
-        var stored = new Dictionary<string, AttributeValue>((await rig.Store.GetAsync<BatteryModel>(ModelId))!.Values, StringComparer.Ordinal);
+        var stored = new Dictionary<string, AttributeValue>((await rig.Store.GetAsync<SoftwareVersion>(DppTestSeed.VersionId))!.Values, StringComparer.Ordinal);
         stored.Remove("ratedCapacity");
 
-        var sections = await PageTesting.Editor(rig).SectionsAsync(TargetKind.Model, ModelId, stored, DppTestSeed.Answers);
+        var sections = await PageTesting.Editor(rig).SectionsAsync(TargetKind.Version, DppTestSeed.VersionId, stored, DppTestSeed.Answers);
         var field = sections.SelectMany(section => section.Fields).Single(field => field.Attribute.Number == 57);
 
         Assert.True(field.IsMissing);
         Assert.Equal("Required by Feb 2027", field.Marker);
-        Assert.Equal(1, RecordEditor.CountMissing(TargetKind.Model, stored, DppTestSeed.Answers));
+        Assert.Equal(1, RecordEditor.CountMissing(TargetKind.Version, stored, DppTestSeed.Answers));
     }
 
     [Fact]
@@ -66,9 +66,9 @@ public sealed class RatedCapacityRequiredTests(MongoFixture mongo)
 
         var result = await rig.Pipeline.SaveAsync(
             PublicationTesting.Team,
-            new ChangeSet(TargetKind.Model, ModelId, new Dictionary<string, JsonNode?>(), "form", Removals: ["ratedCapacity"]));
+            new ChangeSet(TargetKind.Version, DppTestSeed.VersionId, new Dictionary<string, JsonNode?>(), "form", Removals: ["ratedCapacity"]));
 
         Assert.Equal(KeyOutcome.Rejected, Assert.Single(result.Keys).Outcome);
-        Assert.True((await rig.Store.GetAsync<BatteryModel>(ModelId))!.Values.ContainsKey("ratedCapacity"));
+        Assert.True((await rig.Store.GetAsync<SoftwareVersion>(DppTestSeed.VersionId))!.Values.ContainsKey("ratedCapacity"));
     }
 }

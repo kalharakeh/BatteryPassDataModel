@@ -15,7 +15,7 @@
     var editorInfo = TempData[ProductDataController.EditorInfoKey] as string;
 
     // A batch's and a battery's pages are already titled; their editor is simply their passport values.
-    var titled = Model.Kind is TargetKind.Batch or TargetKind.Pack;
+    var titled = Model.Kind is TargetKind.Batch or TargetKind.Pack or TargetKind.Version;
     var eyebrow = titled ? Model.KindLabel : $"{Model.KindLabel} · passport values";
     var title = titled ? "Passport values" : Model.Name;
 
@@ -25,6 +25,7 @@
         TargetKind.Model => "Every battery of this model shares these values.",
         TargetKind.Site => "Every battery made at this site shares these values.",
         TargetKind.Operator => "Every battery this operator places on the market shares these values.",
+        TargetKind.Version => "Every battery that runs this software version shares these values.",
         TargetKind.Pack => "Only this battery has these values; the others come from its model, batch, site and operator.",
         _ => null,
     };

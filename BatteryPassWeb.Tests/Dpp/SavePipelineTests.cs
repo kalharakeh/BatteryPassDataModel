@@ -59,7 +59,7 @@ public sealed class SavePipelineTests(MongoFixture mongo)
     [Theory]
     [InlineData("remainingCapacity", "{}", KeyOutcome.Ignored, "not in the attribute list")] // schema property left out of V3
     [InlineData("totalChargedEnergyKwh", "69", KeyOutcome.Ignored, "not in the attribute list")]
-    [InlineData("ratedCapacity", "200", KeyOutcome.Rejected, "stored on the model")]
+    [InlineData("ratedCapacity", "200", KeyOutcome.Rejected, "stored on the software version")]
     [InlineData("batteryStatus", "\"waste\"", KeyOutcome.Rejected, "status change")]
     [InlineData("capacityFade", "5", KeyOutcome.Rejected, "status change")]
     [InlineData("uniqueProductIdentifier", "\"urn:other\"", KeyOutcome.Rejected, "set by the app")]
@@ -129,15 +129,15 @@ public sealed class SavePipelineTests(MongoFixture mongo)
     }
 
     [Fact]
-    public async Task Team_ShouldSetAModelsStartingValueForARestatedAttribute()
+    public async Task Team_ShouldSetAVersionsStartingValueForARestatedAttribute()
     {
-        var (store, context, seed) = await DppStoreTesting.SeededStoreAsync(mongo);
-        var change = new ChangeSet(TargetKind.Model, seed.Sources.Model.Id, Values(("capacityFade", "1")), "form");
+        var (store, context, _) = await DppStoreTesting.SeededStoreAsync(mongo);
+        var change = new ChangeSet(TargetKind.Version, DppTestSeed.VersionId, Values(("capacityFade", "1")), "form");
 
         var result = await SavePipelineTesting.Pipeline(store, context).SaveAsync(Team, change);
 
         Assert.True(result.Saved);
-        Assert.Equal(1, (await store.GetAsync<BatteryModel>(seed.Sources.Model.Id))!.Values["capacityFade"].Value["percentageValue"]!.GetValue<int>());
+        Assert.Equal(1, (await store.GetAsync<SoftwareVersion>(DppTestSeed.VersionId))!.Values["capacityFade"].Value["percentageValue"]!.GetValue<int>());
     }
 
     [Fact]

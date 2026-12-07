@@ -192,8 +192,20 @@ public sealed class LoadFields
 
     public DocumentField? Document(LoadRecord record, string property) => _documents.GetValueOrDefault($"{Prefix(record)}|{property}");
 
-    /// <summary>True for a key of a value sheet the loader knows, whatever it does with it.</summary>
-    public bool Knows(string key) => OwnByKey.ContainsKey(key) || _values.ContainsKey(key) || _fixed.ContainsKey(key) || key == HazardRowKey;
+    /// <summary>
+    /// A Models sheet row of the Performance and durability block (package SV1): the model's software versions hold those
+    /// values now, so the load reads no value from it.
+    /// </summary>
+    public static bool IsVersionRow(string key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        var parts = key.Split('|');
+        return parts.Length >= 2 && RecordOf(key) == LoadRecord.Model
+            && AttributeCatalog.FindByProperty(parts[1]) is { } attribute && Assembly.SourceValues.IsVersionValue(attribute);
+    }
+
+    /// <summary>True for a key of a value sheet the loader knows, whatever it does with it (a Performance row of the Models sheet: nothing, SV1).</summary>
+    public bool Knows(string key) => OwnByKey.ContainsKey(key) || _values.ContainsKey(key) || _fixed.ContainsKey(key) || key == HazardRowKey || IsVersionRow(key);
 
     /// <summary>The record a key names by its first part; null when that is no record.</summary>
     public static LoadRecord? RecordOf(string key)

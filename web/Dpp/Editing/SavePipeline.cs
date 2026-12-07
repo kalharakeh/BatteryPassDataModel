@@ -18,6 +18,9 @@ public enum TargetKind
     Batch,
     Operator,
     Pack,
+
+    /// <summary>A model's software version (package SV1): its Performance and durability values.</summary>
+    Version,
 }
 
 public enum KeyOutcome
@@ -174,7 +177,7 @@ public sealed class SavePipeline(
             evaluation = await CheckBatchRulesAsync(changes.TargetId, evaluation, cancellationToken);
         }
 
-        if (changes.Target is TargetKind.Model or TargetKind.Batch or TargetKind.Site or TargetKind.Operator)
+        if (changes.Target is TargetKind.Model or TargetKind.Batch or TargetKind.Site or TargetKind.Operator or TargetKind.Version)
         {
             evaluation = await RefuseNewLackingAsync(changes.Target, changes.TargetId, target.Values, evaluation, cancellationToken);
         }
@@ -551,6 +554,9 @@ public sealed class SavePipeline(
     {
         TargetKind.Model => (await store.GetAsync<BatteryModel>(id, cancellationToken))?.Answers() ?? ModelAnswers.NotAnswered,
         TargetKind.Pack => (await store.LoadSourcesAsync(id, cancellationToken))?.Model.Answers() ?? ModelAnswers.NotAnswered,
+        TargetKind.Version => await store.GetAsync<SoftwareVersion>(id, cancellationToken) is { } version && await store.GetAsync<BatteryModel>(version.ModelId, cancellationToken) is { } model
+            ? model.Answers()
+            : ModelAnswers.NotAnswered,
         _ => ModelAnswers.NotAnswered,
     };
 
@@ -567,6 +573,7 @@ public sealed class SavePipeline(
             TargetKind.Site => await store.FindPackIdsUsingAsync(siteId: id, cancellationToken: cancellationToken),
             TargetKind.Batch => await store.FindPackIdsUsingAsync(batchId: id, cancellationToken: cancellationToken),
             TargetKind.Operator => await store.FindPackIdsUsingAsync(operatorId: id, cancellationToken: cancellationToken),
+            TargetKind.Version => await store.FindPackIdsOnVersionAsync(id, cancellationToken),
             _ => [],
         };
         return await store.PublishedPackIdsAsync(packIds.ToArray(), cancellationToken);
@@ -581,6 +588,7 @@ public sealed class SavePipeline(
             TargetKind.Site => await store.FindPackIdsUsingAsync(siteId: id, cancellationToken: cancellationToken),
             TargetKind.Batch => await store.FindPackIdsUsingAsync(batchId: id, cancellationToken: cancellationToken),
             TargetKind.Operator => await store.FindPackIdsUsingAsync(operatorId: id, cancellationToken: cancellationToken),
+            TargetKind.Version => await store.FindPackIdsOnVersionAsync(id, cancellationToken),
             _ => [],
         };
         return packIds.Count > 0 && (await store.ListActiveVersionsAsync(packIds, cancellationToken)).Count > 0;
@@ -687,12 +695,16 @@ public sealed class SavePipeline(
         return (KeyOutcome.Saved, string.Empty, value);
     }
 
-    /// <summary>Re-stated attributes start on the model; a pack only gets its own value through the status change.</summary>
+    /// <summary>
+    /// Re-stated attributes start on the software version; a pack only gets its own value through the status change. The
+    /// model's Performance and durability block is the version's (package SV1): a model takes none of it.
+    /// </summary>
     private static bool BelongsTo(StorageLocation storage, TargetKind target) => (storage, target) switch
     {
         (StorageLocation.Pack, TargetKind.Pack) => true,
-        (StorageLocation.ModelWithPackOverride, TargetKind.Pack) => true,
-        (StorageLocation.ModelWithPackOverride, TargetKind.Model) => true,
+        (StorageLocation.VersionWithPackOverride, TargetKind.Pack) => true,
+        (StorageLocation.VersionWithPackOverride, TargetKind.Version) => true,
+        (StorageLocation.Version, TargetKind.Version) => true,
         (StorageLocation.Model, TargetKind.Model) => true,
         (StorageLocation.Batch, TargetKind.Batch) => true,
         (StorageLocation.Site, TargetKind.Site) => true,
@@ -702,7 +714,7 @@ public sealed class SavePipeline(
 
     private static string RecordName(StorageLocation storage) => storage switch
     {
-        StorageLocation.ModelWithPackOverride => "model",
+        StorageLocation.Version or StorageLocation.VersionWithPackOverride => "software version",
         StorageLocation.Site => "manufacturing site",
         StorageLocation.Operator => "economic operator",
         _ => storage.ToString().ToLowerInvariant(),
@@ -731,6 +743,7 @@ public sealed class SavePipeline(
             TargetKind.Site => await store.GetAsync<ManufacturingSite>(id, cancellationToken) is { } site ? new Target(true, null, site.Values) : NotFound,
             TargetKind.Batch => await store.GetAsync<ProductionBatch>(id, cancellationToken) is { } batch ? new Target(true, null, batch.Values) : NotFound,
             TargetKind.Operator => await store.GetAsync<EconomicOperator>(id, cancellationToken) is { } economicOperator ? new Target(true, null, economicOperator.Values) : NotFound,
+            TargetKind.Version => await store.GetAsync<SoftwareVersion>(id, cancellationToken) is { } version ? new Target(true, null, version.Values) : NotFound,
             _ => throw new ArgumentOutOfRangeException(nameof(target), target, null),
         };
     }
@@ -742,6 +755,7 @@ public sealed class SavePipeline(
         TargetKind.Site => store.SetValuesAsync<ManufacturingSite>(id, values, removals, cancellationToken),
         TargetKind.Batch => store.SetValuesAsync<ProductionBatch>(id, values, removals, cancellationToken),
         TargetKind.Operator => store.SetValuesAsync<EconomicOperator>(id, values, removals, cancellationToken),
+        TargetKind.Version => store.SetValuesAsync<SoftwareVersion>(id, values, removals, cancellationToken),
         _ => throw new ArgumentOutOfRangeException(nameof(target), target, null),
     };
 

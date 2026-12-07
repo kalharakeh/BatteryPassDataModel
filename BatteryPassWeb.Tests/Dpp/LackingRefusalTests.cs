@@ -22,18 +22,22 @@ public sealed class LackingRefusalTests(MongoFixture mongo)
     private static ChangeSet ModelChange(string key, JsonNode value) =>
         new(TargetKind.Model, "model-test", new Dictionary<string, JsonNode?> { [key] = value }, "form");
 
+    /// <summary>The voltages are the software version's since package SV1.</summary>
+    private static ChangeSet VersionChange(string key, JsonNode value) =>
+        new(TargetKind.Version, DppTestSeed.VersionId, new Dictionary<string, JsonNode?> { [key] = value }, "form");
+
     [Fact]
     public async Task ClearingAVoltagesTemperaturesOnAPublishedModel_ShouldBeRefused_NamingWhatWouldBeMissing()
     {
         var rig = await PublicationTesting.PublishedRigAsync(mongo);
 
-        var result = await rig.Pipeline.SaveAsync(PublicationTesting.Team, ModelChange("minimumVoltage", Voltage(520, withTemperatures: false)));
+        var result = await rig.Pipeline.SaveAsync(PublicationTesting.Team, VersionChange("minimumVoltage", Voltage(520, withTemperatures: false)));
 
         var key = Assert.Single(result.Keys);
         Assert.Equal(KeyOutcome.Rejected, key.Outcome);
         Assert.Contains("the test temperatures", key.Message, StringComparison.Ordinal);
         Assert.Contains("the test temperatures", RefusalWording.Describe(AttributeFormsTests.Forms.For(AttributeCatalog.ByNumber(64)), key.Message), StringComparison.Ordinal);
-        var stored = (await rig.Store.GetAsync<BatteryModel>("model-test"))!.Values["minimumVoltage"].Value;
+        var stored = (await rig.Store.GetAsync<SoftwareVersion>(DppTestSeed.VersionId))!.Values["minimumVoltage"].Value;
         Assert.NotNull(stored["temperatureRangeLowerBoundaryValue"]);
         Assert.Null(await rig.Publication.WaitingAsync(rig.PackId)); // nothing held back
     }
@@ -55,13 +59,13 @@ public sealed class LackingRefusalTests(MongoFixture mongo)
     {
         var rig = await PublicationTesting.PublishedRigAsync(mongo);
 
-        // A model saved before the rule: its minimum voltage has no temperatures (as data from v3.8 can be).
-        await rig.Store.SetValuesAsync<BatteryModel>("model-test", new Dictionary<string, AttributeValue>
+        // A version saved before the rule: its minimum voltage has no temperatures (as data from v3.8 can be).
+        await rig.Store.SetValuesAsync<SoftwareVersion>(DppTestSeed.VersionId, new Dictionary<string, AttributeValue>
         {
             ["minimumVoltage"] = new() { Value = Voltage(520, withTemperatures: false), GeneratedAtUtc = DppTestSeed.GeneratedAtUtc, Source = "form" },
         });
 
-        var result = await rig.Pipeline.SaveAsync(PublicationTesting.Team, ModelChange("minimumVoltage", Voltage(525, withTemperatures: false)));
+        var result = await rig.Pipeline.SaveAsync(PublicationTesting.Team, VersionChange("minimumVoltage", Voltage(525, withTemperatures: false)));
 
         Assert.Equal(KeyOutcome.Saved, Assert.Single(result.Keys).Outcome);
     }
@@ -71,7 +75,7 @@ public sealed class LackingRefusalTests(MongoFixture mongo)
     {
         var rig = await PublicationTesting.RigAsync(mongo); // nothing published
 
-        var result = await rig.Pipeline.SaveAsync(PublicationTesting.Team, ModelChange("minimumVoltage", Voltage(520, withTemperatures: false)));
+        var result = await rig.Pipeline.SaveAsync(PublicationTesting.Team, VersionChange("minimumVoltage", Voltage(520, withTemperatures: false)));
 
         Assert.Equal(KeyOutcome.Saved, Assert.Single(result.Keys).Outcome);
     }

@@ -29,6 +29,8 @@ public sealed class HeldBackCheckTests(MongoFixture mongo)
         var rig = Around(await PublicationTesting.PublishedRigAsync(mongo));
         var modelValues = AttributeCatalog.EuValues.Where(attribute => attribute.Storage == StorageLocation.Model).Select(attribute => attribute.Property).ToArray();
         await rig.Store.SetValuesAsync<BatteryModel>("model-test", new Dictionary<string, AttributeValue>(), modelValues);
+        var versionValues = AttributeCatalog.EuValues.Where(attribute => attribute.Storage == StorageLocation.Version).Select(attribute => attribute.Property).ToArray(); // E10, the software version's since SV1
+        await rig.Store.SetValuesAsync<SoftwareVersion>(DppTestSeed.VersionId, new Dictionary<string, AttributeValue>(), versionValues);
         await rig.Store.SetValuesAsync<ManufacturingSite>("site-test", new Dictionary<string, AttributeValue>(), [AttributeCatalog.ManufacturingCity, AttributeCatalog.ManufacturingRegion, AttributeCatalog.ManufacturingCountry]);
         return rig;
     }

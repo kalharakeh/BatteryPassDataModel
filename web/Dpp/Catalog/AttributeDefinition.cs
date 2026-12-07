@@ -72,7 +72,12 @@ public enum StorageLocation
     Batch,
     Site,
     Model,
-    ModelWithPackOverride,
+
+    /// <summary>The battery's software version (package SV1): the model's Performance and durability block.</summary>
+    Version,
+
+    /// <summary>The battery's own re-stated value wins, then its software version's (#59, #69, #74, #79, #81).</summary>
+    VersionWithPackOverride,
 }
 
 /// <summary>One row of the attribute catalogue (design Appendix A).</summary>
@@ -107,9 +112,18 @@ public sealed record AttributeDefinition(
     /// <summary>Dotted path in the assembled passport, e.g. batteryPassportData.performanceAndDurability.capacityFade.</summary>
     public string Path => Section == HeaderSection ? $"{HeaderSection}.{Property}" : $"{DataRoot}.{Section}.{Property}";
 
-    /// <summary>The record that stores the value. #7 and #14 are per pack in the file, but entered once per economic operator (design 4.1).</summary>
+    /// <summary>The section of the model's Performance and durability block, which a software version holds (package SV1).</summary>
+    public const string PerformanceSection = "performanceAndDurability";
+
+    /// <summary>
+    /// The record that stores the value. #7 and #14 are per pack in the file, but entered once per economic operator
+    /// (design 4.1). The model's Performance and durability values live on its software versions (package SV1): the file's
+    /// granularity stays "Battery model", as <see cref="Level"/> says, and a version is a sub-classification of the model.
+    /// </summary>
     public StorageLocation Storage => Number is 7 or 14
         ? StorageLocation.Operator
+        : Section == PerformanceSection && Level == AttributeLevel.Model ? StorageLocation.Version
+        : Section == PerformanceSection && Level == AttributeLevel.ModelRestatedPerPack ? StorageLocation.VersionWithPackOverride
         : Level switch
         {
             AttributeLevel.PassportSystem => StorageLocation.System,
@@ -117,7 +131,7 @@ public sealed record AttributeDefinition(
             AttributeLevel.Batch => StorageLocation.Batch,
             AttributeLevel.Site => StorageLocation.Site,
             AttributeLevel.Model => StorageLocation.Model,
-            AttributeLevel.ModelRestatedPerPack => StorageLocation.ModelWithPackOverride,
+            AttributeLevel.ModelRestatedPerPack => StorageLocation.VersionWithPackOverride,
             _ => throw new InvalidOperationException($"Unknown level {Level}."),
         };
 }

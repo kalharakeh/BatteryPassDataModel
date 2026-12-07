@@ -156,7 +156,7 @@ public sealed class StatusPages(DppStore store, RecordEditor editor, StatusChang
             view,
             whyNot is null,
             whyNot,
-            ValueWords.Decimal(sources.Model.Values.GetValueOrDefault("ratedCapacity")?.Value?["amperehourMiliamperehourValue"]),
+            ValueWords.Decimal(SourceValues.Of("ratedCapacity", sources)?.Value?["amperehourMiliamperehourValue"]),
             DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
             forTeam,
             MayAddNote: active && cannotChange is null,
@@ -317,17 +317,17 @@ public sealed class StatusPages(DppStore store, RecordEditor editor, StatusChang
             attributes.Add(AttributeCatalog.FindByProperty(SavePipeline.AddedByCorrection)!);
         }
 
-        attributes.AddRange(StatusChangeService.RestatedAttributes(sources.Model));
+        attributes.AddRange(StatusChangeService.RestatedAttributes(sources));
         return attributes;
     }
 
-    /// <summary>The re-stated values as the battery shows them now: its own once re-stated, else its model's (design 4.1).</summary>
+    /// <summary>The re-stated values as the battery shows them now: its own once re-stated, else its software version's (design 4.1, SV1).</summary>
     private static Dictionary<string, AttributeValue> CurrentValues(PassportSources sources, IReadOnlyList<AttributeDefinition> attributes)
     {
         var values = new Dictionary<string, AttributeValue>(StringComparer.Ordinal);
         foreach (var attribute in attributes)
         {
-            if ((sources.Pack.Values.GetValueOrDefault(attribute.Property) ?? sources.Model.Values.GetValueOrDefault(attribute.Property)) is { } value)
+            if (SourceValues.Of(attribute, sources) is { } value)
             {
                 values[attribute.Property] = value;
             }

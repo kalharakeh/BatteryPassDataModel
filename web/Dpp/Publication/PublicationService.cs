@@ -194,6 +194,7 @@ public sealed class PublicationService(
         var models = (await store.ListAsync<BatteryModel>(cancellationToken)).ToDictionary(model => model.Id, StringComparer.Ordinal);
         var sites = (await store.ListAsync<ManufacturingSite>(cancellationToken)).ToDictionary(site => site.Id, StringComparer.Ordinal);
         var operators = (await store.ListAsync<EconomicOperator>(cancellationToken)).ToDictionary(item => item.Id, StringComparer.Ordinal);
+        var softwareVersions = (await store.ListAsync<SoftwareVersion>(cancellationToken)).ToDictionary(item => item.Id, StringComparer.Ordinal);
         foreach (var pack in packs)
         {
             if (batches.GetValueOrDefault(pack.BatchId) is not { } batch
@@ -204,7 +205,7 @@ public sealed class PublicationService(
                 continue;
             }
 
-            var sources = new PassportSources(pack, batch, model, site, economicOperator);
+            var sources = new PassportSources(pack, batch, model, site, economicOperator, DppStore.VersionOf(pack, model, pack.SoftwareVersionId is { } versionId ? softwareVersions.GetValueOrDefault(versionId) : null));
             var header = new PassportHeader(identifiers.NewPassportIdentifier(PackIdentifier(pack), 1), DppStatuses.Active, clock.GetUtcNow().UtcDateTime);
             reports[pack.Id] = WithDemoRule(sources, checks.Check(PassportAssembler.Assemble(sources, header), model.Answers()), 1);
         }
@@ -298,6 +299,7 @@ public sealed class PublicationService(
         var models = (await store.ListAsync<BatteryModel>(cancellationToken)).ToDictionary(item => item.Id, StringComparer.Ordinal);
         var sites = (await store.ListAsync<ManufacturingSite>(cancellationToken)).ToDictionary(item => item.Id, StringComparer.Ordinal);
         var operators = (await store.ListAsync<EconomicOperator>(cancellationToken)).ToDictionary(item => item.Id, StringComparer.Ordinal);
+        var softwareVersions = (await store.ListAsync<SoftwareVersion>(cancellationToken)).ToDictionary(item => item.Id, StringComparer.Ordinal);
         logger?.LogDebug("The passport check read the active versions of {Count} batteries.", actives.Count);
 
         var now = clock.GetUtcNow().UtcDateTime;
@@ -328,7 +330,7 @@ public sealed class PublicationService(
                 checkedCount++;
                 try
                 {
-                    var (packMarked, packCleared, packArchived) = await CheckOneAsync(pack, versions, newestVersion, batches, models, sites, operators, now);
+                    var (packMarked, packCleared, packArchived) = await CheckOneAsync(pack, versions, newestVersion, batches, models, sites, operators, softwareVersions, now);
                     marked += packMarked;
                     cleared += packCleared;
                     archived += packArchived;
@@ -403,6 +405,7 @@ public sealed class PublicationService(
         IReadOnlyDictionary<string, BatteryModel> models,
         IReadOnlyDictionary<string, ManufacturingSite> sites,
         IReadOnlyDictionary<string, EconomicOperator> operators,
+        IReadOnlyDictionary<string, SoftwareVersion> softwareVersions,
         DateTime now)
     {
         var none = CancellationToken.None;
@@ -426,7 +429,7 @@ public sealed class PublicationService(
         {
             try
             {
-                var passport = PassportAssembler.Assemble(new PassportSources(pack, batch, model, site, economicOperator), new PassportHeader(active.DigitalProductPassportId, DppStatuses.Active, now));
+                var passport = PassportAssembler.Assemble(new PassportSources(pack, batch, model, site, economicOperator, DppStore.VersionOf(pack, model, pack.SoftwareVersionId is { } versionId ? softwareVersions.GetValueOrDefault(versionId) : null)), new PassportHeader(active.DigitalProductPassportId, DppStatuses.Active, now));
                 differs = PassportStaticCore.ContentHash(PassportStaticCore.Extract(passport)) != PassportStaticCore.ContentHash(active.StaticCore);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
@@ -635,6 +638,7 @@ public sealed class PublicationService(
             TargetKind.Site => await store.FindPackIdsUsingAsync(siteId: targetId, cancellationToken: cancellationToken),
             TargetKind.Batch => await store.FindPackIdsUsingAsync(batchId: targetId, cancellationToken: cancellationToken),
             TargetKind.Operator => await store.FindPackIdsUsingAsync(operatorId: targetId, cancellationToken: cancellationToken),
+            TargetKind.Version => await store.FindPackIdsOnVersionAsync(targetId, cancellationToken), // a version edit reaches its own batteries only (SV1)
             _ => [],
         };
         var staticChange = keys.Any(key => AttributeCatalog.FindByProperty(key)?.Change != ChangeRule.Live);

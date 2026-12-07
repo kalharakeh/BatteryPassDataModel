@@ -156,7 +156,7 @@ public sealed class EuViewMapperTests
     [Fact]
     public void ACapacityInMilliampereHours_ShouldKeepItsUnit()
     {
-        var pub = Map(SeedPassport(sources => Set(sources.Model.Values, "ratedCapacity", new JsonObject { ["amperehourMiliamperehourValue"] = 2500, ["ampereHourMiliamperehourUnit"] = "mAh" }))).Pub;
+        var pub = Map(SeedPassport(sources => Set(sources.Version!.Values, "ratedCapacity", new JsonObject { ["amperehourMiliamperehourValue"] = 2500, ["ampereHourMiliamperehourUnit"] = "mAh" }))).Pub;
 
         AssertUnitValue(pub["batteryCapacity"], "milliampereHour", 2500);
     }
@@ -234,7 +234,7 @@ public sealed class EuViewMapperTests
         var document = Map(SeedPassport(sources =>
         {
             Set(sources.Model.Values, "separateCollectionPoints", new JsonObject { ["sv-SE"] = "Insamlingsställen", ["en-GB"] = "Collection points", ["en"] = "x" });
-            Set(sources.Model.Values, "notInUseTemperatureRangeTest", new JsonObject { ["de-DE"] = "Lagertest", ["en-GB"] = "Storage test" });
+            Set(sources.Version!.Values, "notInUseTemperatureRangeTest", new JsonObject { ["de-DE"] = "Lagertest", ["en-GB"] = "Storage test" });
         }));
 
         Assert.Equal("""{"en-GB":"Collection points"}""", document.Pub["wasteBatteryPreventionManagementInfo"]!["separateCollectionPoints"]!.ToJsonString());
@@ -264,7 +264,7 @@ public sealed class EuViewMapperTests
     [InlineData(0.0008, -1)]
     public void AResistanceOfZeroOhmOrLess_ShouldBeAGap(double cell, double pack)
     {
-        var document = Map(SeedPassport(sources => Set(sources.Model.Values, "initialInternalResistanceOfBatteryCellAndPackModuleRecommended", new JsonObject
+        var document = Map(SeedPassport(sources => Set(sources.Version!.Values, "initialInternalResistanceOfBatteryCellAndPackModuleRecommended", new JsonObject
         {
             ["ohmValueForBatteryPack"] = pack,
             ["ohmValueForBatteryCell"] = cell,
@@ -428,11 +428,12 @@ public sealed class EuViewMapperTests
                 sources.Site.Values.Remove(attribute.Property);
                 sources.Batch.Values.Remove(attribute.Property);
                 sources.Model.Values.Remove(attribute.Property);
+                sources.Version!.Values.Remove(attribute.Property);
             }
 
             foreach (var name in new[] { "minimumVoltage", "maximumVoltage", "nominalVoltage" })
             {
-                Set(sources.Model.Values, name, new JsonObject { ["voltValue"] = 520, ["voltUnit"] = "V" });
+                Set(sources.Version!.Values, name, new JsonObject { ["voltValue"] = 520, ["voltUnit"] = "V" });
             }
         });
 

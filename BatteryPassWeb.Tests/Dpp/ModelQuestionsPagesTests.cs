@@ -54,21 +54,21 @@ public sealed class ModelQuestionsPagesTests(MongoFixture mongo)
     public async Task AModelInUseThatLosesACycleValue_ShouldNoLongerSayItIsComplete()
     {
         var rig = await PublicationTesting.PublishedRigAsync(mongo);
-        await rig.Pipeline.SaveAsync(PublicationTesting.Team, new ChangeSet(TargetKind.Model, ModelId, new Dictionary<string, JsonNode?>(), "form", Removals: ["expectedLifetimeNumberOfChargeDischargeCycles"]));
+        await rig.Pipeline.SaveAsync(PublicationTesting.Team, new ChangeSet(TargetKind.Version, DppTestSeed.VersionId, new Dictionary<string, JsonNode?>(), "form", Removals: ["expectedLifetimeNumberOfChargeDischargeCycles"]));
         var answers = (await rig.Store.GetAsync<BatteryModel>(ModelId))!.Answers();
 
-        // Cycling is yes: the published passport needs #82, so the team can't remove it.
-        Assert.True((await rig.Store.GetAsync<BatteryModel>(ModelId))!.Values.ContainsKey("expectedLifetimeNumberOfChargeDischargeCycles"));
+        // Cycling is yes: the published passport needs #82, so the team can't remove it from the version (SV1).
+        Assert.True((await rig.Store.GetAsync<SoftwareVersion>(DppTestSeed.VersionId))!.Values.ContainsKey("expectedLifetimeNumberOfChargeDischargeCycles"));
 
-        // A model that lacks it (stored before the rule) counts it as missing, and the battery page says why.
-        var values = (await rig.Store.GetAsync<BatteryModel>(ModelId))!.Values;
+        // A version that lacks it (stored before the rule) counts it as missing, and the battery page says why.
+        var values = (await rig.Store.GetAsync<SoftwareVersion>(DppTestSeed.VersionId))!.Values;
         values.Remove("expectedLifetimeNumberOfChargeDischargeCycles");
-        await rig.Store.SetValuesAsync<BatteryModel>(ModelId, new Dictionary<string, BatteryPassWeb.Dpp.Values.AttributeValue>(), ["expectedLifetimeNumberOfChargeDischargeCycles"]);
-        var chip = (await PageTesting.Pages(rig).FamilyAsync("family-test", ModelId))!.Models.Single(item => item.Model.Id == ModelId);
+        await rig.Store.SetValuesAsync<SoftwareVersion>(DppTestSeed.VersionId, new Dictionary<string, BatteryPassWeb.Dpp.Values.AttributeValue>(), ["expectedLifetimeNumberOfChargeDischargeCycles"]);
+        var row = (await PageTesting.Pages(rig).FamilyAsync("family-test", ModelId))!.SoftwareVersions.Single(item => item.Version.Id == DppTestSeed.VersionId);
         var page = (await BatteryTesting.Pages(rig).BatteryAsync(rig.PackId))!;
 
-        Assert.Equal(1, RecordEditor.CountMissing(TargetKind.Model, values, answers));
-        Assert.Equal(1, chip.Missing);
+        Assert.Equal(1, RecordEditor.CountMissing(TargetKind.Version, values, answers));
+        Assert.Equal(1, row.Missing);
         var group = Assert.Single(page.Publication.Missing);
         Assert.Equal("#82 Expected lifetime - Number of charge-discharge cycles (needed because this model is made for cycling use)", group.Line(Assert.Single(group.Attributes)));
     }
@@ -118,8 +118,10 @@ public sealed class ModelQuestionsPagesTests(MongoFixture mongo)
 
         var page = (await PageTesting.Pages(rig).FamilyAsync("family-test", ModelId))!;
         var fields = page.ModelEditor!.Sections.SelectMany(section => section.Fields).ToDictionary(field => field.Attribute.Number);
+        var version = (await PageTesting.Pages(rig).SoftwareVersionAsync(DppTestSeed.VersionId))!;
+        var versionFields = version.Editor.Sections.SelectMany(section => section.Fields).ToDictionary(field => field.Attribute.Number);
 
-        Assert.Equal("Not needed: this model isn't made for cycling use.", fields[82].NeedLine);
+        Assert.Equal("Not needed: this model isn't made for cycling use.", versionFields[82].NeedLine); // the model's answer decides its versions' (SV1)
         Assert.Equal("Needed only if this model's cadmium or lead is above the limit for the symbols.", fields[24].NeedLine);
         Assert.Null(fields[21].NeedLine);
     }

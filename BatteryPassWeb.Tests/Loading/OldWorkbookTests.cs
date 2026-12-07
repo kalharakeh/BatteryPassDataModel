@@ -58,16 +58,21 @@ public sealed class OldWorkbookTests(MongoFixture mongo)
 
         // The new workbook filled them all: E5 to E8 and E10 to E20 on every record that holds them (E6 is optional and
         // filled; E9 is the model's answer's, here "Lead" from the example), and #42.
-        var holders = AttributeCatalog.EuValues.Select(attribute => attribute.Label).ToHashSet(StringComparer.Ordinal);
+        // E10 is the software version's since SV1: the workbook's Models sheet no longer fills it.
+        var holders = AttributeCatalog.EuValues.Where(attribute => attribute.Storage != StorageLocation.Version).Select(attribute => attribute.Label).ToHashSet(StringComparer.Ordinal);
         Assert.All(holders, label => Assert.Contains(filled.Keys, key => key.EndsWith($"|{label}", StringComparison.Ordinal)));
         Assert.Equal(3, filled.Keys.Count(key => key.EndsWith("|#42", StringComparison.Ordinal)));
 
-        Assert.True((await rig.LoadAsync(LoadTesting.Core(FilledWorkbook.SentOn13November()))).Loaded);
+        // Since SV1 the Performance rows, where the two workbooks differed, are left: "nothing to load" is as good.
+        LoadedOrNothingToLoad(await rig.LoadAsync(LoadTesting.Core(FilledWorkbook.SentOn13November())));
         Assert.Equal(filled, await NewValuesAsync(rig));
 
-        Assert.True((await rig.LoadAsync(LoadTesting.Core())).Loaded);
+        LoadedOrNothingToLoad(await rig.LoadAsync(LoadTesting.Core()));
         Assert.Equal(filled, await NewValuesAsync(rig));
     }
+
+    private static void LoadedOrNothingToLoad(LoadResult result) =>
+        Assert.True(result.Loaded || result.Message.StartsWith("Nothing to load", StringComparison.Ordinal), result.Message);
 
     /// <summary>"record id|E5" (and "|#42") to the stored JSON, for every record that holds one of these values.</summary>
     private static async Task<Dictionary<string, string>> NewValuesAsync(LoadRig rig)

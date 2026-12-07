@@ -1,3 +1,4 @@
+using BatteryPassWeb.Dpp.Assembly;
 using System.Text.Json.Nodes;
 using BatteryPassWeb.Controllers;
 using BatteryPassWeb.Dpp.Access;
@@ -231,9 +232,9 @@ public sealed class PassportRemovalFinishTests(MongoFixture mongo)
         await records.InsertOneAsync(new BsonDocument { ["_id"] = "upload-unrelated-empty", ["AtUtc"] = DateTime.UtcNow, ["Who"] = "x", ["SentAs"] = "Team", ["Channel"] = "api", ["Format"] = "native", ["Batteries"] = new BsonArray() });
 
         var sources = (await rig.Store.LoadSourcesAsync(newest.Id))!;
-        var current = StatusChangeService.RestatedAttributes(sources.Model).ToDictionary(
+        var current = StatusChangeService.RestatedAttributes(sources).ToDictionary(
             attribute => attribute.Property,
-            attribute => (sources.Pack.Values.GetValueOrDefault(attribute.Property) ?? sources.Model.Values[attribute.Property]).Value?.DeepClone(),
+            attribute => SourceValues.Of(attribute, sources)!.Value?.DeepClone(),
             StringComparer.Ordinal);
         Assert.Null((await rig.Services.GetRequiredService<StatusChangeService>().ChangeAsync(Team, newest.Id, new StatusChange(StatusEvent.Waste, current))).Problem);
         Assert.Null(await rig.Services.GetRequiredService<PassportMarks>().MarkForDeletionAsync(Team, newest.Id, "exported"));

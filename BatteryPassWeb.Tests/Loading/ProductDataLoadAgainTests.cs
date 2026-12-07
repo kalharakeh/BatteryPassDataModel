@@ -74,11 +74,11 @@ public sealed class ProductDataLoadAgainTests(MongoFixture mongo)
     {
         var rig = await LoadedAsync();
 
-        var check = await rig.CheckAsync(Core().SetNumber(ModelSheet, "model|maximumVoltage|voltValue", "Core800", 740));
+        var check = await rig.CheckAsync(Core().SetNumber(ModelSheet, "model|batteryMass|gramKilogramValue", "Core800", 480)); // since SV1 the Performance rows are the software version's
 
         SameLines(["Core800: Changed", "Core800s: Changed", "Core700: Changed"], Changed(check));
-        Assert.Equal([new LoadChangeLine("Maximum voltage", "736 V", "740 V")], check.Records.Single(record => record.Name == "Core800").Changes);
-        Assert.All(check.Records.Where(record => record.Name is "Core800s" or "Core700"), record => Assert.Equal([new LoadChangeLine("Maximum voltage", "736 V", "740 V") { TakenFrom = "Core800" }], record.Changes));
+        Assert.Equal([new LoadChangeLine("Battery mass", "470 kg", "480 kg")], check.Records.Single(record => record.Name == "Core800").Changes);
+        Assert.All(check.Records.Where(record => record.Name is "Core800s" or "Core700"), record => Assert.Equal([new LoadChangeLine("Battery mass", "470 kg", "480 kg") { TakenFrom = "Core800" }], record.Changes));
     }
 
     [Fact]
@@ -86,8 +86,8 @@ public sealed class ProductDataLoadAgainTests(MongoFixture mongo)
     {
         var rig = await LoadedAsync();
         var workbook = Core()
-            .Clear(ModelSheet, "model|cycleLifeReferenceTest", "Core800")
-            .Clear(ModelSheet, "model|nominalVoltage|temperatureRangeLowerBoundaryValue", "Core800")
+            .Clear(ModelSheet, "model|batteryMass|gramKilogramValue", "Core800")
+            .Clear(ModelSheet, "model|extinguishingAgent|agentFireClass", "Core800")
             .Clear(ModelSheet, "model|MadeForCyclingUse", "Core800")
             .Clear(ModelSheet, "model|ModuleDescription", "Core800")
             .Clear(SiteSheet, "site|manufacturerInformation|postalAddress", "Site 1")
@@ -99,8 +99,8 @@ public sealed class ProductDataLoadAgainTests(MongoFixture mongo)
         Assert.Empty(result.Check.Texts());
         Assert.Empty(Changed(result.Check));
         var model = await ModelAsync(rig, "Core800");
-        Assert.Equal("IEC 62660-1", model.Values["cycleLifeReferenceTest"].Value!.GetValue<string>());
-        Assert.Equal(-20, model.Values["nominalVoltage"].Value!["temperatureRangeLowerBoundaryValue"]!.GetValue<int>());
+        Assert.Equal("470", model.Values["batteryMass"].Value!["gramKilogramValue"]!.ToJsonString());
+        Assert.Equal("B", model.Values["extinguishingAgent"].Value!["agentFireClass"]!.GetValue<string>());
         Assert.True(model.MadeForCyclingUse);
         Assert.NotNull(model.ModuleDescription);
         Assert.True(model.Values.ContainsKey("separateCollectionSymbol") && model.Values.ContainsKey("safetyMeasures"));
@@ -112,7 +112,7 @@ public sealed class ProductDataLoadAgainTests(MongoFixture mongo)
         var rig = await LoadedAsync();
         var workbook = Core()
             .Set(ModelSheet, "model|extinguishingAgent|agentFireClass", "Core800", "none") // one part of a value
-            .Set(ModelSheet, "model|cycleLifeReferenceTest", "Core800s", "None") // a whole value, for one model
+            .Set(ModelSheet, "model|criticalRawMaterials", "Core800s", "None") // a whole value, for one model
             .Set(ModelSheet, "model|ModuleDescription", "Core700", "none")
             .Set(ModelSheet, "model|Picture", "Core700", "none")
             .Set(BatchSheet, "batch|carbonFootprintPerformanceClass", FirstBatch, "none")
@@ -123,12 +123,12 @@ public sealed class ProductDataLoadAgainTests(MongoFixture mongo)
 
         Assert.True(result.Loaded, result.Message);
         Assert.Contains(new LoadChangeLine("Extinguishing agent: fire class", "B", "(removed)"), check.Records.Single(record => record.Name == "Core800").Changes);
-        Assert.Contains(new LoadChangeLine("Cycle-life reference test", "IEC 62660-1", "(removed)"), check.Records.Single(record => record.Name == "Core800s").Changes);
+        Assert.Contains(new LoadChangeLine("Critical raw materials", "Cobalt; Lithium; Graphite; Nickel – battery grade", "(removed)"), check.Records.Single(record => record.Name == "Core800s").Changes);
         Assert.Contains(check.Records.Single(record => record.Name == "Core700").Documents, document => document is { Name: "Due diligence report", State: LoadStates.Removed });
         var (first, second, third) = (await ModelAsync(rig, "Core800"), await ModelAsync(rig, "Core800s"), await ModelAsync(rig, "Core700"));
         Assert.Equal("""{"extinguishingAgent":"Water"}""", first.Values["extinguishingAgent"].Value!.ToJsonString());
-        Assert.True(first.Values.ContainsKey("cycleLifeReferenceTest"));
-        Assert.False(second.Values.ContainsKey("cycleLifeReferenceTest"));
+        Assert.True(first.Values.ContainsKey("criticalRawMaterials"));
+        Assert.False(second.Values.ContainsKey("criticalRawMaterials"));
         Assert.False(third.Values.ContainsKey("informationOfDueDiligenceReport"));
         Assert.True(first.Values.ContainsKey("informationOfDueDiligenceReport"));
         Assert.Null(third.ModuleDescription);

@@ -50,12 +50,12 @@ public sealed class EditorStampTests(MongoFixture mongo)
         var opened = await StoredAsync(rig);
         var stamp = editor.Stamp(TargetKind.Model, opened, "Model test");
         var form = PageTesting.ShownForm(TargetKind.Model, opened);
-        form["v.ratedCapacity"] = "210";
+        form["v.meaningOfLabelsAndSymbols"] = "The crossed-out bin: collect separately.";
         await SomeoneElseSavesAMassAsync(rig);
 
         var post = editor.Read(TargetKind.Model, await StoredAsync(rig), PageTesting.Field(form), stamp);
 
-        Assert.Equal(["ratedCapacity"], post.Changed.Keys);
+        Assert.Equal(["meaningOfLabelsAndSymbols"], post.Changed.Keys);
     }
 
     [Fact]

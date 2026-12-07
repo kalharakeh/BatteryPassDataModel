@@ -13,7 +13,8 @@ public sealed class RecordEditorTests(MongoFixture mongo)
     private const string ModelId = "model-test";
 
     [Theory]
-    [InlineData(TargetKind.Model, 49)]
+    [InlineData(TargetKind.Model, 29)]
+    [InlineData(TargetKind.Version, 20)] // SV1: the model's Performance and durability block
     [InlineData(TargetKind.Batch, 17)]
     [InlineData(TargetKind.Site, 6)]
     [InlineData(TargetKind.Operator, 2)]
@@ -23,13 +24,14 @@ public sealed class RecordEditorTests(MongoFixture mongo)
     }
 
     [Theory]
-    [InlineData(TargetKind.Model, 40)]
+    [InlineData(TargetKind.Model, 26)]
+    [InlineData(TargetKind.Version, 14)]
     [InlineData(TargetKind.Batch, 5)]
     [InlineData(TargetKind.Site, 5)]
     [InlineData(TargetKind.Operator, 2)]
     public void AnEmptyRecord_ShouldMissOnlyItsValuesNeededByFeb2027(TargetKind kind, int count)
     {
-        // Values needed only later (8 of a batch's, 1 of a model's) and conditional ones aren't counted. #57 counts (R22).
+        // Values needed only later (8 of a batch's, 1 of a version's) and conditional ones aren't counted. #57 counts (R22).
         Assert.Equal(count, RecordEditor.CountMissing(kind, new Dictionary<string, AttributeValue>(), BatteryPassWeb.Dpp.Catalog.ModelAnswers.NotAnswered));
     }
 
@@ -49,7 +51,7 @@ public sealed class RecordEditorTests(MongoFixture mongo)
         var sections = await PageTesting.Editor(rig).SectionsAsync(TargetKind.Model, ModelId, Without("batteryMass"), answers);
         var missing = Assert.Single(sections.SelectMany(section => section.Fields), field => field.IsMissing);
         Assert.Equal(21, missing.Attribute.Number);
-        Assert.Equal([1, 0, 0, 0, 0, 0], sections.Select(section => section.Missing));
+        Assert.Equal([1, 0, 0, 0, 0], sections.Select(section => section.Missing)); // Performance and durability is the version's (SV1)
     }
 
     [Fact]
@@ -89,9 +91,9 @@ public sealed class RecordEditorTests(MongoFixture mongo)
         var sections = await editor.SectionsAsync(TargetKind.Model, ModelId, stored, DppTestSeed.Answers);
 
         Assert.Equal(
-            ["Identifiers and product data", "Symbols, labels and conformity", "Due diligence", "Materials and composition", "Circularity", "Performance and durability"],
+            ["Identifiers and product data", "Symbols, labels and conformity", "Due diligence", "Materials and composition", "Circularity"],
             sections.Select(section => section.Title));
-        Assert.Equal(49, sections.Sum(section => section.Fields.Count));
+        Assert.Equal(29, sections.Sum(section => section.Fields.Count));
         var dismantling = sections.SelectMany(section => section.Fields).Single(field => field.Attribute.Number == 45);
         Assert.Equal(uploaded.Document!.Id, dismantling.Document?.Id);
         Assert.Equal(("Required by Feb 2027", "Shared"), (dismantling.Marker, dismantling.AudienceLabel));
@@ -115,22 +117,22 @@ public sealed class RecordEditorTests(MongoFixture mongo)
     }
 
     [Fact]
-    public async Task ChangingAPublishedPassportsModel_ShouldAskBeforePublishing()
+    public async Task ChangingAPublishedPassportsVersion_ShouldAskBeforePublishing()
     {
         var rig = await PublicationTesting.PublishedRigAsync(mongo);
         var editor = PageTesting.Editor(rig);
-        var stored = (await rig.Store.GetAsync<BatteryModel>(ModelId))!.Values;
-        var form = PageTesting.ShownForm(TargetKind.Model, stored);
+        var stored = (await rig.Store.GetAsync<SoftwareVersion>(DppTestSeed.VersionId))!.Values;
+        var form = PageTesting.ShownForm(TargetKind.Version, stored);
         form["v.ratedCapacity"] = "210";
-        var post = editor.Read(TargetKind.Model, stored, PageTesting.Field(form));
+        var post = editor.Read(TargetKind.Version, stored, PageTesting.Field(form));
 
-        var asked = await editor.SaveAsync(PublicationTesting.Team, TargetKind.Model, ModelId, post, confirmed: false);
+        var asked = await editor.SaveAsync(PublicationTesting.Team, TargetKind.Version, DppTestSeed.VersionId, post, confirmed: false);
 
         Assert.Equal(EditorOutcome.NeedsConfirmation, asked.Outcome);
         Assert.Equal(new AffectedPassport(rig.PackId, "VPC8C05-6788", "cluster-test", 1), Assert.Single(asked.Affected));
-        Assert.True(FormValues.SameValue(stored["ratedCapacity"].Value, (await rig.Store.GetAsync<BatteryModel>(ModelId))!.Values["ratedCapacity"].Value));
+        Assert.True(FormValues.SameValue(stored["ratedCapacity"].Value, (await rig.Store.GetAsync<SoftwareVersion>(DppTestSeed.VersionId))!.Values["ratedCapacity"].Value));
 
-        var confirmed = await editor.SaveAsync(PublicationTesting.Team, TargetKind.Model, ModelId, post, confirmed: true);
+        var confirmed = await editor.SaveAsync(PublicationTesting.Team, TargetKind.Version, DppTestSeed.VersionId, post, confirmed: true);
 
         Assert.Equal(EditorOutcome.Saved, confirmed.Outcome);
         Assert.Equal(2, (await rig.Store.GetActiveVersionAsync(rig.PackId))?.Number);
@@ -141,16 +143,16 @@ public sealed class RecordEditorTests(MongoFixture mongo)
     {
         var rig = await PublicationTesting.RigAsync(mongo);
         var editor = PageTesting.Editor(rig);
-        var stored = (await rig.Store.GetAsync<BatteryModel>(ModelId))!.Values;
-        var form = PageTesting.ShownForm(TargetKind.Model, stored);
-        form["v.batteryMass"] = "520";
+        var stored = (await rig.Store.GetAsync<SoftwareVersion>(DppTestSeed.VersionId))!.Values;
+        var form = PageTesting.ShownForm(TargetKind.Version, stored);
+        form["v.ratedCapacity"] = "210";
         form["v.initialRoundTripEnergyEfficiency"] = "120";
 
-        var result = await editor.SaveAsync(PublicationTesting.Team, TargetKind.Model, ModelId, editor.Read(TargetKind.Model, stored, PageTesting.Field(form)), confirmed: false);
+        var result = await editor.SaveAsync(PublicationTesting.Team, TargetKind.Version, DppTestSeed.VersionId, editor.Read(TargetKind.Version, stored, PageTesting.Field(form)), confirmed: false);
 
         Assert.Equal((EditorOutcome.Refused, 1), (result.Outcome, result.SavedCount));
         Assert.Equal(["initialRoundTripEnergyEfficiency"], result.Refusals(AttributeFormsTests.Forms).Keys);
-        Assert.Equal("520", (await rig.Store.GetAsync<BatteryModel>(ModelId))!.Values["batteryMass"].Value!["gramKilogramValue"]!.ToJsonString());
+        Assert.Equal("210", (await rig.Store.GetAsync<SoftwareVersion>(DppTestSeed.VersionId))!.Values["ratedCapacity"].Value!["amperehourMiliamperehourValue"]!.ToJsonString());
     }
 
     [Fact]

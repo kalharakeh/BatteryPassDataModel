@@ -1,3 +1,4 @@
+using BatteryPassWeb.Dpp.Assembly;
 using System.Text.Json.Nodes;
 using BatteryPassWeb.Dpp.Catalog;
 using BatteryPassWeb.Dpp.Documents;
@@ -57,31 +58,28 @@ public sealed class ProductDataLoadTests(MongoFixture mongo)
     {
         var rig = await EmptyAsync(mongo);
 
-        // A voltage without its test temperatures still loads (R1, G20): the model counts it as missing instead.
-        await rig.LoadAsync(Core()
-            .Clear(ModelSheet, "model|minimumVoltage|temperatureRangeLowerBoundaryValue", "Core800")
-            .Clear(ModelSheet, "model|minimumVoltage|temperatureRangeUpperBoundaryValue", "Core800"));
+        // The Performance and durability rows are the software versions' since SV1: the load leaves them and says so.
+        var result = await rig.LoadAsync(Core());
 
         var model = (await CoreAsync(rig)).Models.Single(item => item.Name == "Core800");
         var values = model.Values.ToDictionary(entry => entry.Key, entry => entry.Value.Value);
         Same("""{"batteryCategoryValue":"industrial/non-stationary battery"}""", values["batteryCategory"]); // the app's own, never typed
         Same("""{"gramKilogramUnit":"kg","gramKilogramValue":470}""", values["batteryMass"]); // a number with the unit the app writes
-        Same("""{"amperePerAmpereHourValue":0.5,"amperePerAmpereHourUnit":"A/Ah"}""", values["cRateOfRelevantCycleLifeTest"]);
         // A list, set apart with semicolons, kept as the EU's addresses (R1, G16).
         Same("""["https://repository.product-passport.ec.europa.eu/core/vocabs/critical-raw-material#cobalt","https://repository.product-passport.ec.europa.eu/core/vocabs/critical-raw-material#lithium","https://repository.product-passport.ec.europa.eu/core/vocabs/critical-raw-material#graphite","https://repository.product-passport.ec.europa.eu/core/vocabs/critical-raw-material#nickelBatteryGrade"]""", values["criticalRawMaterials"]);
-        Same("10", values["expectedLifetimeInCalendarYears"]);
         Same("""{"agentFireClass":"B","extinguishingAgent":"Water"}""", values["extinguishingAgent"]);
-        Same("""{"voltValue":512,"voltUnit":"V"}""", values["minimumVoltage"]); // no temperature typed: no temperature unit either
-        Same("""{"voltValue":640,"voltUnit":"V","temperatureRangeLowerBoundaryValue":-20,"temperatureRangeLowerBoundaryUnit":"°C","temperatureRangeUpperBoundaryValue":45,"temperatureRangeUpperBoundaryUnit":"°C"}""", values["nominalVoltage"]);
+        Assert.DoesNotContain(values.Keys, key => SourceValues.VersionAttributes.Any(attribute => attribute.Property == key));
+        Assert.Contains(result.Check.Notes, note => note.Contains("Performance and durability row", StringComparison.Ordinal));
         Same("""{"chemicalCodeValue":"Li-ion NMC"}""", values["batteryChemistry"]);
         Same("""[{"chemicalName":"Lithium hexafluorophosphate","identifierType":"CAS No","identifier":"21324-40-3","concentration":1.2,"hazardPhrases":["H301","H314"],"precautionaryPhrases":["P260","P280"],"substanceLocation":"Electrolyte"}]""", values["hazardousSubstancesAndTheirImpact"]);
         Same($$"""{"contentType":"image/svg+xml","url":"{{Web}}/symbols/separate-collection.svg","language":"en-GB","resourceTitle":"Separate collection symbol"}""", values["separateCollectionSymbol"]);
         Same($$"""{"contentType":"text/html","url":"{{Web}}/battery/waste-prevention","language":"en-GB","resourceTitle":"Your role in waste prevention"}""", values["informationOnTheRoleOfEndUsersInContributingToWastePrevention"]);
         Assert.All(model.Values.Values, value => Assert.Equal(("form", Who), (value.Source, value.Who)));
 
-        // Nothing the passport needs is missing but the minimum voltage's temperatures cleared above: the example column fills a whole model.
+        // Nothing the model needs is missing: the example column fills a whole model (the minimum voltage's temperatures,
+        // cleared in the example, are the software version's since SV1).
         Assert.Equal(new ModelAnswers(true, true, false), model.Answers());
-        Assert.Equal(1, RecordEditor.CountMissing(TargetKind.Model, model.Values, model.Answers()));
+        Assert.Equal(0, RecordEditor.CountMissing(TargetKind.Model, model.Values, model.Answers()));
         Assert.Equal("Ten liquid-cooled NMC modules around a central cooling plate, with the battery management unit on top.", model.ModuleDescription);
         Assert.Equal("image/png", model.PictureContentType);
         Assert.Empty(ExampleValues.Of(model.Values, model.ExampleDocumentIds));
@@ -170,7 +168,7 @@ public sealed class ProductDataLoadTests(MongoFixture mongo)
         var rig = await EmptyAsync(mongo);
         var workbook = Core()
             .SetNumber(ModelSheet, "model|batteryMass|gramKilogramValue", "Core800s", 455.5)
-            .Set(ModelSheet, "model|cycleLifeReferenceTest", "Core800s", "IEC 62660-1 (short pack)")
+            .Set(ModelSheet, "model|meaningOfLabelsAndSymbols", "Core800s", "The bin means: collect separately (short pack)")
             .Set(ModelSheet, "model|extinguishingAgent|agentFireClass", "Core800s", "none");
 
         var result = await rig.LoadAsync(workbook);
@@ -179,9 +177,9 @@ public sealed class ProductDataLoadTests(MongoFixture mongo)
         var models = (await CoreAsync(rig)).Models.ToDictionary(model => model.Name);
         var (first, second, third) = (models["Core800"], models["Core800s"], models["Core700"]);
         Same("""{"gramKilogramUnit":"kg","gramKilogramValue":455.5}""", second.Values["batteryMass"].Value);
-        Same("\"IEC 62660-1 (short pack)\"", second.Values["cycleLifeReferenceTest"].Value);
+        Same("\"The bin means: collect separately (short pack)\"", second.Values["meaningOfLabelsAndSymbols"].Value);
         Same("""{"extinguishingAgent":"Water"}""", second.Values["extinguishingAgent"].Value);
-        string[] own = ["batteryMass", "cycleLifeReferenceTest", "extinguishingAgent"];
+        string[] own = ["batteryMass", "meaningOfLabelsAndSymbols", "extinguishingAgent"];
         var uploaded = DppLinks.RestrictedDocumentProperties;
         Assert.Equal(first.Values.Keys.Order(), second.Values.Keys.Order());
         Assert.Equal(first.Values.Keys.Order(), third.Values.Keys.Order());

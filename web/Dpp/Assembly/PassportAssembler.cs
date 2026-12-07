@@ -9,17 +9,21 @@ namespace BatteryPassWeb.Dpp.Assembly;
 /// <summary>The values that belong to one passport version (#2, #4, #5); versioning supplies them from step 2.</summary>
 public sealed record PassportHeader(string DigitalProductPassportId, string DppStatus, DateTime LastUpdatedUtc);
 
-/// <summary>The records one pack's passport is built from.</summary>
+/// <summary>
+/// The records one pack's passport is built from. <paramref name="Version"/> is the battery's software version (package
+/// SV1), null while it has none; read its values only through <see cref="SourceValues"/>.
+/// </summary>
 public sealed record PassportSources(
     BatteryPack Pack,
     ProductionBatch Batch,
     BatteryModel Model,
     ManufacturingSite Site,
-    EconomicOperator Operator);
+    EconomicOperator Operator,
+    SoftwareVersion? Version);
 
 /// <summary>
 /// Builds the v2.0.1 passport JSON for one pack (design section 3). Each attribute is read from the record the
-/// catalogue names; stored values are copied as they are, and missing ones are left out. #87 is made from E1–E4
+/// catalogue names, through <see cref="SourceValues"/>; stored values are copied as they are, and missing ones are left out. #87 is made from E1–E4
 /// (<see cref="TemperatureInformation"/>).
 /// </summary>
 public static class PassportAssembler
@@ -54,17 +58,8 @@ public static class PassportAssembler
         {
             StorageLocation.System => SystemValue(attribute.Number, header),
             _ when attribute.Property == AttributeCatalog.TemperatureInformation => TemperatureInformation.Of(sources.Pack.Values)?.Value.DeepClone(),
-            StorageLocation.Pack => Stored(sources.Pack.Values, attribute),
-            StorageLocation.Operator => Stored(sources.Operator.Values, attribute),
-            StorageLocation.Batch => Stored(sources.Batch.Values, attribute),
-            StorageLocation.Site => Stored(sources.Site.Values, attribute),
-            StorageLocation.Model => Stored(sources.Model.Values, attribute),
-            StorageLocation.ModelWithPackOverride => Stored(sources.Pack.Values, attribute) ?? Stored(sources.Model.Values, attribute),
-            _ => throw new InvalidOperationException($"Unknown storage for #{attribute.Number}."),
+            _ => SourceValues.Of(attribute, sources) is { } stored ? Published(attribute, stored.Value) : null,
         };
-
-    private static JsonNode? Stored(Dictionary<string, AttributeValue> values, AttributeDefinition attribute) =>
-        values.TryGetValue(attribute.Property, out var stored) ? Published(attribute, stored.Value) : null;
 
     /// <summary>
     /// A stored value as this passport carries it. #42 and E9 are kept as the EU's addresses and carried as words, as the

@@ -29,7 +29,7 @@ public sealed class LiveTrendsTests(MongoFixture mongo)
         }
 
         var sources = (await rig.Store.LoadSourcesAsync(rig.PackId))!;
-        var tiles = await new LiveTrends(new ApplicationAuditService(rig.Context), rig.Clock).TilesAsync(sources.Pack, sources.Model);
+        var tiles = await new LiveTrends(new ApplicationAuditService(rig.Context), rig.Clock).TilesAsync(sources);
         var charge = tiles.Single(tile => tile.Property == "stateOfChargeSoC");
         var fade = tiles.Single(tile => tile.Property == "capacityFade");
 

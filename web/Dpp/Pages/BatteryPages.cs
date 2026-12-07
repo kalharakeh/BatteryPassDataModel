@@ -915,7 +915,7 @@ public sealed class BatteryPages(
             new RemovalView($"{href}/remove", versions.Count > 0 ? "its passport is published, so it stays with its versions." : null))
         {
             Status = await status.CardAsync(sources, active is not null, href, forTeam: true, cancellationToken: cancellationToken),
-            Tiles = trends is null ? [] : await trends.TilesAsync(sources.Pack, sources.Model, cancellationToken),
+            Tiles = trends is null ? [] : await trends.TilesAsync(sources, cancellationToken),
             Chain = await PassportChains.ForAsync(store, sources.Pack, cancellationToken),
             HandOverTo = await store.FindWaitingHandOverAsync(packId, cancellationToken) is { } waiting
                 ? clusterChoices.FirstOrDefault(cluster => string.Equals(cluster.Id, waiting.ToClusterId, StringComparison.OrdinalIgnoreCase))?.Name ?? waiting.ToClusterId
@@ -1205,6 +1205,7 @@ public sealed class BatteryPages(
         Battery,
         Live,
         Model,
+        Version,
         Batch,
         Site,
         Operator,
@@ -1212,7 +1213,8 @@ public sealed class BatteryPages(
 
     private static Record Holder(AttributeDefinition attribute) => attribute.Storage switch
     {
-        StorageLocation.Model or StorageLocation.ModelWithPackOverride => Record.Model,
+        StorageLocation.Model => Record.Model,
+        StorageLocation.Version or StorageLocation.VersionWithPackOverride => Record.Version,
         StorageLocation.Batch => Record.Batch,
         StorageLocation.Site => Record.Site,
         StorageLocation.Operator => Record.Operator,
@@ -1225,6 +1227,8 @@ public sealed class BatteryPages(
         return holder switch
         {
             Record.Model => new($"Model {sources.Model.Name}", $"{ProductDataPages.FamilyHref(sources.Model.FamilyId, sources.Model.Id)}#editor", attributes),
+            Record.Version when sources.Version is { } version => new($"Software version {version.Number} of {sources.Model.Name}", $"{ProductDataPages.SoftwareVersionHref(version.Id)}#editor", attributes),
+            Record.Version => new($"Model {sources.Model.Name}: this battery has no software version", $"{ProductDataPages.FamilyHref(sources.Model.FamilyId, sources.Model.Id)}#versions", attributes),
             Record.Batch => new($"Batch {sources.Batch.Year} · {sources.Site.Name}", $"/admin/batches/{Uri.EscapeDataString(sources.Batch.Id)}#editor", attributes),
             Record.Site => new($"Site {sources.Site.Name}", $"{ProductDataPages.SitesHref("site", sources.Site.Id)}#editor", attributes),
             Record.Operator => new($"Operator {sources.Operator.Name}", $"{ProductDataPages.SitesHref("operator", sources.Operator.Id)}#editor", attributes),
