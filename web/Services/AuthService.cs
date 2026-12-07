@@ -462,7 +462,7 @@ public sealed class AuthService
         }
 
         var normalizedEmail = email.Trim().ToLowerInvariant();
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
         var user = await ClusterRepository.FindUserAsync(_mongoContext.Database, normalizedEmail, cancellationToken);
         var resetRequests = _mongoContext.Database.GetCollection<BsonDocument>("passwordResetRequests");
         var request = new BsonDocument
@@ -505,8 +505,10 @@ public sealed class AuthService
                 Builders<BsonDocument>.Filter.Eq("_id", request["_id"]),
                 Builders<BsonDocument>.Update
                     .Set("status", "temporary-password-sent")
-                    .Set("sentAt", DateTimeOffset.UtcNow.ToString("O")),
+                    .Set("sentAt", _clock.GetUtcNow().ToString("O")),
                 cancellationToken: cancellationToken);
+            // Weak spot W5: only the newest one-time password works; the mail that carries it is out, so every older one closes.
+            await CloseOtherOneTimePasswordsAsync(normalizedEmail, request["_id"], BsonHelpers.GetString(request, "requestedAt"), cancellationToken);
         }
         catch (Exception exception)
         {
@@ -535,7 +537,7 @@ public sealed class AuthService
         }
 
         var normalizedEmail = email.Trim().ToLowerInvariant();
-        var now = DateTimeOffset.UtcNow.ToString("O");
+        var now = _clock.GetUtcNow().ToString("O");
         var request = await FindActiveTemporaryPasswordRequestAsync(normalizedEmail, cancellationToken);
         if (request == null
             || !BCrypt.Net.BCrypt.Verify(temporaryPassword.Trim(), BsonHelpers.GetString(request, "temporaryPasswordHash")))
@@ -567,6 +569,8 @@ public sealed class AuthService
                 .Set("usedAt", now)
                 .Set("status", "used"),
             cancellationToken: cancellationToken);
+        // Weak spot W5: a used one-time password closes every other one of the account, older or newer.
+        await CloseOtherOneTimePasswordsAsync(normalizedEmail, request["_id"], before: null, cancellationToken);
         // A reset clears every count and lock of the account (finding W4, H1 round two).
         await ChangeCountAsync(() => SignInAttempts.ClearAccountAsync(_mongoContext.Database!, SignInAttempts.AccountKey(account, normalizedEmail), CancellationToken.None), _mongoContext.Database);
         return true;
@@ -592,7 +596,7 @@ public sealed class AuthService
             return null;
         }
 
-        var now = DateTimeOffset.UtcNow.ToString("O");
+        var now = _clock.GetUtcNow().ToString("O");
         var filter = Builders<BsonDocument>.Filter.And(
             Builders<BsonDocument>.Filter.Eq("email", normalizedEmail),
             Builders<BsonDocument>.Filter.Eq("status", "temporary-password-sent"),
@@ -603,6 +607,35 @@ public sealed class AuthService
             .Find(filter)
             .SortByDescending(document => document["requestedAt"])
             .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>The status of a one-time password that a newer one (or the use of another) closed (weak spot W5).</summary>
+    public const string ReplacedStatus = "replaced";
+
+    /// <summary>
+    /// Closes the account's other one-time passwords that still work (weak spot W5): those requested up to
+    /// <paramref name="before"/> when a new one has gone out, or all of them when one was used.
+    /// </summary>
+    private async Task CloseOtherOneTimePasswordsAsync(string normalizedEmail, BsonValue keep, string? before, CancellationToken cancellationToken)
+    {
+        var filters = new List<FilterDefinition<BsonDocument>>
+        {
+            Builders<BsonDocument>.Filter.Eq("email", normalizedEmail),
+            Builders<BsonDocument>.Filter.Ne("_id", keep),
+            Builders<BsonDocument>.Filter.Eq("status", "temporary-password-sent"),
+            Builders<BsonDocument>.Filter.Eq("usedAt", BsonNull.Value),
+        };
+        if (!string.IsNullOrEmpty(before))
+        {
+            filters.Add(Builders<BsonDocument>.Filter.Lte("requestedAt", before));
+        }
+
+        await _mongoContext.Database!.GetCollection<BsonDocument>("passwordResetRequests").UpdateManyAsync(
+            Builders<BsonDocument>.Filter.And(filters),
+            Builders<BsonDocument>.Update
+                .Set("status", ReplacedStatus)
+                .Set("replacedAt", _clock.GetUtcNow().ToString("O")),
+            cancellationToken: cancellationToken);
     }
 
     private static ClaimsPrincipal BuildPrincipal(string email, string name, IReadOnlyList<string> roles)
