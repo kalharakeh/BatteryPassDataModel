@@ -26,6 +26,21 @@
         });
     });
 
+    // The access choice in a user's row (package UC): the new password fields show only once access across the app is
+    // picked (the server asks for them then). Without JavaScript they stay in sight.
+    document.querySelectorAll('[data-access-choice]').forEach((choice) => {
+        const password = choice.closest('form')?.querySelector('[data-access-password]');
+        const show = () => {
+            if (password) {
+                password.hidden = choice.value === 'member';
+                password.querySelectorAll('input').forEach((input) => { input.disabled = password.hidden; });
+            }
+        };
+        choice.addEventListener('change', show);
+        window.addEventListener('pageshow', show);
+        show();
+    });
+
     // A list's search box hides the rows that don't match; "No ... match" shows when none are left.
     document.querySelectorAll('[data-list-search]').forEach((input) => {
         const list = input.closest('[data-list]');

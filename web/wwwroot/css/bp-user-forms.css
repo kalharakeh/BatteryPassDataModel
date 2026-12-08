@@ -31,3 +31,94 @@
     min-height: 0;
   }
 }
+
+/* A user's row: two cards side by side, the invitation and the new password across. */
+.bp-row-panel.bp-user-panel {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.bp-user-panel > .bp-panel-wide,
+.bp-user-panel > p,
+.bp-user-panel > .bp-subcard:only-of-type {
+  grid-column: 1 / -1;
+}
+
+.bp-user-panel .bp-invitation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.bp-user-panel .bp-invitation h3 {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.bp-user-panel .bp-subcard .bp-add-membership {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+}
+
+/* "New password" and "Type it again" on one line, the eye buttons as tall as their fields, the hint under the row. */
+.bp-password-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px 14px;
+}
+
+.bp-password-pair[hidden] {
+  display: none;
+}
+
+.bp-password-pair > .bp-pair-full {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.bp-user-panel .bp-subcard form.bp-password-pair {
+  grid-template-columns: minmax(0, 360px) minmax(0, 360px) auto;
+  justify-content: start;
+}
+
+.bp-user-panel form.bp-password-pair > .bp-pair-full {
+  grid-row: 2;
+}
+
+.bp-user-panel form.bp-password-pair > .bp-pair-button {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.bp-password-pair .bp-password-reveal {
+  block-size: auto;
+}
+
+@media (max-width: 991px) {
+  .bp-row-panel.bp-user-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .bp-user-panel input:not([type="checkbox"]) {
+    min-height: 44px;
+  }
+
+  .bp-password-pair,
+  .bp-user-panel .bp-subcard form.bp-password-pair,
+  .bp-user-panel .bp-subcard .bp-add-membership {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bp-user-panel form.bp-password-pair > .bp-pair-full,
+  .bp-user-panel form.bp-password-pair > .bp-pair-button {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .bp-user-panel form.bp-password-pair > .bp-pair-button {
+    justify-self: start;
+  }
+}

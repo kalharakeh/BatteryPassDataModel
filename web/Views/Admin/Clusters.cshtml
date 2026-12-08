@@ -386,10 +386,10 @@
                         }
                         <span class="bp-row-open"><span class="is-open">Open</span><span class="is-close">Close</span></span>
                     </summary>
-                    <div class="bp-row-panel bp-console-form-card">
+                    <div class="bp-row-panel bp-console-form-card bp-user-panel">
                         @if (user.InvitationOpen)
                         {
-                            <section class="bp-subcard">
+                            <section class="bp-subcard bp-panel-wide bp-invitation">
                                 <h3>Invitation</h3>
                                 <p class="text-secondary mb-0">@(user.Invitation). A new invitation replaces the one-time password of the earlier e-mail.</p>
                                 <form method="post" action="/admin/clusters/send-invitation">
@@ -412,7 +412,7 @@
                                 <label>
                                     Access across the app
                                     <span class="bp-select-shell">
-                                        <select name="systemRole">
+                                        <select name="systemRole" data-access-choice>
                                             @foreach (var option in globalAccessOptions)
                                             {
                                                 <option value="@option.Key" selected="@(option.Key.Equals(selectedGlobalAccess, StringComparison.OrdinalIgnoreCase))">@option.Value</option>
@@ -423,22 +423,24 @@
                                 <p class="text-secondary small mb-0">What they see in a cluster depends on their role there.</p>
                                 @if (selectedGlobalAccess == "member")
                                 {
-                                    <p class="text-secondary small mb-0">Giving access across the app? Set a new password with it: someone else may know the old one.</p>
-                                    <label>
-                                        New password
-                                        <span class="bp-password-field">
-                                            <input type="password" name="password" placeholder="New password" autocomplete="new-password" minlength="12" />
-                                            @await Html.PartialAsync("_PasswordReveal")
-                                        </span>
-                                        <small class="text-secondary">At least 12 characters.</small>
-                                    </label>
-                                    <label>
-                                        Type it again
-                                        <span class="bp-password-field">
-                                            <input type="password" name="passwordConfirmation" placeholder="Type it again" autocomplete="new-password" />
-                                            @await Html.PartialAsync("_PasswordReveal")
-                                        </span>
-                                    </label>
+                                    <div class="bp-password-pair" data-access-password>
+                                        <p class="text-secondary small bp-pair-full">Access across the app needs a new password: someone else may know the old one.</p>
+                                        <label>
+                                            New password
+                                            <span class="bp-password-field">
+                                                <input type="password" name="password" placeholder="New password" autocomplete="new-password" minlength="12" aria-describedby="access-password-hint-@user.Email" />
+                                                @await Html.PartialAsync("_PasswordReveal")
+                                            </span>
+                                        </label>
+                                        <label>
+                                            Type it again
+                                            <span class="bp-password-field">
+                                                <input type="password" name="passwordConfirmation" placeholder="Type it again" autocomplete="new-password" />
+                                                @await Html.PartialAsync("_PasswordReveal")
+                                            </span>
+                                        </label>
+                                        <small id="access-password-hint-@user.Email" class="text-secondary bp-pair-full">At least 12 characters.</small>
+                                    </div>
                                 }
                                 <div><button type="submit" class="bp-primary-button bp-button-compact">Save</button></div>
                             </form>
@@ -503,19 +505,18 @@
                                 </form>
                             }
                         </section>
-                        <section class="bp-subcard">
+                        <section class="bp-subcard bp-panel-wide">
                             <h3>New password</h3>
-                            <form method="post" action="/admin/clusters/save-user">
+                            <form method="post" action="/admin/clusters/save-user" class="bp-password-pair">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="change" value="password" />
                                 <input type="hidden" name="email" value="@user.Email" />
                                 <label>
                                     New password
                                     <span class="bp-password-field">
-                                        <input type="password" name="password" placeholder="New password" autocomplete="new-password" minlength="12" />
+                                        <input type="password" name="password" placeholder="New password" autocomplete="new-password" minlength="12" aria-describedby="password-hint-@user.Email" />
                                         @await Html.PartialAsync("_PasswordReveal")
                                     </span>
-                                    <small class="text-secondary">At least 12 characters.</small>
                                 </label>
                                 <label>
                                     Type it again
@@ -524,7 +525,8 @@
                                         @await Html.PartialAsync("_PasswordReveal")
                                     </span>
                                 </label>
-                                <div><button type="submit" class="bp-secondary-button bp-button-compact">Save password</button></div>
+                                <small id="password-hint-@user.Email" class="text-secondary bp-pair-full">At least 12 characters.</small>
+                                <button type="submit" class="bp-secondary-button bp-pair-button">Save password</button>
                             </form>
                         </section>
                         <div class="bp-danger-zone">

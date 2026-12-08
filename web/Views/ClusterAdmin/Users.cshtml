@@ -24,6 +24,7 @@
 
 <main class="bp-page bp-admin-page">
     <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/bp-user-forms.css" asp-append-version="true" />
     @await Html.PartialAsync("_ClusterAdminTabs", "users")
 
     @if (!string.IsNullOrWhiteSpace(statusMessage))
@@ -136,7 +137,7 @@
                     <span><span class="bp-row-label">Customers</span>@string.Join(", ", memberships.Select(membership => ClusterName(membership.ClusterId)))</span>
                     <span class="bp-row-open"><span class="is-open">Open</span><span class="is-close">Close</span></span>
                 </summary>
-                <div class="bp-row-panel bp-console-form-card">
+                <div class="bp-row-panel bp-console-form-card bp-user-panel">
                     @if (isGlobalAdmin)
                     {
                         <p class="text-secondary mb-0">This is one of the team's global admins: only the team changes their account.</p>
@@ -145,7 +146,7 @@
                     {
                         if (mayChangeAccount.Contains(user.Email) && user.InvitationOpen)
                         {
-                        <section class="bp-subcard">
+                        <section class="bp-subcard bp-panel-wide bp-invitation">
                             <h3>Invitation</h3>
                             <p class="text-secondary mb-0">@(user.Invitation). A new invitation replaces the one-time password of the earlier e-mail.</p>
                             <form method="post" action="/cluster-admin/users/send-invitation">
@@ -228,19 +229,18 @@
                         </section>
                         if (mayChangeAccount.Contains(user.Email))
                         {
-                        <section class="bp-subcard">
+                        <section class="bp-subcard bp-panel-wide">
                             <h3>New password</h3>
-                            <form method="post" action="/cluster-admin/users/save">
+                            <form method="post" action="/cluster-admin/users/save" class="bp-password-pair">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="change" value="password" />
                                 <input type="hidden" name="email" value="@user.Email" />
                                 <label>
                                     New password
                                     <span class="bp-password-field">
-                                        <input type="password" name="password" placeholder="New password" autocomplete="new-password" minlength="12" />
+                                        <input type="password" name="password" placeholder="New password" autocomplete="new-password" minlength="12" aria-describedby="password-hint-@user.Email" />
                                         @await Html.PartialAsync("_PasswordReveal")
                                     </span>
-                                    <small class="text-secondary">At least 12 characters.</small>
                                 </label>
                                 <label>
                                     Type it again
@@ -249,7 +249,8 @@
                                         @await Html.PartialAsync("_PasswordReveal")
                                     </span>
                                 </label>
-                                <div><button type="submit" class="bp-secondary-button bp-button-compact">Save password</button></div>
+                                <small id="password-hint-@user.Email" class="text-secondary bp-pair-full">At least 12 characters.</small>
+                                <button type="submit" class="bp-secondary-button bp-pair-button">Save password</button>
                             </form>
                         </section>
                         }
