@@ -1,3 +1,4 @@
+@using BatteryPassWeb.Dpp.Pages
 @using BatteryPassWeb.Models.ViewModels
 @using BatteryPassWeb.Services
 @model ApiTokenListViewModel
@@ -29,35 +30,49 @@
     string Batteries(ApiTokenViewModel token) => token.GlobalAccess
         ? "All batteries"
         : token.ClusterScopeNames.Count == 0 ? $"No {word}s" : string.Join(", ", token.ClusterScopeNames);
+    // Finding U10: the search goes to the server and the list shows 50 a page. Model.Tokens holds only what this page may show.
+    var ask = ListAsk.From(Context.Request.Query, "openToken");
+    var placeholder = $"Search name, ID, permission or {word}";
+    var find = word == "customer"
+        ? new ListFindView("/cluster-admin/api-tokens", null, ask.Query, "Search tokens", placeholder)
+        : new ListFindView("/admin/clusters", "api-token-management", ask.Query, "Search tokens", placeholder);
+    var found = Model.Tokens
+        .Where(token => ListPages.Finds(ask.Query, $"{token.Name} {token.TokenId} {AccessLabel(token)} {Batteries(token)} {(token.IsActive ? "Active" : "Inactive")}"))
+        .ToList();
+    var shown = ListPages.Of(found, ask.Page, holding: token => token.TokenId == ask.Open);
 }
 
-<section class="bp-card bp-list-card mt-4" data-list aria-label="API tokens" style="--bp-row-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr) 96px">
+<link rel="stylesheet" href="~/css/bp-lists.css" asp-append-version="true" />
+<section class="bp-card bp-list-card mt-4" aria-label="API tokens" style="--bp-row-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr) 96px">
     <div class="bp-list-tools">
         <h2>Tokens</h2>
-        <label class="bp-list-search">
-            <span class="visually-hidden">Search tokens</span>
-            <input type="search" placeholder="Search name, ID, permission or @word" data-list-search />
-        </label>
+        @await Html.PartialAsync("_ListFind", find)
     </div>
     @if (Model.Tokens.Count == 0)
     {
         <p class="bp-list-empty">@Model.EmptyText</p>
     }
+    else if (found.Count == 0)
+    {
+        <p class="bp-list-empty">No tokens match the search. <a href="@find.Home">Clear search</a></p>
+    }
     else
     {
+        <p class="bp-list-count">@ListPages.CountLine(shown, "token", "tokens", ask.Searched)@if (ask.Searched)
+            {
+                <text> · <a href="@find.Home">Clear search</a></text>
+            }</p>
         <div class="bp-list-head" aria-hidden="true"><span>Token</span><span>Permission</span><span>Batteries</span><span>Last used</span><span></span></div>
-        <p class="bp-list-empty" data-list-no-results hidden>No tokens match the search.</p>
     }
-    @foreach (var token in Model.Tokens)
+    @foreach (var token in shown.Items)
     {
         var name = DisplayName(token);
         var access = AccessLabel(token);
-        var searchText = $"{token.Name} {token.TokenId} {access} {Batteries(token)} {(token.IsActive ? "Active" : "Inactive")}";
-        <details class="bp-row" data-token-row="@token.TokenId" data-search-text="@searchText">
-            <summary>
+        // Finding U23: the 32-character ID is inside the opened row, not under every name.
+        void Cells()
+        {
                 <span class="bp-row-title">
                     <strong>@name</strong>
-                    <code>@token.TokenId</code>
                     @if (token.IsSample)
                     {
                         <small>Sample token</small>
@@ -83,6 +98,21 @@
                     }
                 </span>
                 <span class="text-secondary"><span class="bp-row-label">Last used</span>@(string.IsNullOrWhiteSpace(token.LastUsedAt) ? "Never" : token.LastUsedAt)</span>
+        }
+        // A row's forms are drawn only while it is open: closed, it is a link that brings the page back with it open.
+        if (token.TokenId != ask.Open)
+        {
+            <div class="bp-row" data-token-row="@token.TokenId">
+                <a class="bp-row-head" href="@ListPages.Href(find.Home, ("q", ask.Query), ("openToken", token.TokenId))">
+                    @{ Cells(); }
+                    <span class="bp-row-open">Open<span class="visually-hidden"> @name</span></span>
+                </a>
+            </div>
+            continue;
+        }
+        <details class="bp-row" data-token-row="@token.TokenId" open>
+            <summary>
+                @{ Cells(); }
                 <span class="bp-row-open"><span class="is-open">Open</span><span class="is-close">Close</span></span>
             </summary>
             <div class="bp-row-panel bp-console-form-card">
@@ -155,4 +185,5 @@
             </div>
         </details>
     }
+    @await Html.PartialAsync("_Pager", new PagerView(shown.Number, shown.Pages, number => ListPages.Href(find.Home, ("q", ask.Query), ("page", number > 1 ? number.ToString(System.Globalization.CultureInfo.InvariantCulture) : null))))
 </section>

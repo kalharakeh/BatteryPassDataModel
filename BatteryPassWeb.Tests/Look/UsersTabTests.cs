@@ -46,9 +46,11 @@ public sealed class UsersTabTests
         var tab = Tab;
         var row = tab[tab.IndexOf("<details class=\"bp-row\" data-open-user=\"@user.Email\"", StringComparison.Ordinal)..tab.IndexOf("</details>", StringComparison.Ordinal)];
 
-        Assert.Contains("data-search-text=\"@searchText\"", row, StringComparison.Ordinal);
-        Assert.Contains("<span class=\"bp-soft-tag\">@AccessTag(selectedGlobalAccess)</span>", row, StringComparison.Ordinal);
-        Assert.Contains("@ClusterName(membership.ClusterId)@(membership.Role == \"clusterAdmin\" ? \" · admin\" : \"\")", row, StringComparison.Ordinal);
+        // What a row shows is drawn once for the closed and the open row (finding U10).
+        var cells = tab[tab.IndexOf("void Cells()", StringComparison.Ordinal)..tab.IndexOf("if (!user.Email.Equals(ask.Open", StringComparison.Ordinal)];
+        Assert.Contains("<span class=\"bp-soft-tag\">@AccessTag(selectedGlobalAccess)</span>", cells, StringComparison.Ordinal);
+        Assert.Contains("@ClusterName(membership.ClusterId)@(membership.Role == \"clusterAdmin\" ? \" · admin\" : \"\")", cells, StringComparison.Ordinal);
+        Assert.Equal(2, tab.Split("@{ Cells(); }").Length - 1);
         Assert.Contains("<h3>Name and access</h3>", row, StringComparison.Ordinal);
         Assert.Contains("<h3>Clusters</h3>", row, StringComparison.Ordinal);
         Assert.Contains("<h3>New password</h3>", row, StringComparison.Ordinal);
@@ -66,11 +68,12 @@ public sealed class UsersTabTests
         var tab = Tab;
         var script = File.ReadAllText(DppTestFiles.RepoFile("web", "wwwroot", "js", "bp-admin-pages.js"));
 
-        Assert.Contains("<section class=\"bp-card bp-list-card mt-4\" data-list aria-label=\"Users\">", tab, StringComparison.Ordinal);
-        Assert.Contains("placeholder=\"Search name, email, access or cluster\" data-list-search", tab, StringComparison.Ordinal);
-        Assert.Contains("data-list-no-results hidden>No users match the search.</p>", tab, StringComparison.Ordinal);
-        Assert.Contains("document.querySelectorAll('[data-list-search]')", script, StringComparison.Ordinal);
-        Assert.Contains("document.querySelectorAll('details[data-open-user]')", script, StringComparison.Ordinal);
+        // The search goes to the server, so it looks through every page (finding U10).
+        Assert.Contains("<section class=\"bp-card bp-list-card mt-4\" aria-label=\"Users\">", tab, StringComparison.Ordinal);
+        Assert.Contains("\"Search users\", \"Search name, email, access or cluster\"", tab, StringComparison.Ordinal);
+        Assert.Contains("No users match the search. <a href=\"@find.Home\">Clear search</a>", tab, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-list-search", script, StringComparison.Ordinal);
+        Assert.Contains("document.querySelector('details[data-open-user][open], details[data-token-row][open]')", script, StringComparison.Ordinal);
         Assert.DoesNotContain("data-user-drawer-toggle", Page, StringComparison.Ordinal);
     }
 

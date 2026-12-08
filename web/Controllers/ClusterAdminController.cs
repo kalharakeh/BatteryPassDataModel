@@ -274,7 +274,7 @@ public class ClusterAdminController : Controller
             tokenId,
             cancellationToken);
         TempData["StatusMessage"] = "API token deactivated.";
-        return Redirect("/cluster-admin/api-tokens");
+        return Redirect($"/cluster-admin/api-tokens?openToken={Uri.EscapeDataString(tokenId)}"); // the row comes back open (finding U10)
     }
 
     [HttpPost("api-tokens/regenerate")]

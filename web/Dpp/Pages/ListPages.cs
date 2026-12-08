@@ -4,6 +4,27 @@ namespace BatteryPassWeb.Dpp.Pages;
 /// <param name="First">The place of the page's first item in the whole list, from 1; 0 when the list is empty.</param>
 public sealed record ListPage<T>(IReadOnlyList<T> Items, int Number, int Pages, int Total, int First, int Last);
 
+/// <summary>What the address of a searched and paged list asks for.</summary>
+/// <param name="Open">The row to draw opened (a user's e-mail or a token's ID); "" for none.</param>
+public sealed record ListAsk(string Query, int? Page, string Open)
+{
+    public static ListAsk From(IQueryCollection query, string openName)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        return new ListAsk(query["q"].ToString().Trim(), int.TryParse(query["page"], out var page) ? page : null, query[openName].ToString());
+    }
+
+    public bool Searched => Query.Length > 0;
+}
+
+/// <summary>A list's search box, sent to the server so it looks through every page.</summary>
+/// <param name="Tab">The tab of the page that holds the list, kept in the address; null where the page has no tabs.</param>
+public sealed record ListFindView(string Action, string? Tab, string Query, string Label, string Placeholder)
+{
+    /// <summary>The list without the search.</summary>
+    public string Home => ListPages.Href(Action, ("tab", Tab));
+}
+
 /// <summary>The pager under a list: where it is, and the address of another page.</summary>
 public sealed record PagerView(int Number, int Pages, Func<int, string> Href);
 
@@ -73,6 +94,14 @@ public static class ListPages
         }
 
         return shown;
+    }
+
+    /// <summary>The line above a list: "1–50 of 66 batteries", or "… that match" while a search or filter is on.</summary>
+    public static string CountLine<T>(ListPage<T> page, string one, string many, bool narrowed)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        var matching = !narrowed ? string.Empty : page.Total == 1 ? " that matches" : " that match";
+        return $"{page.First}–{page.Last} of {Words.Count(page.Total, one, many)}{matching}";
     }
 
     /// <summary>Whether a list's search finds a row: the typed text is part of one of the row's texts, whatever the capitals.</summary>

@@ -57,11 +57,13 @@ public sealed class PhoneBatteryRowTests(MongoFixture mongo)
     public void TheStyles_ShouldHideAndShowThePhonePartsByWidthOnly()
     {
         var css = Css();
-        var phone = css[css.LastIndexOf("@media (max-width: 767px)", StringComparison.Ordinal)..];
+        var part = css[css.IndexOf("/* Finding P03", StringComparison.Ordinal)..];
+        var start = part.IndexOf("@media (max-width: 767px)", StringComparison.Ordinal);
+        var phone = part[start..part.IndexOf("\n}\n", start, StringComparison.Ordinal)];
 
         Assert.Contains(".bp-phone-rows .bp-phone-open { display: none; }", css, StringComparison.Ordinal); // the computer's row is as before
         Assert.Contains(".bp-desk-only { display: none !important; }", phone, StringComparison.Ordinal);
-        Assert.DoesNotContain(".bp-desk-only", css[..css.LastIndexOf("@media (max-width: 767px)", StringComparison.Ordinal)], StringComparison.Ordinal);
+        Assert.Single(css.Split(".bp-desk-only").Skip(1)); // hidden on a phone only
         Assert.Contains("td.bp-phone-open", phone, StringComparison.Ordinal);
         Assert.Contains(".bp-badge-kind", phone, StringComparison.Ordinal); // the badges keep icon, shape and word; "Battery" and "Passport" stay for screen readers
     }

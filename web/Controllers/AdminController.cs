@@ -1071,7 +1071,7 @@ public class AdminController : Controller
         TempData[success ? "StatusMessage" : "ErrorMessage"] = success
             ? $"Token {tokenId} updated."
             : $"Token {tokenId} was not found.";
-        return Redirect("/admin/clusters?tab=api-tokens");
+        return Redirect($"/admin/clusters?tab=api-tokens&openToken={Uri.EscapeDataString(tokenId)}"); // the row comes back open (finding U10)
     }
 
     [HttpPost("api/tokens/regenerate")]

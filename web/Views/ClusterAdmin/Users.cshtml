@@ -1,4 +1,5 @@
 @model BatteryPassWeb.Models.ViewModels.AdminClusterViewModel
+@using BatteryPassWeb.Dpp.Pages
 @{
     ViewData["Title"] = "Users";
     ViewData["ClusterAdminScope"] = Model.Clusters.Count == 1 ? Model.Clusters[0].Name : null;
@@ -25,6 +26,7 @@
 <main class="bp-page bp-admin-page">
     <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/bp-user-forms.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/bp-lists.css" asp-append-version="true" />
     @await Html.PartialAsync("_ClusterAdminTabs", "users")
 
     @if (!string.IsNullOrWhiteSpace(statusMessage))
@@ -93,48 +95,76 @@
         </form>
     </dialog>
 
-    <section class="bp-card bp-list-card mt-4" data-list aria-label="Users">
+    <section class="bp-card bp-list-card mt-4" aria-label="Users">
+        @{
+            // Finding U10: the search goes to the server and the list shows 50 a page. Model.Users holds only this admin's people.
+            var ask = ListAsk.From(Context.Request.Query, "openUser");
+            var find = new ListFindView("/cluster-admin/users", null, ask.Query, "Search users", "Search name, email or customer");
+            var membershipsOf = Model.Memberships.ToLookup(membership => membership.Email, StringComparer.OrdinalIgnoreCase);
+            var found = Model.Users
+                .OrderBy(user => user.Email, StringComparer.OrdinalIgnoreCase)
+                .Where(user => ListPages.Finds(ask.Query, $"{(string.IsNullOrWhiteSpace(user.Name) ? user.Email : user.Name)} {user.Email} {string.Join(" ", membershipsOf[user.Email].Select(membership => ClusterName(membership.ClusterId)))}"))
+                .ToList();
+            var shown = ListPages.Of(found, ask.Page, holding: user => user.Email.Equals(ask.Open, StringComparison.OrdinalIgnoreCase));
+        }
         <div class="bp-list-tools">
             <h2>Your users</h2>
-            <label class="bp-list-search">
-                <span class="visually-hidden">Search users</span>
-                <input type="search" placeholder="Search name, email or customer" data-list-search />
-            </label>
+            @await Html.PartialAsync("_ListFind", find)
         </div>
         @if (Model.Users.Count == 0)
         {
             <p class="bp-list-empty">No users yet.</p>
         }
+        else if (found.Count == 0)
+        {
+            <p class="bp-list-empty">No users match the search. <a href="@find.Home">Clear search</a></p>
+        }
         else
         {
+            <p class="bp-list-count">@ListPages.CountLine(shown, "user", "users", ask.Searched)@if (ask.Searched)
+                {
+                    <text> · <a href="@find.Home">Clear search</a></text>
+                }</p>
             <div class="bp-list-head" aria-hidden="true"><span>User</span><span>Role</span><span>Customers</span><span></span></div>
-            <p class="bp-list-empty" data-list-no-results hidden>No users match the search.</p>
         }
-        @foreach (var user in Model.Users.OrderBy(user => user.Email, StringComparer.OrdinalIgnoreCase))
+        @foreach (var user in shown.Items)
         {
-            var memberships = Model.Memberships
-                .Where(membership => membership.Email.Equals(user.Email, StringComparison.OrdinalIgnoreCase))
+            var memberships = membershipsOf[user.Email]
                 .OrderBy(membership => membership.ClusterId, StringComparer.OrdinalIgnoreCase)
                 .ToList();
             var displayName = string.IsNullOrWhiteSpace(user.Name) ? user.Email : user.Name;
             var isGlobalAdmin = user.Roles.Contains("Global Admin", StringComparer.OrdinalIgnoreCase);
-            var searchText = $"{displayName} {user.Email} {string.Join(" ", memberships.Select(membership => ClusterName(membership.ClusterId)))}";
-            <details class="bp-row" data-open-user="@user.Email" data-search-text="@searchText">
+            void Cells()
+            {
+                <span class="bp-row-title"><strong>@displayName</strong><small>@user.Email</small>@if (user.Invitation is { } invitation)
+                    {<small class="text-secondary">@invitation</small>}</span>
+                <span class="bp-tags">
+                    <span class="bp-row-label">Role</span>
+                    @foreach (var role in memberships.Select(membership => membership.Role).Distinct(StringComparer.OrdinalIgnoreCase))
+                    {
+                        <span class="bp-soft-tag">@MembershipRoleLabel(role)</span>
+                    }
+                    @if (isGlobalAdmin)
+                    {
+                        <span class="bp-soft-tag">Global admin</span>
+                    }
+                </span>
+                <span><span class="bp-row-label">Customers</span>@string.Join(", ", memberships.Select(membership => ClusterName(membership.ClusterId)))</span>
+            }
+            // A row's forms are drawn only while it is open: closed, it is a link that brings the page back with it open.
+            if (!user.Email.Equals(ask.Open, StringComparison.OrdinalIgnoreCase))
+            {
+                <div class="bp-row" data-open-user="@user.Email">
+                    <a class="bp-row-head" href="@ListPages.Href(find.Home, ("q", ask.Query), ("openUser", user.Email))">
+                        @{ Cells(); }
+                        <span class="bp-row-open">Open<span class="visually-hidden"> @displayName</span></span>
+                    </a>
+                </div>
+                continue;
+            }
+            <details class="bp-row" data-open-user="@user.Email" open>
                 <summary>
-                    <span class="bp-row-title"><strong>@displayName</strong><small>@user.Email</small>@if (user.Invitation is { } invitation)
-                        {<small class="text-secondary">@invitation</small>}</span>
-                    <span class="bp-tags">
-                        <span class="bp-row-label">Role</span>
-                        @foreach (var role in memberships.Select(membership => membership.Role).Distinct(StringComparer.OrdinalIgnoreCase))
-                        {
-                            <span class="bp-soft-tag">@MembershipRoleLabel(role)</span>
-                        }
-                        @if (isGlobalAdmin)
-                        {
-                            <span class="bp-soft-tag">Global admin</span>
-                        }
-                    </span>
-                    <span><span class="bp-row-label">Customers</span>@string.Join(", ", memberships.Select(membership => ClusterName(membership.ClusterId)))</span>
+                    @{ Cells(); }
                     <span class="bp-row-open"><span class="is-open">Open</span><span class="is-close">Close</span></span>
                 </summary>
                 <div class="bp-row-panel bp-console-form-card bp-user-panel">
@@ -258,6 +288,7 @@
                 </div>
             </details>
         }
+        @await Html.PartialAsync("_Pager", new PagerView(shown.Number, shown.Pages, number => ListPages.Href(find.Home, ("q", ask.Query), ("page", number > 1 ? number.ToString(System.Globalization.CultureInfo.InvariantCulture) : null))))
     </section>
 
     @if (ViewData[BatteryPassWeb.Dpp.Pages.GuestPages.ViewKey] is BatteryPassWeb.Dpp.Pages.GuestsView guests)

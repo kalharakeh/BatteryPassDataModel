@@ -59,10 +59,14 @@ public sealed class ApiTokensTabTests(MongoFixture mongo)
         var list = List;
         var row = list[list.IndexOf("<details class=\"bp-row\" data-token-row", StringComparison.Ordinal)..];
 
-        Assert.Contains("<strong>@name</strong>\n                    <code>@token.TokenId</code>", row.Replace("\r\n", "\n"), StringComparison.Ordinal);
-        Assert.Contains("<span class=\"bp-soft-tag\">@access</span>", row, StringComparison.Ordinal);
-        Assert.Contains("<span class=\"bp-soft-tag is-off\">Inactive</span>", row, StringComparison.Ordinal);
-        Assert.Contains("\"Never\"", row, StringComparison.Ordinal);
+        // What a row shows is drawn once for the closed and the open row; the ID is only inside the open one (findings U10, U23).
+        var cells = list[list.IndexOf("void Cells()", StringComparison.Ordinal)..list.IndexOf("if (token.TokenId != ask.Open)", StringComparison.Ordinal)];
+        Assert.Contains("<strong>@name</strong>", cells, StringComparison.Ordinal);
+        Assert.DoesNotContain("<code>@token.TokenId</code>", list, StringComparison.Ordinal);
+        Assert.Contains("<code class=\"bp-id-value\">@token.TokenId</code>", row, StringComparison.Ordinal);
+        Assert.Contains("<span class=\"bp-soft-tag\">@access</span>", cells, StringComparison.Ordinal);
+        Assert.Contains("<span class=\"bp-soft-tag is-off\">Inactive</span>", cells, StringComparison.Ordinal);
+        Assert.Contains("\"Never\"", cells, StringComparison.Ordinal);
         Assert.Contains("@await Html.PartialAsync(\"_CopyIdButton\", token.TokenId)", row, StringComparison.Ordinal);
         Assert.Contains("action=\"@Model.ActionBase/regenerate\"", row, StringComparison.Ordinal);
         Assert.Contains("data-confirm-title=\"Regenerate token\"", row, StringComparison.Ordinal);
@@ -71,7 +75,7 @@ public sealed class ApiTokensTabTests(MongoFixture mongo)
         Assert.True(row.IndexOf("<div class=\"bp-danger-zone\">", StringComparison.Ordinal) > row.IndexOf("set-active", StringComparison.Ordinal));
         Assert.Contains("action=\"@Model.ActionBase/delete\"", row, StringComparison.Ordinal);
         Assert.Contains("data-confirm-title=\"Delete API token\"", row, StringComparison.Ordinal);
-        Assert.Contains("placeholder=\"Search name, ID, permission or @word\" data-list-search", list, StringComparison.Ordinal); // "cluster" for the team, "customer" for a customer (W07)
+        Assert.Contains("$\"Search name, ID, permission or {word}\"", list, StringComparison.Ordinal); // "cluster" for the team, "customer" for a customer (W07)
         Assert.Contains("\"sign\" => \"Passport lifecycle\"", list, StringComparison.Ordinal);
         Assert.DoesNotContain("Passport Lifecycle", list, StringComparison.Ordinal);
     }

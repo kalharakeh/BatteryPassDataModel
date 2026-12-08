@@ -47,34 +47,12 @@
         show();
     });
 
-    // A list's search box hides the rows that don't match; "No ... match" shows when none are left.
-    document.querySelectorAll('[data-list-search]').forEach((input) => {
-        const list = input.closest('[data-list]');
-        const rows = Array.from(list?.querySelectorAll('[data-search-text]') ?? []);
-        const none = list?.querySelector('[data-list-no-results]');
-        input.addEventListener('input', () => {
-            const query = input.value.trim().toLowerCase();
-            let shown = 0;
-            rows.forEach((row) => {
-                const match = query.length === 0 || (row.dataset.searchText || '').toLowerCase().includes(query);
-                row.hidden = !match;
-                shown += match ? 1 : 0;
-            });
-            if (none) {
-                none.hidden = shown > 0;
-            }
-        });
-    });
-
-    // After a save the page comes back with ?openUser=...: that user's row opens again.
-    const openUser = new URLSearchParams(window.location.search).get('openUser');
-    if (openUser) {
-        const row = Array.from(document.querySelectorAll('details[data-open-user]'))
-            .find((candidate) => (candidate.dataset.openUser || '').toLowerCase() === openUser.toLowerCase());
-        if (row) {
-            row.open = true;
-            row.scrollIntoView({ block: 'center' });
-        }
+    // The row drawn open (?openUser=... or ?openToken=..., from its "Open" link or after a save) is scrolled to.
+    const opened = document.querySelector('details[data-open-user][open], details[data-token-row][open]');
+    if (opened) {
+        const fits = opened.getBoundingClientRect().height < window.innerHeight;
+        opened.scrollIntoView({ block: fits ? 'center' : 'start' });
+        opened.querySelector('summary')?.focus({ preventScroll: true });
     }
 
     // "Please confirm" before a risky action is in bp-confirm.js (redesign R6).
