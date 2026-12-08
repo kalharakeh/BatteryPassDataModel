@@ -27,3 +27,21 @@
   .bp-list-filters-picks select { padding-left: 0.5rem !important; padding-right: 1.4rem !important; font-size: 0.86rem; }
   .bp-list-filters-picks .bp-select-shell::after { right: 0.55rem; }
 }
+
+/* Finding P03: on a phone a battery is a short row: serial number, model, the two badges and "Open". */
+.bp-phone-rows .bp-phone-open { display: none; }
+
+@media (max-width: 767px) {
+  .bp-desk-only { display: none !important; }
+  .bp-mobile-card-table.bp-phone-rows tbody { gap: 8px; }
+  .bp-mobile-card-table.bp-phone-rows tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "serial open" "model open" "status status"; column-gap: 10px; row-gap: 2px; padding: 10px 12px; }
+  .bp-mobile-card-table.bp-phone-rows td { display: block; padding: 0 !important; }
+  .bp-mobile-card-table.bp-phone-rows td::before { display: none; }
+  .bp-mobile-card-table.bp-phone-rows td[data-label="Serial number"] { grid-area: serial; font-weight: 700; }
+  .bp-mobile-card-table.bp-phone-rows td[data-label="Model"] { grid-area: model; color: var(--bp-muted); }
+  .bp-mobile-card-table.bp-phone-rows td[data-label="Status"] { grid-area: status; padding-top: 4px !important; }
+  .bp-mobile-card-table.bp-phone-rows td:is([data-label="Batch"], [data-label="Cluster"], [data-label="Customer"], [data-label="Updated"], .bp-action-cell) { display: none; }
+  .bp-mobile-card-table.bp-phone-rows td.bp-phone-open { display: flex; grid-area: open; align-items: center; width: auto !important; }
+  .bp-phone-rows .bp-id-copy-row > button { display: none; }
+  .bp-phone-rows .bp-badge-kind { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}

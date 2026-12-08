@@ -10,7 +10,8 @@
     @await Html.PartialAsync("_AdminTabs", "batteries")
     @await Html.PartialAsync("~/Views/ProductData/_Messages.cshtml")
 
-    <section class="bp-card bp-product-template-hero bp-console-form-card bp-batteries-hero mt-4">
+    @* Finding P03: on a phone the intro card and "Check all passports now" make way for the list. *@
+    <section class="bp-card bp-product-template-hero bp-console-form-card bp-batteries-hero mt-4 bp-desk-only">
         <div>
             <span class="bp-summary-title">Batteries</span>
             <h2>Batteries and their passports</h2>
@@ -64,7 +65,7 @@
     }
 
     @* Decision 65: the check of all published passports runs every hour; the team can run it now. *@
-    <form method="post" action="/admin/batteries/check" class="mt-3">
+    <form method="post" action="/admin/batteries/check" class="mt-3 bp-desk-only">
         @Html.AntiForgeryToken()
         <button type="submit" class="bp-secondary-button bp-button-compact">Check all passports now</button>
         <small class="bp-help-text ms-2">Finds published passports that lack saved changes, and puts their marks right. It runs every hour by itself.</small>

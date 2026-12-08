@@ -57,7 +57,7 @@
     </form>
     @if (Model.CreateHref is { } create)
     {
-        <a href="@create" class="bp-primary-button text-nowrap">Create battery</a>
+        <a href="@create" class="bp-primary-button text-nowrap bp-desk-only">Create battery</a>
     }
 </section>
 <script src="~/js/bp-list-filters.js" asp-append-version="true"></script>
@@ -81,7 +81,7 @@
             @await Html.PartialAsync("_StatusHelp")
         </div>
         <div class="bp-table-scroll">
-            <table class="table align-middle bp-console-table bp-batteries-table bp-mobile-card-table bp-one-line-list">
+            <table class="bp-phone-rows table align-middle bp-console-table bp-batteries-table bp-mobile-card-table bp-one-line-list">
                 <thead>
                     <tr>
                         <th>Serial number</th>
@@ -131,6 +131,8 @@
                             <td class="bp-action-cell" data-label="Actions">
                                 @await Html.PartialAsync("_RowActions", Model.Actions(row))
                             </td>
+                            @* Finding P03: on a phone the row's icons give way to one "Open". *@
+                            <td class="bp-phone-open"><a href="@Model.OpenHref(row)" class="bp-secondary-button bp-button-compact">Open<span class="visually-hidden"> @row.SerialNumber</span></a></td>
                         </tr>
                     }
                 </tbody>
