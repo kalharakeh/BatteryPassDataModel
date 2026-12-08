@@ -1,0 +1,33 @@
+/* The cluster card, a user's row and "Add user" (package UC). Every rule hangs on a class of its own, so the guest list,
+   the API token rows and the account page keep their look. */
+
+/* A cluster's three cards share the row; the written authorisation gets the most room. Fixed columns: with auto-fit the
+   full-width delete line kept empty columns alive on wide screens. */
+.bp-row-panel.bp-cluster-panel {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr);
+}
+
+/* The checkbox across the card; the date and "Record" on the row under it. */
+.bp-cluster-panel [data-authorisation] .bp-checkbox-option {
+  grid-column: 1 / -1;
+}
+
+.bp-cluster-panel [data-authorisation] button {
+  justify-self: start;
+}
+
+@media (max-width: 991px) {
+  .bp-row-panel.bp-cluster-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .bp-cluster-panel input:not([type="checkbox"]) {
+    min-height: 44px;
+  }
+
+  .bp-cluster-panel .bp-checkbox-option input[type="checkbox"] {
+    min-height: 0;
+  }
+}

@@ -71,6 +71,7 @@
 }
 <main class="bp-page bp-admin-page">
     <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/bp-user-forms.css" asp-append-version="true" />
     @await Html.PartialAsync("_AdminTabs", selectedTab)
 
     @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
@@ -153,7 +154,7 @@
                         <span><span class="bp-row-label">API tokens</span>@Count(clusterTokenCount, "token", "tokens")</span>
                         <span class="bp-row-open"><span class="is-open">Open</span><span class="is-close">Close</span></span>
                     </summary>
-                    <div class="bp-row-panel bp-console-form-card">
+                    <div class="bp-row-panel bp-console-form-card bp-cluster-panel">
                         <section class="bp-subcard">
                             <h3>Name</h3>
                             <form method="post" action="/admin/clusters/update" class="bp-inline-form">
