@@ -30,7 +30,7 @@ public sealed class AddUserWindowLayoutTests
         var script = File.ReadAllText(DppTestFiles.RepoFile("web", "wwwroot", "js", "bp-admin-pages.js"));
 
         Assert.Equal(2, page.Split("<select name=\"systemRole\" data-access-choice>").Length - 1);
-        Assert.Equal(2, page.Split("<small class=\"text-secondary bp-access-full\" data-access-full hidden></small>").Length - 1);
+        Assert.Equal(2, page.Split("<small class=\"text-secondary bp-access-full\" data-access-full aria-hidden=\"true\" hidden></small>").Length - 1);
         Assert.Contains("full.hidden = !choice.value.startsWith('li');", script, StringComparison.Ordinal);
         Assert.Contains("full.textContent = choice.options[choice.selectedIndex].text;", script, StringComparison.Ordinal);
     }
