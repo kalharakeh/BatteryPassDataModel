@@ -20,6 +20,7 @@
 <main class="bp-page bp-admin-page">
     <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/bp-battery-ids.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/bp-lists.css" asp-append-version="true" />
     @await Html.PartialAsync("_AdminTabs", "battery-ids")
     @await Html.PartialAsync("~/Views/ProductData/_Messages.cshtml")
 
@@ -37,12 +38,20 @@
     <section class="bp-card bp-console-form-card bp-ids-summary mt-4">
         <div>
             <h2>Battery IDs</h2>
-            <p class="bp-help-text mb-0">Serial numbers released before the batteries are made, each with its battery ID, so labels can be printed. Test IDs aren't counted.</p>
+            <p class="bp-help-text mb-0">Serial numbers released before the batteries are made, each with its battery ID, so labels can be printed. Real IDs and test IDs are counted apart.</p>
         </div>
         <dl class="bp-ids-counts">
             @foreach (var status in ReleasedIdStatuses.All)
             {
-                <div class="is-@status"><dt>@ReleasedIdStatuses.Words(status)</dt><dd>@Model.Counts.GetValueOrDefault(status)</dd></div>
+                @* Finding U18: the real IDs, and under them the test IDs (left out while there are none). *@
+                <div class="is-@status">
+                    <dt>@ReleasedIdStatuses.Words(status)</dt>
+                    <dd>@Model.Counts.GetValueOrDefault(status) <small>real</small></dd>
+                    @if (Model.TestCounts.Values.Sum() > 0)
+                    {
+                        <dd class="bp-ids-test">@Model.TestCounts.GetValueOrDefault(status) test</dd>
+                    }
+                </div>
             }
         </dl>
         <a class="bp-primary-button bp-ids-release-button" href="/admin/battery-ids?tab=new" aria-disabled="@(blocked ? "true" : null)">Release new IDs</a>
@@ -257,7 +266,7 @@
                         <input type="checkbox" name="isTest" value="true" checked="@Model.Form.IsTest" />
                         <span>Test IDs (for trying things out; they contain TEST and are never real battery IDs)</span>
                     </label>
-                    <small class="bp-field-help d-block">A test ID makes a test battery for trying things out, on real product data too. Test IDs are for any model, so the model above is ignored. A model's serial number format isn't checked for them. They aren't counted in the numbers above, and "Clear demo data" on the Clusters tab removes them with their batteries.</small>
+                    <small class="bp-field-help d-block">A test ID makes a test battery for trying things out, on real product data too. Test IDs are for any model, so the model above is ignored. A model's serial number format isn't checked for them. They are counted apart from the real ones above, and "Clear demo data" on the Clusters tab removes them with their batteries.</small>
 
                     <div class="bp-release-actions">
                         <small class="bp-field-help">All or nothing: if any serial number can't be released, none is, and each reason is listed.</small>

@@ -60,3 +60,7 @@
   .bp-row > .bp-row-head > :not(.bp-row-title):not(.bp-row-open) { grid-column: 1 / -1; }
   .bp-row > .bp-row-head > .bp-row-open { grid-column: 2; grid-row: 1; }
 }
+
+/* Finding U18: the Battery IDs boxes, real IDs large and test IDs small under them. */
+.bp-ids-counts dd small { font-size: 0.75rem; font-weight: 600; color: var(--bp-muted); }
+.bp-ids-counts dd.bp-ids-test { font-size: 0.82rem; font-weight: 600; color: var(--bp-muted); }

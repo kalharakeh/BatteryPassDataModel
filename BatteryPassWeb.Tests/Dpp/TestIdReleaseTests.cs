@@ -18,7 +18,7 @@ using Microsoft.Extensions.Primitives;
 namespace BatteryPassWeb.Tests.Dpp;
 
 /// <summary>
-/// Decision 67: the release page can release test IDs (they contain TEST, are never real battery IDs, aren't counted, and
+/// Decision 67: the release page can release test IDs (they contain TEST, are never real battery IDs, are counted apart (finding U18), and
 /// go when the demo data is cleared). A test ID can be used on demo or real product data, and makes a demo battery.
 /// </summary>
 [Collection(MongoCollection.Name)]
@@ -69,7 +69,7 @@ public sealed class TestIdReleaseTests(MongoFixture mongo)
         Assert.True(released!.IsDemo);
         Assert.Contains("-TEST-", released.Identifier, StringComparison.Ordinal);
         Assert.Equal(counts, await pool.RealCountsAsync());
-        Assert.Equal("Released 2 test battery IDs. They contain TEST and aren't counted. \"Clear demo data\" on the Clusters tab removes them, with the test batteries made from them.", controller.TempData[ProductDataController.StatusKey]);
+        Assert.Equal("Released 2 test battery IDs. They contain TEST and are counted apart from the real ones. \"Clear demo data\" on the Clusters tab removes them, with the test batteries made from them.", controller.TempData[ProductDataController.StatusKey]);
     }
 
     [Fact]
@@ -184,7 +184,7 @@ public sealed class TestIdReleaseTests(MongoFixture mongo)
 
         Assert.Contains("<input type=\"checkbox\" name=\"isTest\" value=\"true\" checked=\"@Model.Form.IsTest\" />", view, StringComparison.Ordinal);
         Assert.Contains("Test IDs (for trying things out; they contain TEST and are never real battery IDs)", view, StringComparison.Ordinal);
-        Assert.Contains("They aren't counted in the numbers above, and \"Clear demo data\" on the Clusters tab removes them with their batteries.", view, StringComparison.Ordinal); // decision 82: said so that it reads right with the demo off
+        Assert.Contains("They are counted apart from the real ones above, and \"Clear demo data\" on the Clusters tab removes them with their batteries.", view, StringComparison.Ordinal); // decision 82: said so that it reads right with the demo off
     }
 
     private sealed class NoTempDataStorage : ITempDataProvider

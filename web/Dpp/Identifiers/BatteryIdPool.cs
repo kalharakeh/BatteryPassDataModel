@@ -279,10 +279,17 @@ public sealed partial class BatteryIdPool(
         (await ReleasesAsync(cancellationToken)).FirstOrDefault(release => release.ReleaseId == releaseId);
 
     /// <summary>How many real (not demo) IDs are in each status, for the page's summary (6d-2b).</summary>
-    public async Task<IReadOnlyDictionary<string, int>> RealCountsAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyDictionary<string, int>> RealCountsAsync(CancellationToken cancellationToken = default) =>
+        (await CountsAsync(cancellationToken)).Real;
+
+    /// <summary>The released IDs by status, real ones and test ones apart (finding U18); every status is there, at 0 too.</summary>
+    public async Task<(IReadOnlyDictionary<string, int> Real, IReadOnlyDictionary<string, int> Test)> CountsAsync(CancellationToken cancellationToken = default)
     {
-        var real = await store.ReleasedIds.Find(item => !item.IsDemo).Project(item => item.Status).ToListAsync(cancellationToken);
-        return ReleasedIdStatuses.All.ToDictionary(status => status, status => real.Count(item => item == status), StringComparer.Ordinal);
+        var all = await store.ReleasedIds.Find(Builders<ReleasedBatteryId>.Filter.Empty).ToListAsync(cancellationToken);
+        var kinds = all.ToLookup(IsForTests);
+        IReadOnlyDictionary<string, int> ByStatus(IEnumerable<ReleasedBatteryId> items) =>
+            ReleasedIdStatuses.All.ToDictionary(status => status, status => items.Count(item => item.Status == status), StringComparer.Ordinal);
+        return (ByStatus(kinds[false]), ByStatus(kinds[true]));
     }
 
     /// <summary>The released IDs the filter keeps, newest release first, then by serial number.</summary>

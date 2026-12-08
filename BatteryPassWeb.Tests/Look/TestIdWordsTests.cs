@@ -22,7 +22,7 @@ public sealed class TestIdWordsTests
         var controller = Read("web", "Controllers", "BatteryIdsController.cs");
         var guide = Read("web", "Views", "Help", "Guide.cshtml");
 
-        Assert.Contains("Test IDs aren't counted.", index, StringComparison.Ordinal);
+        Assert.Contains("Real IDs and test IDs are counted apart.", index, StringComparison.Ordinal);
         Assert.Contains("<span>Show test IDs</span>", index, StringComparison.Ordinal);
         Assert.Contains("\"Clear demo data\" on the Clusters tab removes them with their batteries.", index, StringComparison.Ordinal);
         Assert.Contains("<span class=\"bp-id-demo\">Test</span>", index, StringComparison.Ordinal);

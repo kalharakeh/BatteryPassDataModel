@@ -24,7 +24,7 @@ public static class BatteryIdsTabs
 }
 
 /// <summary>
-/// What every tab of the "Battery IDs" page shows: the summary of the real IDs and the settings' state, then the chosen
+/// What every tab of the "Battery IDs" page shows: the summary of the real and test IDs and the settings' state, then the chosen
 /// tab's content. Unless "Show voided" is ticked (6d-4), <see cref="Releases"/> leaves out the releases whose IDs are all
 /// voided (<see cref="HiddenReleases"/>), and All IDs its voided IDs (<see cref="HiddenVoidedIds"/>).
 /// </summary>
@@ -42,6 +42,9 @@ public sealed record BatteryIdsPage(
     int HiddenVoidedIds = 0,
     int HiddenReleases = 0)
 {
+    /// <summary>The test IDs by status, beside the real ones in <see cref="Counts"/> (finding U18).</summary>
+    public IReadOnlyDictionary<string, int> TestCounts { get; init; } = new Dictionary<string, int>(StringComparer.Ordinal);
+
     /// <summary>The most rows a list shows; the export has them all.</summary>
     public const int MaxRows = 200;
 
@@ -124,7 +127,7 @@ public sealed class BatteryIdsController(BatteryIdPool pool, DppStore store) : C
         var result = await pool.ReleaseAsync(Who, new ReleaseRequest(reference, isTest ? null : modelId, ranges, list, IsDemo: isTest), cancellationToken); // test IDs are for any model (round two E)
         if (result.Done && isTest)
         {
-            TempData[ProductDataController.StatusKey] = $"Released {result.Released.ToString(CultureInfo.InvariantCulture)} test battery {(result.Released == 1 ? "ID" : "IDs")}. They contain TEST and aren't counted. \"Clear demo data\" on the Clusters tab removes them, with the test batteries made from them.";
+            TempData[ProductDataController.StatusKey] = $"Released {result.Released.ToString(CultureInfo.InvariantCulture)} test battery {(result.Released == 1 ? "ID" : "IDs")}. They contain TEST and are counted apart from the real ones. \"Clear demo data\" on the Clusters tab removes them, with the test batteries made from them.";
             return Redirect($"/admin/battery-ids/releases/{Uri.EscapeDataString(result.ReleaseId!)}?released=true");
         }
 
@@ -236,9 +239,10 @@ public sealed class BatteryIdsController(BatteryIdPool pool, DppStore store) : C
         var hiddenIds = tab == BatteryIdsTabs.Ids && !filter.ShowsVoided ? (await pool.ListAsync(filter with { Voided = true }, cancellationToken)).Count - all.Count : 0;
         var releases = await pool.ReleasesAsync(cancellationToken);
         var shown = filter.ShowsVoided ? releases : releases.Where(release => !release.AllVoided).ToArray();
+        var counts = await pool.CountsAsync(cancellationToken); // finding U18: real and test IDs apart
         return new BatteryIdsPage(
             tab,
-            await pool.RealCountsAsync(cancellationToken),
+            counts.Real,
             pool.MissingSettings,
             shown,
             await ModelsAsync(cancellationToken),
@@ -248,7 +252,8 @@ public sealed class BatteryIdsController(BatteryIdPool pool, DppStore store) : C
             all.Count,
             filter,
             hiddenIds,
-            releases.Count - shown.Count);
+            releases.Count - shown.Count)
+        { TestCounts = counts.Test };
     }
 
     private async Task<IReadOnlyDictionary<string, string>> ModelsAsync(CancellationToken cancellationToken) =>
