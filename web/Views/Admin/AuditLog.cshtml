@@ -7,16 +7,17 @@
     var moreFilters = !string.IsNullOrWhiteSpace(filter.Category) || !string.IsNullOrWhiteSpace(filter.Source);
     var lineCount = Model.Days.Sum(day => day.Lines.Count);
 
-    // "Show 50 more" keeps the filters and asks for 50 more events.
+    // "Show 20 more" keeps the filters and asks for 20 more events (finding U22).
     var query = Context.Request.Query
         .Where(entry => entry.Key != "show")
         .Select(entry => $"{Uri.EscapeDataString(entry.Key)}={Uri.EscapeDataString(entry.Value.ToString())}")
-        .Append($"show={Model.Show + 50}");
+        .Append($"show={Model.Show + 20}");
     var moreHref = $"/admin/audit?{string.Join("&", query)}";
 }
 
 <main class="bp-page bp-admin-page bp-audit-log">
     <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/bp-lists.css" asp-append-version="true" />
     @await Html.PartialAsync("_AdminTabs", "audit")
 
     <svg width="0" height="0" class="position-absolute" aria-hidden="true" focusable="false">
@@ -120,21 +121,36 @@
             <p>@(lineCount == 0 ? "No events match these filters." : Model.HasMore ? $"The latest {lineCount} events" : $"{lineCount} event{(lineCount == 1 ? string.Empty : "s")}")</p>
         </div>
 
+        @* Finding U22: a fold per day. The newest is open, and after "Show 20 more" so are the days that got new events. *@
+        @{
+            var before = 0;
+            var dayNumber = 0;
+        }
         @foreach (var day in Model.Days)
         {
-            <h3 class="bp-auditlog-day">@day.Title</h3>
-            <div class="bp-auditlog-list">
-                @foreach (var line in day.Lines)
-                {
-                    @await Html.PartialAsync("_AuditLine", line, new ViewDataDictionary(ViewData) { ["Zone"] = Model.Zone })
-                }
-            </div>
+            var open = dayNumber == 0 || (Model.Show > 20 && before + day.Lines.Count > Model.Show - 20);
+            var total = dayNumber < Model.DayTotals.Count ? Model.DayTotals[dayNumber] : day.Lines.Count;
+            var more = Model.CutOff && dayNumber == Model.DayTotals.Count - 1 ? "+" : string.Empty;
+            var count = day.Lines.Count < total
+                ? $"{day.Lines.Count} of {total}{more} events"
+                : $"{total}{more} {(total == 1 && more.Length == 0 ? "event" : "events")}";
+            before += day.Lines.Count;
+            dayNumber++;
+            <details class="bp-auditlog-fold" open="@open">
+                <summary><h3 class="bp-auditlog-day">@day.Title</h3><span class="bp-auditlog-fold-count">@count</span></summary>
+                <div class="bp-auditlog-list">
+                    @foreach (var line in day.Lines)
+                    {
+                        @await Html.PartialAsync("_AuditLine", line, new ViewDataDictionary(ViewData) { ["Zone"] = Model.Zone })
+                    }
+                </div>
+            </details>
         }
 
         @if (Model.HasMore)
         {
             <div class="bp-auditlog-more-events">
-                <a class="bp-secondary-button" href="@moreHref">Show 50 more</a>
+                <a class="bp-secondary-button" href="@moreHref">Show 20 more</a>
             </div>
         }
     </section>

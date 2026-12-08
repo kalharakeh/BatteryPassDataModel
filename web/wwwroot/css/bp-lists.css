@@ -64,3 +64,12 @@
 /* Finding U18: the Battery IDs boxes, real IDs large and test IDs small under them. */
 .bp-ids-counts dd small { font-size: 0.75rem; font-weight: 600; color: var(--bp-muted); }
 .bp-ids-counts dd.bp-ids-test { font-size: 0.82rem; font-weight: 600; color: var(--bp-muted); }
+
+/* Finding U22: the audit log's days fold. */
+.bp-auditlog-fold { margin-top: 10px; border-top: 1px solid var(--bp-border); }
+.bp-auditlog-fold > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 10px 0; cursor: pointer; list-style: none; }
+.bp-auditlog-fold > summary::-webkit-details-marker { display: none; }
+.bp-auditlog-fold > summary::before { content: "\25B8"; color: var(--bp-muted); }
+.bp-auditlog-fold[open] > summary::before { content: "\25BE"; }
+.bp-auditlog-fold > summary .bp-auditlog-day { margin: 0; }
+.bp-auditlog-fold-count { color: var(--bp-muted); font-size: 0.86rem; }

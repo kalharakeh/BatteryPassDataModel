@@ -90,9 +90,10 @@ public class AdminController : Controller
                 others);
         }
 
-        // 50 events at a time; one more is read to know whether "Show 50 more" has anything to show.
-        const int PageSize = 50;
-        var shown = Math.Clamp(show ?? PageSize, PageSize, 1000);
+        // 20 events at a time (finding U22). The longest list is always read, so each day can say how many events it has.
+        const int PageSize = 20;
+        const int Longest = 1000;
+        var shown = Math.Clamp(show ?? PageSize, PageSize, Longest);
         var filter = new ApplicationAuditFilter(
             Search: q ?? string.Empty,
             EntityType: entityType ?? string.Empty,
@@ -101,14 +102,16 @@ public class AdminController : Controller
             Source: source ?? string.Empty,
             From: from ?? string.Empty,
             To: to ?? string.Empty,
-            Limit: shown + 1);
+            Limit: Longest);
         var events = await _applicationAuditService.ListApplicationAuditEventsAsync(filter, cancellationToken);
         var lines = await auditLines.DescribeAsync(events.Take(shown).ToArray(), cancellationToken);
         return View("AuditLog", new ApplicationAuditLogViewModel
         {
             Filter = filter,
-            Events = events,
+            Events = events.Take(shown).ToArray(),
             Days = AuditLines.ByDay(lines, auditLines.Zone, DateTimeOffset.UtcNow),
+            DayTotals = AuditLines.DayTotals(events, auditLines.Zone),
+            CutOff = events.Count >= Longest,
             Show = shown,
             HasMore = events.Count > shown,
             Zone = auditLines.Zone,

@@ -12,7 +12,7 @@ public sealed class AuditLogPageTests
     {
         Assert.Contains("@foreach (var day in Model.Days)", Page, StringComparison.Ordinal);
         Assert.Contains("_AuditLine", Page, StringComparison.Ordinal);
-        Assert.Contains("Show 50 more", Page, StringComparison.Ordinal);
+        Assert.Contains("Show 20 more", Page, StringComparison.Ordinal);
         Assert.Contains("bp-product-data.css", Page, StringComparison.Ordinal);
         Assert.Contains("AuditLines.ByDay", Controller, StringComparison.Ordinal);
     }

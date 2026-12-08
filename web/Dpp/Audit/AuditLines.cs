@@ -87,10 +87,28 @@ public sealed class AuditLines(DppStore store, DocumentStore documents, Attribut
         ArgumentNullException.ThrowIfNull(lines);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
         return lines
-            .GroupBy(line => line.When is { } when ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(when, zone).DateTime) : (DateOnly?)null)
+            .GroupBy(line => DayOf(line.When, zone))
             .Select(day => new AuditDay(DayTitle(day.Key, today), day.ToArray()))
             .ToArray();
     }
+
+    /// <summary>
+    /// How many events each day has (finding U22), in the order <see cref="ByDay"/> gives the days, so the first count is
+    /// the first day's.
+    /// </summary>
+    public static IReadOnlyList<int> DayTotals(IReadOnlyList<BsonDocument> events, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+        return events.GroupBy(auditEvent => DayOf(WhenOf(auditEvent), zone)).Select(day => day.Count()).ToArray();
+    }
+
+    private static DateTimeOffset? WhenOf(BsonDocument auditEvent) =>
+        DateTimeOffset.TryParse(BsonHelpers.GetString(auditEvent, "createdAt"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed)
+            ? parsed
+            : null;
+
+    private static DateOnly? DayOf(DateTimeOffset? time, TimeZoneInfo zone) =>
+        time is { } when ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(when, zone).DateTime) : null;
 
     private static string DayTitle(DateOnly? day, DateOnly today)
     {
@@ -117,9 +135,7 @@ public sealed class AuditLines(DppStore store, DocumentStore documents, Attribut
         var entityId = BsonHelpers.GetString(auditEvent, "entityId");
         var message = BsonHelpers.GetString(auditEvent, "message");
         var metadata = auditEvent.TryGetValue("metadata", out var value) && value.IsBsonDocument ? value.AsBsonDocument : new BsonDocument();
-        var when = DateTimeOffset.TryParse(BsonHelpers.GetString(auditEvent, "createdAt"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed)
-            ? parsed
-            : (DateTimeOffset?)null;
+        var when = WhenOf(auditEvent);
         var record = records.Find(entityType, entityId);
 
         var words = new List<AuditWord> { new(actor, Strong: true) };
