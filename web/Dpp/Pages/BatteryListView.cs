@@ -26,13 +26,48 @@ public sealed record BatteryListView(
     /// <summary>What an empty list says when nothing was searched.</summary>
     public string Empty { get; init; } = "No batteries to show.";
 
-    /// <summary>What the search finds by: a cluster only for readers who may see clusters (R6).</summary>
+    /// <summary>The page's filters and the rows of the page shown (finding U10).</summary>
+    public BatteryFiltering? Filtering { get; init; }
+
+    /// <summary>The rows drawn: the page shown, of the rows the filters keep.</summary>
+    public IReadOnlyList<BatteryRow> Shown => Filtering?.Page.Items ?? Rows;
+
     /// <summary>The cluster column's name: "Cluster" on the team's pages, "Customer" for a customer's people (decision 55, W07).</summary>
     public string ClusterWord { get; init; } = "Cluster";
 
-    public string Placeholder => ShowClusters ? $"Serial number, battery ID, passport ID or {ClusterWord.ToLowerInvariant()}" : "Serial number, battery ID or passport ID";
+    /// <summary>What the search finds by, short enough to stand beside the filters: a cluster only for readers who may see clusters (R6).</summary>
+    public string Placeholder => ShowClusters ? $"Serial number, ID or {ClusterWord.ToLowerInvariant()}" : "Serial number or ID";
 
     public bool Searched => !string.IsNullOrWhiteSpace(Query);
+
+    /// <summary>Whether a search or a filter is on.</summary>
+    public bool Narrowed => Searched || Filtering?.Picked == true;
+
+    /// <summary>The team's "?registry=missing" list, kept while filtering and paging.</summary>
+    public bool OnlyNotInTheRegistry { get; init; }
+
+    /// <summary>The list without search or filters.</summary>
+    public string ClearHref => ListPages.Href(Action, ("registry", OnlyNotInTheRegistry ? "missing" : null));
+
+    /// <summary>Another page of the same list, with the same search and filters.</summary>
+    public string PageHref(int page) => ListPages.Href(
+        Action,
+        ("registry", OnlyNotInTheRegistry ? "missing" : null),
+        ("q", Query),
+        ("status", Filtering?.Status),
+        ("cluster", Filtering?.Cluster),
+        ("model", Filtering?.Model),
+        ("page", page > 1 ? page.ToString(CultureInfo.InvariantCulture) : null));
+
+    /// <summary>The line above the list: "1–50 of 66 batteries", or "… that match".</summary>
+    public string CountLine
+    {
+        get
+        {
+            var page = Filtering?.Page ?? ListPages.Of(Rows, 1);
+            return $"{page.First}–{page.Last} of {Words.Count(page.Total, "battery", "batteries")}{(Narrowed ? " that match" : string.Empty)}";
+        }
+    }
 
     /// <summary>The version and its last update, short: "v2 · 3 Nov"; null for a draft.</summary>
     public static string? Updated(BatteryRow row)

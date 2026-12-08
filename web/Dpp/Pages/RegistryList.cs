@@ -7,6 +7,18 @@ namespace BatteryPassWeb.Dpp.Pages;
 /// <summary>The Registry: the published batteries a signed-in reader may open, and whether to show their clusters.</summary>
 public sealed record RegistryPage(IReadOnlyList<BatteryRow> Rows, string Query, bool ShowClusters, string Scope)
 {
+    /// <summary>The reader's batteries before the search, so a filter keeps its choices (finding U10).</summary>
+    public IReadOnlyList<BatteryRow> All { get; init; } = [];
+
+    /// <summary>The page's filters and the rows of the page shown (finding U10). <see cref="Rows"/> stays the whole list found.</summary>
+    public BatteryFiltering? Filtering { get; init; }
+
+    /// <summary>The page with the filters and the page of the address applied, after every rule about who sees what.</summary>
+    public RegistryPage Filtered(BatteryPick pick) => this with
+    {
+        Filtering = BatteryFilters.Apply(Rows, All, pick, teamStatuses: false, ShowClusters, Team ? "Cluster" : "Customer"),
+    };
+
     /// <summary>The clusters the signed-in user is admin of (step 4a); empty for everyone else, the team included.</summary>
     public IReadOnlySet<string> ManagedClusterIds { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 
@@ -98,12 +110,14 @@ public static class RegistryList
     public static RegistryPage Build(Reader reader, BatteriesPage batteries, ChangeSender? editor = null)
     {
         ArgumentNullException.ThrowIfNull(batteries);
+        BatteryRow[] Theirs(IReadOnlyList<BatteryRow> rows) => DemoScope.Lists(reader, rows, row => row.IsDemo).Where(row => MayList(reader, row)).ToArray(); // finding R03
         return new RegistryPage(
-            DemoScope.Lists(reader, batteries.Rows, row => row.IsDemo).Where(row => MayList(reader, row)).ToArray(), // finding R03
+            Theirs(batteries.Rows),
             batteries.Query,
             ShowsClusters(reader),
             Scope(reader))
         {
+            All = Theirs(batteries.All),
             Team = reader.Roles.Contains(ReaderRole.Team),
             // Case-blind, as the rights check (H1 round two): an old battery stored with capitals keeps its "Manage" link.
             ManagedClusterIds = editor is { Kind: SenderKind.ClusterAdmin } ? editor.ClusterIds.ToHashSet(StringComparer.OrdinalIgnoreCase) : new HashSet<string>(StringComparer.OrdinalIgnoreCase),

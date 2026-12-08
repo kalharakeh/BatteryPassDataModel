@@ -39,8 +39,13 @@ public sealed class BatteriesController(BatteryPages pages, DocumentService docu
 
     /// <param name="registry">"missing": only the published real batteries not recorded in the EU registry yet (finding R02).</param>
     [HttpGet("")]
-    public async Task<IActionResult> Batteries([FromQuery] string? q, CancellationToken cancellationToken, [FromQuery] string? registry = null) =>
-        View(await pages.TeamListAsync(q, cancellationToken, onlyNotInTheRegistry: registry == "missing")); // one row per battery (redesign R5), and the waiting changes (round two, A2)
+    public async Task<IActionResult> Batteries([FromQuery] string? q, CancellationToken cancellationToken, [FromQuery] string? registry = null,
+        [FromQuery] string? status = null, [FromQuery] string? cluster = null, [FromQuery] string? model = null, [FromQuery] int? page = null)
+    {
+        // One row per battery (redesign R5), and the waiting changes (round two, A2); then the filters and 50 a page (finding U10).
+        var list = await pages.TeamListAsync(q, cancellationToken, onlyNotInTheRegistry: registry == "missing");
+        return View(list with { Filtering = BatteryFilters.Apply(list.Rows, list.All, new BatteryPick(status, cluster, model, page), teamStatuses: true, showClusters: true, "Cluster") });
+    }
 
     /// <summary>
     /// The EU's registration file for the published real batteries not recorded in the EU registry yet (R4a, never a test

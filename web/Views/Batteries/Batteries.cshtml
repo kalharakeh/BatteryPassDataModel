@@ -75,6 +75,8 @@
         row => BatteryPages.BatteryHref(row.PackId), row => RowActions.For(row, BatteryPages.BatteryHref(row.PackId), team: true), _ => true)
     {
         CreateHref = "/admin/batteries/new",
+        Filtering = Model.Filtering,
+        OnlyNotInTheRegistry = Model.OnlyNotInTheRegistry,
         Empty = "No batteries yet. Use Create battery to add the first; it starts as a draft.",
     })
 </main>

@@ -2,33 +2,80 @@
 @model BatteryListView
 @* One battery list for the team's Batteries page and the Registry (redesign R7, the owner's choices 3 and 4): the same
    search, columns and row icons, every row on one line at 1280 px; cards on a phone. The battery ID is behind the copy
-   icon (copied in full) and on the serial number's hover; long text ends in "…", whole on hover. *@
+   icon (copied in full) and on the serial number's hover; long text ends in "…", whole on hover.
+   Finding U10: Status, Cluster (or Customer) and Model beside the search, each choice with its count, and 50 a page. *@
+<link rel="stylesheet" href="~/css/bp-lists.css" asp-append-version="true" />
 <section class="bp-console-toolbar bp-battery-list-tools mt-4">
-    <form method="get" action="@Model.Action" class="bp-batteries-search" role="search">
-        <label class="visually-hidden" for="battery-search">Search batteries</label>
-        <input id="battery-search" type="search" name="q" value="@Model.Query" placeholder="@Model.Placeholder" />
-        <button type="submit" class="bp-secondary-button">Search</button>
+    <form method="get" action="@Model.Action" class="bp-list-filters" role="search" data-list-filters>
+        @if (Model.OnlyNotInTheRegistry)
+        {
+            <input type="hidden" name="registry" value="missing" />
+        }
+        <span class="bp-list-filters-search">
+            <label class="visually-hidden" for="battery-search">Search batteries</label>
+            <input id="battery-search" type="search" name="q" value="@Model.Query" placeholder="@Model.Placeholder" />
+            <button type="submit" class="bp-secondary-button">Search</button>
+        </span>
+        @if (Model.Filtering is { } filtering && (Model.Rows.Count > 0 || Model.Narrowed))
+        {
+            <span class="bp-list-filters-picks">
+                <label class="bp-filter"><span>Status</span><span class="bp-select-shell">
+                    <select name="status">
+                        <option value="">All</option>
+                        @foreach (var choice in filtering.Statuses)
+                        {
+                            <option value="@choice.Value" selected="@(choice.Value == filtering.Status)">@choice.Words (@choice.Count)</option>
+                        }
+                    </select>
+                </span></label>
+                @if (filtering.Clusters.Count > 0)
+                {
+                    <label class="bp-filter is-cluster"><span>@Model.ClusterWord</span><span class="bp-select-shell">
+                        <select name="cluster">
+                            <option value="">All</option>
+                            @foreach (var choice in filtering.Clusters)
+                            {
+                                <option value="@choice.Value" selected="@(choice.Value == filtering.Cluster)">@choice.Words (@choice.Count)</option>
+                            }
+                        </select>
+                    </span></label>
+                }
+                @if (filtering.Models.Count > 0)
+                {
+                    <label class="bp-filter"><span>Model</span><span class="bp-select-shell">
+                        <select name="model">
+                            <option value="">All</option>
+                            @foreach (var choice in filtering.Models)
+                            {
+                                <option value="@choice.Value" selected="@(choice.Value == filtering.Model)">@choice.Words (@choice.Count)</option>
+                            }
+                        </select>
+                    </span></label>
+                }
+            </span>
+        }
     </form>
     @if (Model.CreateHref is { } create)
     {
         <a href="@create" class="bp-primary-button text-nowrap">Create battery</a>
     }
 </section>
+<script src="~/js/bp-list-filters.js" asp-append-version="true"></script>
 
 <section class="bp-card bp-table-card bp-batteries-card mt-3">
-    @if (Model.Rows.Count == 0)
+    @if (Model.Shown.Count == 0)
     {
-        <p class="bp-batteries-count">@(Model.Searched ? $"No battery matches “{Model.Query}”." : Model.Empty)@if (Model.Searched)
+        <p class="bp-batteries-count">@(!Model.Narrowed ? Model.Empty : Model.Searched ? $"No battery matches “{Model.Query}”." : "No battery matches these filters.")@if (Model.Narrowed)
             {
-                <text> <a href="@Model.Action">Show all</a></text>
+                <text> <a href="@Model.ClearHref">Clear filters</a></text>
             }</p>
     }
     else
     {
         <div class="bp-batteries-count-row">
-            <p class="bp-batteries-count">@(Model.Searched ? $"{Words.Count(Model.Rows.Count, "battery", "batteries")} match “{Model.Query}”." : $"{Words.Count(Model.Rows.Count, "battery", "batteries")}.")@if (Model.Searched)
+            <p class="bp-batteries-count">@Model.CountLine@if (Model.Narrowed)
                 {
-                    <text> <a href="@Model.Action">Show all</a></text>
+                    <text> · <a href="@Model.ClearHref">Clear filters</a></text>
                 }</p>
             @* On a phone the Status heading is hidden, so its explainer shows here (step 6c, the owner's choice). *@
             @await Html.PartialAsync("_StatusHelp")
@@ -50,7 +97,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var row in Model.Rows)
+                    @foreach (var row in Model.Shown)
                     {
                         <tr>
                             <td data-label="Serial number">
@@ -89,5 +136,9 @@
                 </tbody>
             </table>
         </div>
+        if (Model.Filtering is { } paged)
+        {
+            @await Html.PartialAsync("_Pager", new PagerView(paged.Page.Number, paged.Page.Pages, Model.PageHref))
+        }
     }
 </section>

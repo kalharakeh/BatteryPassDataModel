@@ -1,0 +1,36 @@
+@using BatteryPassWeb.Dpp.Pages
+@model PagerView
+@* The pager under a long list (finding U10): 50 a page; hidden while one page holds everything. *@
+@if (Model.Pages > 1)
+{
+    <nav class="bp-pager" aria-label="Pages">
+        <span class="bp-pager-size">@ListPages.Size per page</span>
+        @if (Model.Number > 1)
+        {
+            <a class="bp-pager-step" href="@Model.Href(Model.Number - 1)">Previous</a>
+        }
+        else
+        {
+            <span class="bp-pager-step is-off">Previous</span>
+        }
+        @foreach (var number in ListPages.Numbers(Model.Number, Model.Pages))
+        {
+            if (number is { } to)
+            {
+                <a class="bp-pager-number@(to == Model.Number ? " is-current" : null)" href="@Model.Href(to)" aria-current="@(to == Model.Number ? "page" : null)">@to</a>
+            }
+            else
+            {
+                <span class="bp-pager-gap">…</span>
+            }
+        }
+        @if (Model.Number < Model.Pages)
+        {
+            <a class="bp-pager-step" href="@Model.Href(Model.Number + 1)">Next</a>
+        }
+        else
+        {
+            <span class="bp-pager-step is-off">Next</span>
+        }
+    </nav>
+}

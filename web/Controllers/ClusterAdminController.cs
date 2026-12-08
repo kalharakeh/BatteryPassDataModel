@@ -54,7 +54,8 @@ public class ClusterAdminController : Controller
     /// lists them, inside the area's tabs. The team sees every published battery, as on its Registry.
     /// </summary>
     [HttpGet("batteries")]
-    public async Task<IActionResult> Batteries([FromQuery] string? q, [FromServices] BatteryPassWeb.Dpp.Access.DppReaders readers, [FromServices] BatteryPassWeb.Dpp.Pages.BatteryPages batteries, CancellationToken cancellationToken)
+    public async Task<IActionResult> Batteries([FromQuery] string? q, [FromServices] BatteryPassWeb.Dpp.Access.DppReaders readers, [FromServices] BatteryPassWeb.Dpp.Pages.BatteryPages batteries, CancellationToken cancellationToken,
+        [FromQuery] string? status = null, [FromQuery(Name = "cluster")] string? customer = null, [FromQuery] string? model = null, [FromQuery] int? page = null)
     {
         var reader = await readers.ForAsync(User, cancellationToken);
         var editor = await readers.EditorForAsync(User, cancellationToken);
@@ -70,7 +71,7 @@ public class ClusterAdminController : Controller
             .Select(cluster => BsonHelpers.GetString(cluster, "name"))
             .ToArray();
         ViewData["ClusterAdminScope"] = names.Length == 1 ? names[0] : null;
-        return View(BatteryPassWeb.Dpp.Pages.RegistryList.Build(reader, list, editor));
+        return View(BatteryPassWeb.Dpp.Pages.RegistryList.Build(reader, list, editor).Filtered(new BatteryPassWeb.Dpp.Pages.BatteryPick(status, customer, model, page))); // finding U10
     }
 
     /// <summary>The old "Managed passports" address leads to the Registry, which replaces it (decision 30).</summary>

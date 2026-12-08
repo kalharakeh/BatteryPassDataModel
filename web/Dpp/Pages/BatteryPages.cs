@@ -59,6 +59,12 @@ public sealed record BatteryRow(
 
 public sealed record BatteriesPage(IReadOnlyList<BatteryRow> Rows, string Query, int Total)
 {
+    /// <summary>The one-row-per-battery lists only: the batteries before the search, so a filter keeps its choices (finding U10).</summary>
+    public IReadOnlyList<BatteryRow> All { get; init; } = [];
+
+    /// <summary>The page's filters and the rows of the page shown (finding U10); null where a page doesn't filter.</summary>
+    public BatteryFiltering? Filtering { get; init; }
+
     /// <summary>The team's list only: published batteries whose saved changes their public passport doesn't show yet (round two, A2).</summary>
     public IReadOnlyList<BatteryRow> Waiting { get; init; } = [];
 
@@ -431,7 +437,7 @@ public sealed class BatteryPages(
         var byPack = rows.ToDictionary(row => row.PackId, StringComparer.Ordinal);
         var wanted = query?.Trim() ?? string.Empty;
         var shown = Sorted(batteries.Where(row => wanted.Length == 0 || Earlier(row, byPack).Prepend(row).Any(each => Matches(each, wanted, versions[each.PackId], matchClusters))));
-        return new BatteriesPage(shown, wanted, batteries.Count);
+        return new BatteriesPage(shown, wanted, batteries.Count) { All = Sorted(batteries) };
     }
 
     /// <summary>

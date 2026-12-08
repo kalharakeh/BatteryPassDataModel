@@ -50,8 +50,8 @@ public sealed class SharedBatteryListTests(MongoFixture mongo)
     {
         static BatteryListView List(bool clusters) => new("/registry", string.Empty, [], clusters, _ => string.Empty, _ => null!, _ => false);
 
-        Assert.Equal("Serial number, battery ID, passport ID or cluster", List(clusters: true).Placeholder);
-        Assert.Equal("Serial number, battery ID or passport ID", List(clusters: false).Placeholder); // R6: no cluster search for them
+        Assert.Equal("Serial number, ID or cluster", List(clusters: true).Placeholder);
+        Assert.Equal("Serial number or ID", List(clusters: false).Placeholder); // R6: no cluster search for them
     }
 
     [Fact]
