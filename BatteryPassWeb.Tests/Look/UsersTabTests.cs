@@ -89,7 +89,7 @@ public sealed class UsersTabTests
     {
         var page = Page;
 
-        Assert.Contains("[\"member\"] = \"Cluster member (sees only their clusters' batteries)\"", page, StringComparison.Ordinal);
+        Assert.Contains("[\"member\"] = \"Only their clusters' batteries\"", page, StringComparison.Ordinal);
         Assert.Contains("[\"admin\"] = \"Global admin (the team)\"", page, StringComparison.Ordinal);
         Assert.Contains("[\"clusterAdmin\"] = \"Cluster admin\"", page, StringComparison.Ordinal);
         Assert.Contains("[\"member\"] = \"User\"", page, StringComparison.Ordinal);

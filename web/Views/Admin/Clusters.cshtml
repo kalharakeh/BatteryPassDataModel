@@ -10,7 +10,7 @@
     // Access across the app, in sentence case; the first is the default for a new user.
     var globalAccessOptions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
-        ["member"] = "Cluster member (sees only their clusters' batteries)",
+        ["member"] = "Only their clusters' batteries",
         ["admin"] = "Global admin (the team)",
         ["notifiedBody"] = "Notified body",
         ["marketSurveillanceAuthority"] = "Market surveillance authority",
@@ -49,7 +49,7 @@
         "liRepair" => "Legitimate interest: repair",
         "liRecycling" => "Legitimate interest: recycling and training",
         "liTreatment" => "Legitimate interest: treatment",
-        _ => "Cluster member"
+        _ => "Only their clusters' batteries"
     };
     string ClusterName(string clusterId) => clustersById.TryGetValue(clusterId, out var cluster) ? cluster.Name : clusterId;
     string Count(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
@@ -447,6 +447,7 @@
                         </section>
                         <section class="bp-subcard">
                             <h3>Clusters</h3>
+                            <p class="text-secondary small">A user sees the cluster's batteries. A cluster admin also looks after them, its users and its API tokens.</p>
                             @if (memberships.Count == 0)
                             {
                                 <p class="text-secondary">Not in any cluster yet.</p>

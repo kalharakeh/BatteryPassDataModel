@@ -150,7 +150,7 @@ public sealed class AdminFeedbackFollowupTests
         Assert.Contains("TempData[\"ClusterCreateName\"]", adminController);
         Assert.Contains("TempData[\"ClusterCreateId\"]", adminController);
         Assert.Contains("Cluster ID already exists.", adminController);
-        Assert.Contains("[\"member\"] = \"Cluster member (sees only their clusters' batteries)\"", clusters);
+        Assert.Contains("[\"member\"] = \"Only their clusters' batteries\"", clusters);
         Assert.Contains("selected=\"@(option.Key.Equals(\"member\"", clusters);
         Assert.Contains("data-open-user", clusters);
         Assert.Contains("data-open-user", clusterUsers);

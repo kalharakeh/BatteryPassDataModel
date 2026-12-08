@@ -43,7 +43,7 @@ public sealed class AdminDenseConsoleLayoutTests
         Assert.Contains("Cluster ID already exists.", admin);
         Assert.Contains("Access", clusters);
         Assert.Contains("Global admin (the team)", clusters);
-        Assert.Contains("Cluster member (sees only", clusters);
+        Assert.Contains("Only their clusters' batteries", clusters);
         Assert.DoesNotContain("No global admin", clusters);
         Assert.Contains("bp-select-shell", clusters);
         Assert.Contains("bp-select-shell", clusterUsers);

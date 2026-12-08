@@ -13,7 +13,7 @@ public sealed class AdminTestFeedbackFixesTests
 
         Assert.Contains(">Access", adminUsers);
         Assert.Contains("Global admin", adminUsers);
-        Assert.Contains("Cluster member", adminUsers);
+        Assert.Contains("Only their clusters' batteries", adminUsers);
         Assert.Contains("Cluster admin", adminUsers);
         Assert.Contains("[\"member\"] = \"User\"", adminUsers);
         Assert.Contains("Notified body", adminUsers);

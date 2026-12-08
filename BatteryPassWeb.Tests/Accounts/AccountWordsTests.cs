@@ -25,14 +25,14 @@ public sealed class AccountWordsTests
     }
 
     [Fact]
-    public void AClusterUser_ShouldBeACustomerUserOnTheirOwnPages_AndAClusterMemberOnTheTeams()
+    public void AClusterUser_ShouldBeACustomerUserOnTheirOwnPages_AndNamedByWhatTheySeeOnTheTeams()
     {
         var member = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, AccessControlService.RoleNormalUser)], "test"));
 
         // Decision 55 (W07): "customer" on the pages customers see; "cluster" stays on the team's pages.
         Assert.Equal("Customer user", AccessControlService.DisplayRoleLabel(member));
         Assert.Equal("Customer user", AccessControlService.DisplayRoleLabel(AccessControlService.RoleNormalUser));
-        Assert.Contains("_ => \"Cluster member\"", Read("web", "Views", "Admin", "Clusters.cshtml"), StringComparison.Ordinal); // the team's list
+        Assert.Contains("_ => \"Only their clusters' batteries\"", Read("web", "Views", "Admin", "Clusters.cshtml"), StringComparison.Ordinal); // the team's list
     }
 
     [Fact]
