@@ -50,6 +50,7 @@ internal sealed class GuestRig(AccountRig accounts, MutableTimeProvider clock, s
         await store.InsertAsync(seed.Sources.Site);
         await store.InsertAsync(seed.Sources.Batch);
         await store.InsertAsync(seed.Sources.Operator);
+        await store.InsertAsync(seed.Sources.Version!);
         seed.Sources.Pack.ClusterId = "north";
         await store.InsertAsync(seed.Sources.Pack);
 
@@ -61,6 +62,7 @@ internal sealed class GuestRig(AccountRig accounts, MutableTimeProvider clock, s
             OperatorId = second.OperatorId,
             ClusterId = "north",
             Values = second.Values,
+            SoftwareVersionId = second.SoftwareVersionId,
         };
         other.Values["batterySerialNumber"] = Text("VPC8C05-6790");
         other.Values["uniqueProductIdentifier"] = Text("urn:test:battery-second");

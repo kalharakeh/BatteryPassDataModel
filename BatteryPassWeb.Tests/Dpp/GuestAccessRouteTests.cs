@@ -56,6 +56,7 @@ public sealed class GuestAccessRouteTests(MongoFixture mongo, ITestOutputHelper 
         await store.InsertAsync(seed.Sources.Site);
         await store.InsertAsync(seed.Sources.Batch);
         await store.InsertAsync(seed.Sources.Operator);
+        await store.InsertAsync(seed.Sources.Version!);
         await store.InsertAsync(seed.Sources.Pack);
         await using var app = Build(context);
         await app.StartAsync();
@@ -161,9 +162,10 @@ public sealed class GuestAccessRouteTests(MongoFixture mongo, ITestOutputHelper 
         await store.InsertAsync(seed.Sources.Site);
         await store.InsertAsync(seed.Sources.Batch);
         await store.InsertAsync(seed.Sources.Operator);
+        await store.InsertAsync(seed.Sources.Version!);
         await store.InsertAsync(seed.Sources.Pack);
         var second = DppTestSeed.Load().Sources.Pack;
-        var other = new BatteryPack { Id = "pack-not-named", BatchId = second.BatchId, OperatorId = second.OperatorId, Values = second.Values };
+        var other = new BatteryPack { Id = "pack-not-named", BatchId = second.BatchId, OperatorId = second.OperatorId, Values = second.Values, SoftwareVersionId = second.SoftwareVersionId };
         other.Values["batterySerialNumber"] = new BatteryPassWeb.Dpp.Values.AttributeValue { Value = System.Text.Json.Nodes.JsonValue.Create("VPC8C05-6791"), GeneratedAtUtc = DateTime.UtcNow, Source = "team" };
         other.Values["uniqueProductIdentifier"] = new BatteryPassWeb.Dpp.Values.AttributeValue { Value = System.Text.Json.Nodes.JsonValue.Create("urn:test:battery-not-named"), GeneratedAtUtc = DateTime.UtcNow, Source = "team" };
         await store.InsertAsync(other);
