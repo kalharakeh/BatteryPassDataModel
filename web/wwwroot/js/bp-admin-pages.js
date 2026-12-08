@@ -26,14 +26,20 @@
         });
     });
 
-    // The access choice in a user's row (package UC): the new password fields show only once access across the app is
-    // picked (the server asks for them then). Without JavaScript they stay in sight.
+    // The access choice (package UC). In a user's row the new password fields show only once access across the app is
+    // picked (the server asks for them then); without JavaScript they stay in sight. A long name that a phone's box
+    // cuts off is written out under it.
     document.querySelectorAll('[data-access-choice]').forEach((choice) => {
         const password = choice.closest('form')?.querySelector('[data-access-password]');
+        const full = choice.closest('label')?.querySelector('[data-access-full]');
         const show = () => {
             if (password) {
                 password.hidden = choice.value === 'member';
                 password.querySelectorAll('input').forEach((input) => { input.disabled = password.hidden; });
+            }
+            if (full) {
+                full.hidden = !choice.value.startsWith('li');
+                full.textContent = choice.options[choice.selectedIndex].text;
             }
         };
         choice.addEventListener('change', show);

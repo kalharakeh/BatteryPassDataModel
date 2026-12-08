@@ -122,3 +122,19 @@
     justify-self: start;
   }
 }
+
+/* The chosen access in full, for phone screens too narrow for the box. */
+.bp-access-full {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .bp-user-dialog input:not([type="checkbox"]) {
+    min-height: 44px;
+  }
+
+  .bp-access-full:not([hidden]) {
+    display: block;
+    font-weight: 400;
+  }
+}
