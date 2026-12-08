@@ -8,7 +8,7 @@ public sealed class ClusterCardLayoutTests
 {
     private static string Page => File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "Admin", "Clusters.cshtml"));
 
-    private static string Css => File.ReadAllText(DppTestFiles.RepoFile("web", "wwwroot", "css", "bp-user-forms.css"));
+    private static string Css => File.ReadAllText(DppTestFiles.RepoFile("web", "wwwroot", "css", "bp-user-forms.css")).ReplaceLineEndings("\n");
 
     [Fact]
     public void TheClusterCard_ShouldShareTheRowInFixedColumns_WhenTheScreenIsWide()

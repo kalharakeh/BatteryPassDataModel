@@ -10,7 +10,7 @@ public sealed class AddUserWindowLayoutTests
 
     private static string CustomerPage => File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "ClusterAdmin", "Users.cshtml"));
 
-    private static string Css => File.ReadAllText(DppTestFiles.RepoFile("web", "wwwroot", "css", "bp-user-forms.css"));
+    private static string Css => File.ReadAllText(DppTestFiles.RepoFile("web", "wwwroot", "css", "bp-user-forms.css")).ReplaceLineEndings("\n");
 
     [Fact]
     public void BothAddUserWindows_ShouldHaveBoxesAsTallAsTheDropDowns_OnAPhone()
