@@ -453,7 +453,7 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
             }
 
             var value = Find(passport, attribute);
-            var lines = ValueWords.Lines(forms.For(attribute), value);
+            var lines = EuHeaderLines(attribute, value) ?? ValueWords.Lines(forms.For(attribute), value);
             if (lines.Count == 0)
             {
                 continue;
@@ -470,6 +470,19 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
 
         return shown;
     }
+
+    /// <summary>
+    /// #1 and #3 in the EU format's values, as the EU view sends them (decision 125): the EU batteries data format's
+    /// release, and "item". Every version shows them so; the signed passport keeps its own #1 and #3. Null for every other
+    /// attribute, and for a version that has no #1 or #3.
+    /// </summary>
+    private static IReadOnlyList<ValueLine>? EuHeaderLines(AttributeDefinition attribute, JsonNode? value) =>
+        value is null ? null : attribute.Number switch
+        {
+            1 => [new ValueLine(null, BatteryPassWeb.Dpp.EuView.EuFormat.BatteriesFormatWords)],
+            3 => [new ValueLine(null, BatteryPassWeb.Dpp.EuView.EuFormat.Granularity)],
+            _ => null,
+        };
 
     /// <summary>
     /// The stored value's time and source, when the stored value is still the one shown. An archived version may show a

@@ -30,7 +30,7 @@ public static class EuFields
         // Core (core.schema.json), in the public view; the release addresses in every view.
         new("digitalProductPassportId", Pub, true, [5], "Passport ID", s => Text(s.Value(5)) is { } id ? JsonValue.Create(id) : null),
         new("uniqueProductIdentifier", Pub, true, [6], "Battery ID", s => Text(s.Value(6)) is { } id ? JsonValue.Create(id) : null),
-        new("granularity", Pub, true, [3], "Granularity", s => Code(s, 3, Text(s.Value(3), "dppGranularityValue"), new Dictionary<string, string> { ["item"] = "item" }, EuFormat.GranularityBase)),
+        new("granularity", Pub, true, [3], "Granularity", s => Code(s, 3, Text(s.Value(3), "dppGranularityValue"), new Dictionary<string, string> { [EuFormat.Granularity] = EuFormat.Granularity }, EuFormat.GranularityBase)),
         new("dppStatus", Pub, true, [2], "Passport status", s => Code(s, 2, Text(s.Value(2), "dppStatusValue"), EuFormat.DppStatuses, EuFormat.InstanceStatusBase)),
         new("lastUpdate", Pub, true, [4], "Last update", s => Text(s.Value(4)) is { } when ? JsonValue.Create(when) : null),
         new(ContentSpecificationIds, null, true, [], "Format version", _ => new JsonArray(EuFormat.ContentSpecificationIds.Select(id => (JsonNode)JsonValue.Create(id)!).ToArray())),

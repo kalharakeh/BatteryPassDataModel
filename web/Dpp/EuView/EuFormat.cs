@@ -17,6 +17,15 @@ public static class EuFormat
         Repository + "product/batteries/subgroup/ind/1.0.0",
     ];
 
+    /// <summary>
+    /// #1 on the passport pages (decision 125): the EU batteries data format's release the EU view follows, in words,
+    /// "EU batteries data format 1.0.0". The signed passport keeps its own #1, the data model it is made in.
+    /// </summary>
+    public static string BatteriesFormatWords { get; } = $"EU batteries data format {ContentSpecificationIds[1].Split('/')[^1]}";
+
+    /// <summary>#3 as the EU view sends it, the last part of the granularity's address (decision 125): one passport per battery.</summary>
+    public const string Granularity = "item";
+
     public const string UnitBase = Repository + "core/vocabs/measurement-unit#";
     public const string GranularityBase = Repository + "core/vocabs/granularity-level#";
     public const string InstanceStatusBase = Repository + "core/vocabs/instance-status#";
