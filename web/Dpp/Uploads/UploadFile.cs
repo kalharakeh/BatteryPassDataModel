@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using BatteryPassWeb.Dpp.Editing;
@@ -17,7 +16,7 @@ namespace BatteryPassWeb.Dpp.Uploads;
 /// <param name="Modules">The battery's module list, when the file has one (the battery system's export, decision 31).</param>
 /// <param name="Notes">What the file's adapter wants the sender to know, e.g. a value it couldn't read.</param>
 /// <param name="FillOnly">Keys that only fill a battery without a value, left out silently otherwise (the export's #17).</param>
-/// <param name="Status">A status change or repair the entry asks for (step 5d); null for values only.</param>
+/// <param name="Status">A status change the entry asks for (step 5d); null for values only.</param>
 /// <param name="RemainingCapacityAh">The measured remaining capacity, kept as app data for the fade suggestion (J-11).</param>
 /// <param name="Derived">
 /// Fill-only values the file doesn't state but its adapter worked out (the export's month as #17, package ME), with what to
@@ -42,10 +41,10 @@ public sealed record UploadEntry(
 public sealed record DerivedFill(string Used, string? Unused);
 
 /// <summary>
-/// A status change in an upload entry (design 8.2, decision 35 Q20): what happened, and for a repair its day
-/// (yyyy-MM-dd; the day of measuredAt when the file gives none) and what was repaired.
+/// A status change in an upload entry (design 8.2, decision 35 Q20): what happened. No repair since decision 135: an
+/// entry with <c>"reason": "repair"</c> is refused with <see cref="NativeUploadFormat.RepairIsNoStatus"/>.
 /// </summary>
-public sealed record UploadStatus(StatusEvent What, string? RepairDate = null, string? RepairDescription = null);
+public sealed record UploadStatus(StatusEvent What);
 
 /// <summary>A file read by its format's adapter: the format, its entries, or why it can't be read at all.</summary>
 public sealed record UploadDocument(string? Format, IReadOnlyList<UploadEntry> Entries, string? Problem = null)
@@ -73,6 +72,15 @@ public interface IUploadAdapter
 public sealed class NativeUploadFormat : IUploadAdapter
 {
     public const string Format = "dpp-v3-upload/1";
+
+    /// <summary>
+    /// Why an entry with <c>"reason": "repair"</c> is refused (decision 135): a repair isn't a status change, and the
+    /// regulation asks for no repair record.
+    /// </summary>
+    public const string RepairIsNoStatus = "a repair isn't a status change; leave reason out, and if a value changed, the team corrects it with \"Correct the values\" on the battery's page";
+
+    /// <summary>Why an entry with any other reason is refused: no reason is read since decision 135.</summary>
+    public const string NoReason = "an entry gives no reason; leave reason out";
 
     public bool Reads(JsonObject file) => file["format"] is JsonValue;
 
@@ -122,38 +130,21 @@ public sealed class NativeUploadFormat : IUploadAdapter
             measuredAt = parsed;
         }
 
-        var repair = Text(entry["reason"]) is { } reason
-            ? reason == "repair" ? true : (bool?)null
-            : false;
-        if (repair is null)
+        // Decision 135: a repair is no status change, so the file's reason is refused, "repair" with its own plain words.
+        if (entry["reason"] is { } reason)
         {
-            return Broken(number, namedAs, "the only reason an entry gives is \"repair\"");
+            return Broken(number, namedAs, string.Equals(Text(reason), "repair", StringComparison.OrdinalIgnoreCase) ? RepairIsNoStatus : NoReason);
         }
 
-        if ((entry["values"] is not JsonObject values || values.Count == 0) && repair != true)
+        if (entry["values"] is not JsonObject values || values.Count == 0)
         {
             return Broken(number, namedAs, "the entry has no values (\"values\": {...})");
         }
 
-        var given = (entry["values"] as JsonObject ?? new JsonObject()).ToDictionary(pair => pair.Key, pair => pair.Value?.DeepClone(), StringComparer.Ordinal);
+        var given = values.ToDictionary(pair => pair.Key, pair => pair.Value?.DeepClone(), StringComparer.Ordinal);
         UploadStatus? status = null;
         var named = given.Remove(StatusProperty, out var statusValue) ? StatusText(statusValue) : null;
-        if (repair == true)
-        {
-            if (named is not null)
-            {
-                return Broken(number, namedAs, "a repair sets the battery status itself; leave batteryStatus out");
-            }
-
-            var date = Text(entry["repairDate"]);
-            if (date is not null && !DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
-            {
-                return Broken(number, namedAs, "repairDate isn't a day, such as 2026-10-30");
-            }
-
-            status = new UploadStatus(StatusEvent.Repaired, date ?? measuredAt?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Text(entry["repairDescription"]));
-        }
-        else if (statusValue is not null)
+        if (statusValue is not null)
         {
             StatusEvent? what = named switch
             {
@@ -165,7 +156,7 @@ public sealed class NativeUploadFormat : IUploadAdapter
             };
             if (what is null)
             {
-                return Broken(number, namedAs, $"batteryStatus \"{named}\" can't be set by upload; it takes waste, re-used, remanufactured or repurposed, or a repair");
+                return Broken(number, namedAs, $"batteryStatus \"{named}\" can't be set by upload; it takes waste, re-used, remanufactured or repurposed");
             }
 
             status = new UploadStatus(what.Value);

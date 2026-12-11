@@ -2821,8 +2821,9 @@ main .bp-field-marker.is-published {
 }
 
 /* ==== Purchaser editing and lifecycle (step 4) =====================================================================
-   The few new pieces step 4 adds to bp-product-data.css: the battery status line, the repair history, the notices for
-   a passport that is no longer active, and the hand-over rows. Everything else is the app's existing classes. */
+   The few new pieces step 4 adds to bp-product-data.css: the battery status line, the notices for a passport that is
+   no longer active, and the hand-over rows. Everything else is the app's existing classes. (The repair history went
+   with decision 135.) */
 
 /* The battery status at the top of its card: the status in words, and since when. */
 .bp-battery-status {
@@ -2835,31 +2836,6 @@ main .bp-field-marker.is-published {
 .bp-battery-status strong {
   font-size: 1.15rem;
   font-weight: 650;
-}
-
-/* The repair history: one line per repair, newest first. */
-.bp-history {
-  list-style: none;
-  margin: 12px 0 0;
-  padding: 0;
-  border-top: 1px solid var(--bp-border);
-}
-
-.bp-history li {
-  display: grid;
-  grid-template-columns: 9rem minmax(0, 1fr);
-  gap: 2px 16px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--bp-border);
-}
-
-.bp-history time {
-  font-weight: 600;
-}
-
-.bp-history small {
-  grid-column: 2;
-  color: var(--bp-muted);
 }
 
 /* A passport that is no longer active, or a battery whose passport replaced another: one calm line on every page. */
@@ -2920,16 +2896,6 @@ main .bp-field-marker.is-published {
 
 .bp-suggest input {
   width: 9rem;
-}
-
-@media (max-width: 640px) {
-  .bp-history li {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .bp-history small {
-    grid-column: 1;
-  }
 }
 
 [data-theme="dark"] .bp-passport-notice {
@@ -3825,7 +3791,7 @@ main .bp-field-marker.is-published {
   color: #991b1b;
 }
 
-/* A status change or repair in the check (step 5d, mock-up B2's dashed line). */
+/* A status change in the check (step 5d, mock-up B2's dashed line). */
 .bp-upload-status {
   font-weight: 600;
 }

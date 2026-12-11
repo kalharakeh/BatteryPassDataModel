@@ -15,7 +15,11 @@ namespace BatteryPassWeb.Dpp.Editing;
 /// <summary>What happened to the battery, as the status window asks it (decision 34). 4c adds the three that lead to a new passport.</summary>
 public enum StatusEvent
 {
-    /// <summary>A repair (design 7.9): "re-used" for an original battery, otherwise the status stays (J-15).</summary>
+    /// <summary>
+    /// No longer accepted (decision 135): Regulation (EU) 2023/1542 has no repair status, and a plain repair is no status
+    /// change. Kept first so the other members keep their numbers; every way in refuses it with
+    /// <see cref="StatusChangeService.RepairIsNoStatus"/>. A value changed by a repair is corrected with "Correct the values".
+    /// </summary>
     Repaired,
 
     /// <summary>Waste (design 7.6): final; the passport stays active until the team marks it for deletion.</summary>
@@ -43,23 +47,21 @@ public enum StatusEvent
     WasteUndone,
 }
 
-/// <summary>One status change: what happened, the re-stated values, and for a repair its day (yyyy-MM-dd) and what was repaired.</summary>
+/// <summary>One status change: what happened, the re-stated values, and for an undone waste its reason.</summary>
 public sealed record StatusChange(
     StatusEvent What,
     IReadOnlyDictionary<string, JsonNode?> Restated,
-    string? RepairDate = null,
-    string? RepairDescription = null,
     string? Reason = null);
 
 /// <summary>The new version, or why nothing changed; <see cref="Keys"/> says which value was refused.</summary>
 public sealed record StatusChangeResult(bool Found, PassportVersion? Version, IReadOnlyList<KeyResult> Keys, string? Problem, string? NewStatus = null);
 
 /// <summary>
-/// The status change (design 7.4, 7.6 and 7.9; decisions 15, 19 and 34; step 4b). The team or the battery's cluster
+/// The status change (design 7.4 and 7.6; decisions 15, 19, 34 and 135; step 4b). The team or the battery's cluster
 /// admins say what happened; the app sets the battery status (#22) from it, saves it with the re-stated fades and
-/// lifetime through the save pipeline's status-change way in, adds a repair to the history, and publication makes the
-/// new version. All or nothing: a refused value, a missing repair detail or a passport that couldn't get a new version
-/// now leaves everything as it was.
+/// lifetime through the save pipeline's status-change way in, and publication makes the new version. A repair is no
+/// status change (decision 135) and is refused. All or nothing: a refused value or a passport that couldn't get a new
+/// version now leaves everything as it was.
 /// </summary>
 public sealed class StatusChangeService(
     DppStore store,
@@ -75,9 +77,12 @@ public sealed class StatusChangeService(
     public const string OnlyPublished = "only a published, active passport changes status";
     public const string WasteIsFinal = "the battery is waste, which is final";
     public const string ValuesRefused = "a re-stated value was refused or missing, so nothing was saved";
-    public const string RepairNeedsDate = "give the day of the repair";
-    public const string RepairNotInTheFuture = "the day of the repair can't be in the future";
-    public const string RepairNeedsDescription = "say what was repaired";
+
+    /// <summary>
+    /// Why "Repaired" is refused (decision 135): Regulation (EU) 2023/1542 knows no repair status (Annex XIII 4(c): original,
+    /// repurposed, re-used, remanufactured or waste), so a repair changes no status. A value it changed is corrected by the team.
+    /// </summary>
+    public const string RepairIsNoStatus = "a repair isn't a status change, so the status stays; if a value changed, the team corrects it with \"Correct the values\"";
     public const string OnlyTheTeamCorrects = "only the team corrects the values; ask the team";
     public const string OnlyTheTeamUndoesWaste = "only the team undoes waste; ask the team";
     public const string UndoNeedsReason = "say why the waste is undone";
@@ -125,11 +130,14 @@ public sealed class StatusChangeService(
 
     /// <summary>What happened that places the battery on the market again, with a new linked passport (design 7.5).</summary>
     public static bool LeadsToNewPassport(StatusEvent what) => what is StatusEvent.PlacedOnMarketAgain or StatusEvent.Remanufactured or StatusEvent.Repurposed;
-    public const string NoteNeedsText = "write the note first";
-    public const string NoBattery = "the battery was not found";
+
+    /// <summary>
+    /// The audit event of a note added to the old repair history (decision 34). No note is added since decision 135; the
+    /// name stays so that old audit lines still show in a cluster's history.
+    /// </summary>
     public const string NoteAddedEvent = "dpp.history-note-added";
 
-    /// <summary>The longest repair description kept, in characters.</summary>
+    /// <summary>The longest reason for an undone waste kept, in characters.</summary>
     public const int MaxDescription = 500;
 
     private const string StatusProperty = "batteryStatus";
@@ -150,8 +158,8 @@ public sealed class StatusChangeService(
     }
 
     /// <summary>
-    /// The battery status after what happened (design 7.4 and 7.9, J-15); null when it can't happen. Waste is final. A
-    /// repair makes an original battery "re-used" and leaves a re-used, remanufactured or repurposed one as it is.
+    /// The battery status after what happened (design 7.4); null when it can't happen. Waste is final. A repair is no
+    /// status change (decision 135): null.
     /// </summary>
     public static string? NewStatus(string current, StatusEvent what)
     {
@@ -168,7 +176,6 @@ public sealed class StatusChangeService(
 
         return what switch
         {
-            StatusEvent.Repaired => current == "original" ? "re-used" : current,
             StatusEvent.Waste => "waste",
             StatusEvent.PlacedOnMarketAgain => "re-used",
             StatusEvent.Remanufactured => "remanufactured",
@@ -232,6 +239,12 @@ public sealed class StatusChangeService(
             return Refused(unauthorised);
         }
 
+        // Decision 135: a repair is no status change, whatever the battery's status; nothing is saved.
+        if (change.What == StatusEvent.Repaired)
+        {
+            return Refused(RepairIsNoStatus);
+        }
+
         if (change.What == StatusEvent.Corrected && sender.Kind != SenderKind.Team)
         {
             return Refused(OnlyTheTeamCorrects);
@@ -281,36 +294,6 @@ public sealed class StatusChangeService(
         if ((before ?? NewStatus(from, change.What)) is not { } to)
         {
             return Refused($"a battery that is {from} can't become {change.What.ToString().ToLowerInvariant()}");
-        }
-
-        RepairEntry? repair = null;
-        if (change.What == StatusEvent.Repaired)
-        {
-            var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
-            if (!DateOnly.TryParseExact(change.RepairDate?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
-            {
-                return Refused(RepairNeedsDate);
-            }
-
-            if (day > today)
-            {
-                return Refused(RepairNotInTheFuture);
-            }
-
-            var description = change.RepairDescription?.Trim() ?? string.Empty;
-            if (description.Length == 0)
-            {
-                return Refused(RepairNeedsDescription);
-            }
-
-            repair = new RepairEntry
-            {
-                Date = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                Description = description.Length > MaxDescription ? description[..MaxDescription] : description,
-                RecordedBy = sender.Who,
-                RecordedAs = sender.Kind.ToString(),
-                RecordedAtUtc = clock.GetUtcNow().UtcDateTime,
-            };
         }
 
         // The team's correction may add a missing warranty (#19) once, e.g. after the model's answer became yes (R01).
@@ -396,11 +379,6 @@ public sealed class StatusChangeService(
             return new StatusChangeResult(true, null, saved.Keys, ValuesRefused);
         }
 
-        if (repair is not null)
-        {
-            await store.AddRepairAsync(packId, repair, cancellationToken);
-        }
-
         if (LeadsToNewPassport(change.What))
         {
             await store.SetSuccessionAsync(packId, new Succession { StatusBefore = from, Status = to, StartedAtUtc = clock.GetUtcNow().UtcDateTime }, cancellationToken);
@@ -415,12 +393,6 @@ public sealed class StatusChangeService(
             ["to"] = to,
             ["version"] = version?.Number ?? 0,
         };
-        if (repair is not null)
-        {
-            metadata["repairDate"] = repair.Date;
-            metadata["repair"] = repair.Description;
-        }
-
         if (change.What == StatusEvent.WasteUndone)
         {
             metadata["reason"] = undoReason;
@@ -441,7 +413,6 @@ public sealed class StatusChangeService(
             source,
             change.What switch
             {
-                StatusEvent.Repaired => $"Battery {serial} repaired: {repair!.Description} Status {to}.",
                 StatusEvent.Corrected => $"Battery {serial}: values corrected;{dateWords} status {to}.",
                 StatusEvent.WasteUndone => $"Battery {serial}: waste undone, back to {to}. {undoReason}",
                 _ => $"Battery {serial} is now {to}.",
@@ -454,65 +425,5 @@ public sealed class StatusChangeService(
 
         static StatusChangeResult Refused(string problem) => new(true, null, [], problem);
         static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text.Trim() : null;
-    }
-
-    /// <summary>
-    /// Adds a note marked "Correction" to the repair history (decision 34): entries are never changed or removed, so a
-    /// mistake is corrected with one of these. The team or the battery's cluster admins, on a published passport. The
-    /// history isn't passport data, so no version is made. Null when it was added; otherwise why not.
-    /// </summary>
-    public async Task<string?> AddNoteAsync(ChangeSender sender, string packId, string? text, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(sender);
-        if (await store.GetAsync<BatteryPack>(packId, cancellationToken) is not { } pack)
-        {
-            return NoBattery;
-        }
-
-        var mayAdd = await demo.ReachesAsync(sender, pack, cancellationToken) && (sender.Kind == SenderKind.Team // finding R03
-            || (sender.Kind == SenderKind.ClusterAdmin && pack.ClusterId is { } cluster && sender.ClusterIds.Contains(cluster)));
-        if (!mayAdd)
-        {
-            return NotYours;
-        }
-
-        if (await demo.WriteProblemAsync(sender, pack, cancellationToken) is { } unauthorised) // finding R20
-        {
-            return unauthorised;
-        }
-
-        if (await store.GetActiveVersionAsync(packId, cancellationToken) is null)
-        {
-            return await store.PassportStatusAsync(packId, cancellationToken) is { } status && DppStatuses.IsNoLongerActive(status) ? NoLongerActive(status) : OnlyPublished;
-        }
-
-        var note = text?.Trim() ?? string.Empty;
-        if (note.Length == 0)
-        {
-            return NoteNeedsText;
-        }
-
-        var now = clock.GetUtcNow().UtcDateTime;
-        var entry = new RepairEntry
-        {
-            Date = DateOnly.FromDateTime(now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            Description = note.Length > MaxDescription ? note[..MaxDescription] : note,
-            RecordedBy = sender.Who,
-            RecordedAs = sender.Kind.ToString(),
-            RecordedAtUtc = now,
-            IsCorrection = true,
-        };
-        await store.AddRepairAsync(packId, entry, cancellationToken);
-        await audit.AppendApplicationAuditEventAsync(
-            NoteAddedEvent,
-            sender.Who,
-            sender.Kind.ToString(),
-            "form",
-            $"Note added to the repair history of battery {pack.Values.GetValueOrDefault("batterySerialNumber")?.Value?.GetValue<string>() ?? packId}: {entry.Description}",
-            new BsonDocument { ["note"] = entry.Description },
-            entityType: "dpp-pack",
-            entityId: packId,
-            cancellationToken: cancellationToken);
-        return null;
     }
 }

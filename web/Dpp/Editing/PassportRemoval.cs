@@ -311,7 +311,7 @@ public sealed class PassportRemoval(DppStore store, DemoBoundary demo, DocumentS
         foreach (var packId in packIds)
         {
             await store.DeleteVersionsAsync(packId, none);
-            await store.ClearPackDataAsync(packId, none); // values, live values, modules, repairs, marks: the pack stays empty until last
+            await store.ClearPackDataAsync(packId, none); // values, live values, modules, old repair entries, marks: the pack stays empty until last
         }
 
         Step(newest, "versions");

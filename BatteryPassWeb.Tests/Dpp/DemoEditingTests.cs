@@ -26,14 +26,14 @@ public sealed class DemoEditingTests(MongoFixture mongo)
         var before = await rig.Store.GetLatestVersionNumberAsync(rig.PackId);
 
         var save = await rig.Pipeline.SaveAsync(DemoTeam, new ChangeSet(TargetKind.Pack, rig.PackId, new Dictionary<string, JsonNode?> { ["batteryMass"] = JsonNode.Parse("123") }, "api"));
-        var note = await StatusChangeTests.Service(rig).AddNoteAsync(DemoNorthAdmin, rig.PackId, "a note");
+        var status = await StatusChangeTests.Service(rig).ChangeAsync(DemoNorthAdmin, rig.PackId, new StatusChange(StatusEvent.Waste, await StatusChangeTests.CurrentAsync(rig)));
         var mark = await PassportMarkTests.Service(rig).MarkInvalidAsync(ChangeSender.MarketSurveillance("demo.msa@example.test") with { DemoOnly = true }, rig.PackId, "a reason");
         var publish = await rig.Publication.PublishAsync(DemoTeam, rig.PackId);
         var handOver = await HandOverTests.Service(rig).AskAsync(DemoNorthAdmin, rig.PackId, BatteryTesting.South, confirm: true);
 
         Assert.False(save.Saved);
         Assert.All(save.Keys, key => Assert.Equal(DemoScope.RealBattery, key.Message));
-        Assert.Equal(StatusChangeService.NotYours, note);
+        Assert.Equal(StatusChangeService.NotYours, status.Problem);
         Assert.Equal(DemoScope.RealBattery, mark);
         Assert.Equal(DemoScope.RealBattery, publish.Problem);
         Assert.Equal(HandOverService.NotYours, handOver.Problem);

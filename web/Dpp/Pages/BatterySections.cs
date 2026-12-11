@@ -49,12 +49,11 @@ public static class BatterySections
         _ => card,
     };
 
-    /// <summary>The status section's hint: the status, and how many repairs.</summary>
+    /// <summary>The status section's hint: the status (no repairs since decision 135).</summary>
     public static string StatusHint(StatusCardView status)
     {
         ArgumentNullException.ThrowIfNull(status);
-        var repairs = status.Repairs.Count(repair => !repair.IsCorrection);
-        return repairs == 0 ? status.StatusWords : $"{status.StatusWords} · {Words.Count(repairs, "repair")}";
+        return status.StatusWords;
     }
 
     /// <summary>The live values section's hint: when the last one was measured, or that none was yet.</summary>

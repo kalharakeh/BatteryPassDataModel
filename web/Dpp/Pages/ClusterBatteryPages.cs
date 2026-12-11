@@ -74,7 +74,7 @@ public sealed record ClusterBatteryPage(
             var sections = new List<BatterySection> { new(BatterySections.Overview, "Overview", "overview", HandOver.Waiting is null ? null : "A hand-over is waiting") };
             if (Status is { } status)
             {
-                sections.Add(new("status", "Status & repairs", "swap", BatterySections.StatusHint(status)));
+                sections.Add(new("status", "Status", "swap", BatterySections.StatusHint(status)));
             }
 
             sections.Add(new("live", "Live values", "live", BatterySections.LiveHint(Pack, Live)));
@@ -206,12 +206,6 @@ public sealed class ClusterBatteryPages(
             ? WrittenAuthorisation.Missing
             : null;
 
-    /// <summary>Adds a note to the history as the cluster admin (decision 34); null when the sender may not manage the battery.</summary>
-    public async Task<(string? Done, string? Problem)?> AddHistoryNoteAsync(ChangeSender sender, string packId, string? note, CancellationToken cancellationToken = default) =>
-        await ManagedAsync(sender, packId, cancellationToken) is { } pack
-            ? await status.AddNoteAsync(sender, pack.Id, note, cancellationToken)
-            : null;
-
     /// <summary>Another operator's details or link, as the cluster admin (design 7.5); null when the sender may not manage the battery.</summary>
     public async Task<(string? Done, string? Problem)?> OtherOperatorAsync(ChangeSender sender, string packId, OtherOperator details, bool link, CancellationToken cancellationToken = default) =>
         await ManagedAsync(sender, packId, cancellationToken) is { } pack
@@ -227,11 +221,9 @@ public sealed class ClusterBatteryPages(
         string packId,
         string? what,
         Func<string, string?> field,
-        string? repairDate,
-        string? repairDescription,
         CancellationToken cancellationToken = default) =>
         await ManagedAsync(sender, packId, cancellationToken) is { } pack
-            ? await status.ChangeAsync(sender, pack.Id, what, field, repairDate, repairDescription, cancellationToken)
+            ? await status.ChangeAsync(sender, pack.Id, what, field, cancellationToken)
             : null;
 
     /// <summary>Saves the live values typed on the page, as the cluster admin; null when the sender may not manage the battery.</summary>

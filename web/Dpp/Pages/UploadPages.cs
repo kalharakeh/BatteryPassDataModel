@@ -202,20 +202,19 @@ public sealed class UploadPages(UploadService uploads, AttributeForms forms, Att
     /// <summary>
     /// Why a checked file can't be saved for this battery, said plainly (decision 69): what the file asks for, why it can't
     /// be done now, and what to do. <paramref name="problem"/> is the check's reason (null when nothing would change);
-    /// <paramref name="asked"/> the status change or repair the file asks for, if any.
+    /// <paramref name="asked"/> the status change the file asks for, if any.
     /// </summary>
     public static string RefusalWords(string? problem, UploadStatus? asked)
     {
         var what = asked?.What switch
         {
-            StatusEvent.Repaired => "a repair",
             StatusEvent.Waste => "the status waste",
             StatusEvent.PlacedOnMarketAgain => "the status re-used",
             StatusEvent.Remanufactured => "the status remanufactured",
             StatusEvent.Repurposed => "the status repurposed",
             _ => "a status change",
         };
-        var takeOut = $"take the {(asked?.What == StatusEvent.Repaired ? "repair" : "status change")} out of the file to save its readings.";
+        var takeOut = "take the status change out of the file to save its readings.";
         var asks = $"This file asks for {what}, and a file is saved whole or not at all. ";
         if (problem is null)
         {
@@ -238,9 +237,6 @@ public sealed class UploadPages(UploadService uploads, AttributeForms forms, Att
             StatusChangeService.WaitingForSuccessor => $"{asks}This battery is waiting for its new passport, so its status doesn't change now. Publish or cancel the new passport on the battery's page first, or {takeOut}",
             StatusChangeService.WasteIsFinal => $"{asks}This battery is waste, which is final. {Upper(takeOut)}",
             StatusChangeService.ValuesRefused => $"{asks}A value the status change states again was refused or is missing; the table marks it. Correct it in the file and check it again, or {takeOut}",
-            StatusChangeService.RepairNeedsDescription => $"{asks}The repair doesn't say what was repaired. Add repairDescription to the file and check it again, or {takeOut}",
-            StatusChangeService.RepairNeedsDate => $"{asks}The repair has no day. Add repairDate to the file and check it again, or {takeOut}",
-            StatusChangeService.RepairNotInTheFuture => $"{asks}The repair's day lies in the future. Correct repairDate in the file and check it again, or {takeOut}",
             StatusChangeService.NotYours => $"{asks}Only the team and the battery's customer admins change its status. Ask the team, or {takeOut}",
             UploadService.NotYours => "This battery belongs to another customer, so nothing from this file can be saved for it. Check that the file is for the right battery.", // the API keeps its own word (review 1, point 3)
             UploadService.NamedTwice => "The file names this battery more than once, so none of its entries is used. Keep one entry for this battery and check the file again.",
@@ -254,7 +250,7 @@ public sealed class UploadPages(UploadService uploads, AttributeForms forms, Att
 
     private static string Upper(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 
-    /// <summary>The status change or repair a kept file asks for (the app's upload format only); null when none or unreadable.</summary>
+    /// <summary>The status change a kept file asks for (the app's upload format only); null when none or unreadable.</summary>
     private static UploadStatus? AskedStatus(string json)
     {
         try

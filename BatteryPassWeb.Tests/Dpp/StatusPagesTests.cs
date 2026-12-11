@@ -12,7 +12,7 @@ using Microsoft.Extensions.Primitives;
 
 namespace BatteryPassWeb.Tests.Dpp;
 
-/// <summary>The battery status card and its window on both battery pages, and the repair history on the detail page (step 4b).</summary>
+/// <summary>The battery status card and its window on both battery pages (step 4b); no repair history since decision 135.</summary>
 [Collection(MongoCollection.Name)]
 public sealed class StatusPagesTests(MongoFixture mongo)
 {
@@ -28,16 +28,14 @@ public sealed class StatusPagesTests(MongoFixture mongo)
         Assert.Equal("original", card.Status);
         Assert.Equal("Original", card.StatusWords);
         Assert.True(card.CanChange);
-        Assert.Empty(card.Repairs);
         Assert.Equal(200m, card.RatedCapacityAh);
         Assert.Equal($"{BatteryPages.BatteryHref(rig.PackId)}/status", card.Restated.SaveAction);
         var fields = card.Restated.Sections.SelectMany(section => section.Fields).ToArray();
         Assert.Equal([17, 59, 69, 74, 79, 81], fields.Select(field => field.Attribute.Number)); // #17: the team's correction (package MD)
         Assert.Equal("4", fields[1].Text(BatteryTesting.Field("capacityFade"))); // the battery's own value
         Assert.Equal("12", fields[5].Text(BatteryTesting.Field("expectedLifetimeInCalendarYears"))); // the model's, until re-stated
-        Assert.Equal([StatusEvent.Repaired, StatusEvent.PlacedOnMarketAgain, StatusEvent.Remanufactured, StatusEvent.Repurposed, StatusEvent.Waste, StatusEvent.Corrected], card.Choices.Select(choice => choice.What));
-        Assert.True(card.MayAddNote);
-        Assert.Equal($"{BatteryPages.BatteryHref(rig.PackId)}/status/note", card.NoteAction);
+        Assert.Equal([StatusEvent.PlacedOnMarketAgain, StatusEvent.Remanufactured, StatusEvent.Repurposed, StatusEvent.Waste, StatusEvent.Corrected], card.Choices.Select(choice => choice.What));
+        Assert.Contains("after a repair", card.Choices.Single(choice => choice.What == StatusEvent.Corrected).Help, StringComparison.Ordinal); // decision 135
     }
 
     [Fact]
@@ -47,8 +45,7 @@ public sealed class StatusPagesTests(MongoFixture mongo)
 
         var card = (await ClusterBatteryPagesTests.Pages(rig).BatteryAsync(ChangeSender.ClusterAdmin(NorthAdmin, BatteryTesting.North), rig.PackId))!.Status!;
 
-        Assert.Equal([StatusEvent.Repaired, StatusEvent.PlacedOnMarketAgain, StatusEvent.Remanufactured, StatusEvent.Repurposed, StatusEvent.Waste], card.Choices.Select(choice => choice.What));
-        Assert.True(card.MayAddNote);
+        Assert.Equal([StatusEvent.PlacedOnMarketAgain, StatusEvent.Remanufactured, StatusEvent.Repurposed, StatusEvent.Waste], card.Choices.Select(choice => choice.What));
     }
 
     [Fact]
@@ -66,7 +63,6 @@ public sealed class StatusPagesTests(MongoFixture mongo)
         Assert.True(wasteCard.CanChange); // the team may still correct the values
         Assert.Equal([StatusEvent.Corrected, StatusEvent.WasteUndone], wasteCard.Choices.Select(choice => choice.What)); // R10: the team may undo a waste
         Assert.Equal("Waste", wasteCard.StatusWords);
-        Assert.False(draftCard.MayAddNote);
     }
 
     [Fact]
@@ -75,16 +71,13 @@ public sealed class StatusPagesTests(MongoFixture mongo)
         var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
         var form = await WindowAsync(rig, ("capacityFade", "7")); // whole percent, as the schema says
 
-        var result = (await StatusChangeTests.Pages(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, "Repaired", PageTesting.Field(form), "2026-10-20", "Module 4 replaced."))!;
+        var result = (await StatusChangeTests.Pages(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, "PlacedOnMarketAgain", PageTesting.Field(form)))!;
 
         Assert.Null(result.Problem);
         Assert.Equal("re-used", result.NewStatus);
         Assert.Equal(("Saved: the battery is re-used. Version 2 of the passport is published.", (string?)null), StatusChangeTests.Pages(rig).Message(result, versionBefore: 1));
         var pack = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!;
         Assert.Equal(7, pack.Values["capacityFade"].Value!["percentageValue"]!.GetValue<int>());
-        var card = (await BatteryTesting.Pages(rig).BatteryAsync(rig.PackId))!.Status!;
-        Assert.True(card.AfterRepair);
-        Assert.Equal("Module 4 replaced.", Assert.Single(card.Repairs).Description);
     }
 
     [Fact]
@@ -92,8 +85,8 @@ public sealed class StatusPagesTests(MongoFixture mongo)
     {
         var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
 
-        var none = (await StatusChangeTests.Pages(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, "Lost", PageTesting.Field(await WindowAsync(rig)), null, null))!;
-        var empty = (await StatusChangeTests.Pages(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, "Waste", PageTesting.Field(await WindowAsync(rig, ("capacityFade", ""))), null, null))!;
+        var none = (await StatusChangeTests.Pages(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, "Lost", PageTesting.Field(await WindowAsync(rig))))!;
+        var empty = (await StatusChangeTests.Pages(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, "Waste", PageTesting.Field(await WindowAsync(rig, ("capacityFade", "")))))!;
 
         Assert.Equal((null, "Nothing was changed: choose what happened."), StatusChangeTests.Pages(rig).Message(none, 1));
         var (_, problem) = StatusChangeTests.Pages(rig).Message(empty, 1);
@@ -106,7 +99,7 @@ public sealed class StatusPagesTests(MongoFixture mongo)
         var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
         var controller = BatteriesControllerTests.Controller(rig, await WindowAsync(rig));
 
-        var redirect = Assert.IsType<RedirectResult>(await controller.ChangeStatus(rig.PackId, "Waste", null, null, CancellationToken.None));
+        var redirect = Assert.IsType<RedirectResult>(await controller.ChangeStatus(rig.PackId, "Waste", CancellationToken.None));
 
         Assert.Equal($"{BatteryPages.BatteryHref(rig.PackId)}#status", redirect.Url);
         Assert.Equal("status", controller.TempData[BatteriesController.CardKey]);
@@ -122,51 +115,13 @@ public sealed class StatusPagesTests(MongoFixture mongo)
         await clusters.UpsertClusterMembershipAsync("south-admin@example.com", BatteryTesting.South, "clusterAdmin");
         var form = await WindowAsync(rig);
 
-        var other = await ClusterController(rig, "south-admin@example.com", form).ChangeStatus(rig.PackId, "Repaired", "2026-10-20", "Fan replaced.", CancellationToken.None);
+        var other = await ClusterController(rig, "south-admin@example.com", form).ChangeStatus(rig.PackId, "PlacedOnMarketAgain", CancellationToken.None);
         var own = ClusterController(rig, NorthAdmin, form);
-        var redirect = Assert.IsType<RedirectResult>(await own.ChangeStatus(rig.PackId, "Repaired", "2026-10-20", "Fan replaced.", CancellationToken.None));
+        var redirect = Assert.IsType<RedirectResult>(await own.ChangeStatus(rig.PackId, "PlacedOnMarketAgain", CancellationToken.None));
 
         Assert.IsType<NotFoundResult>(other);
         Assert.Equal($"{ClusterBatteryPages.BatteryHref(rig.PackId)}#status", redirect.Url);
         Assert.Equal("Saved: the battery is re-used. Version 2 of the passport is published.", own.TempData[BatteriesController.CardStatusKey]);
-        var repair = Assert.Single((await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Repairs);
-        Assert.Equal(NorthAdmin, repair.RecordedBy);
-        Assert.Equal(nameof(SenderKind.ClusterAdmin), repair.RecordedAs);
-    }
-
-    [Fact]
-    public async Task BothPages_ShouldAddANoteAndOpenAtTheCard()
-    {
-        var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
-        await new ClusterRepository(rig.Context).UpsertClusterMembershipAsync(NorthAdmin, BatteryTesting.North, "clusterAdmin");
-        var team = BatteriesControllerTests.Controller(rig, new Dictionary<string, string>());
-        var admin = ClusterController(rig, NorthAdmin, new Dictionary<string, string>());
-
-        var byTeam = Assert.IsType<RedirectResult>(await team.AddHistoryNote(rig.PackId, "Checked again: the seal holds.", CancellationToken.None));
-        var empty = Assert.IsType<RedirectResult>(await admin.AddHistoryNote(rig.PackId, " ", CancellationToken.None));
-
-        Assert.Equal($"{BatteryPages.BatteryHref(rig.PackId)}#status", byTeam.Url);
-        Assert.Equal("Note added to the history.", team.TempData[BatteriesController.CardStatusKey]);
-        Assert.Equal($"{ClusterBatteryPages.BatteryHref(rig.PackId)}#status", empty.Url);
-        Assert.Equal($"The note wasn't added: {StatusChangeService.NoteNeedsText}.", admin.TempData[BatteriesController.CardErrorKey]);
-        Assert.True(Assert.Single((await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Repairs).IsCorrection);
-    }
-
-    [Theory]
-    [InlineData(ReaderRole.ClusterUser, true)]
-    [InlineData(ReaderRole.MarketSurveillance, true)]
-    [InlineData(ReaderRole.Team, true)]
-    [InlineData(ReaderRole.Commission, false)]
-    [InlineData(ReaderRole.LiRepair, true)] // at the end of their Shared tab (decision 121)
-    public async Task TheDetailPage_ShouldShowTheRepairHistoryToThoseWhoSeeTheStatus(ReaderRole role, bool sees)
-    {
-        var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
-        await StatusChangeTests.Pages(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, "Repaired", PageTesting.Field(await WindowAsync(rig)), "2026-10-20", "Fan replaced.");
-        var reader = role == ReaderRole.ClusterUser ? Reader.With("user", role, BatteryTesting.North) : Reader.With("reader", role);
-
-        var page = (await PassportPagesTests.Pages(rig).DetailAsync(reader, PassportPagesTests.Identifier(rig)))!;
-
-        Assert.Equal(sees, page.Repairs is { Count: 1 });
     }
 
     [Fact]
@@ -182,15 +137,14 @@ public sealed class StatusPagesTests(MongoFixture mongo)
             Assert.Contains("~/Views/Batteries/_StatusCard.cshtml\", status", page, StringComparison.Ordinal);
             Assert.Contains("~/js/bp-status-change.js", page, StringComparison.Ordinal);
         });
-        Assert.Contains("Model.Repairs is { } repairs", tabs, StringComparison.Ordinal);
-        Assert.Contains("repair.IsCorrection", tabs, StringComparison.Ordinal);
-        Assert.Contains("repair.IsCorrection", File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "Batteries", "_StatusCard.cshtml")), StringComparison.Ordinal);
+        Assert.DoesNotContain("Repairs", tabs, StringComparison.Ordinal); // decision 135: no repair history
+        Assert.DoesNotContain("Repairs", File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "Batteries", "_StatusCard.cshtml")), StringComparison.Ordinal);
         Assert.Contains("Purchaser editing and lifecycle (step 4)", css, StringComparison.Ordinal);
-        Assert.Contains(".bp-history", css, StringComparison.Ordinal);
+        Assert.DoesNotContain(".bp-history ", css, StringComparison.Ordinal);
     }
 
     /// <summary>The status window as it opens, with the given fields typed over.</summary>
-    private static async Task<Dictionary<string, string>> WindowAsync(PublicationRig rig, params (string Property, string Text)[] typed)
+    internal static async Task<Dictionary<string, string>> WindowAsync(PublicationRig rig, params (string Property, string Text)[] typed)
     {
         var card = (await BatteryTesting.Pages(rig).BatteryAsync(rig.PackId))!.Status!;
         var form = card.Restated.Sections.SelectMany(section => section.Fields)
@@ -204,7 +158,7 @@ public sealed class StatusPagesTests(MongoFixture mongo)
         return form;
     }
 
-    private static ClusterBatteriesController ClusterController(PublicationRig rig, string email, IReadOnlyDictionary<string, string> form)
+    internal static ClusterBatteriesController ClusterController(PublicationRig rig, string email, IReadOnlyDictionary<string, string> form)
     {
         var http = new DefaultHttpContext
         {

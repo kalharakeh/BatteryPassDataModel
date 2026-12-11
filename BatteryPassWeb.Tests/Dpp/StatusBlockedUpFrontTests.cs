@@ -15,16 +15,16 @@ public sealed class StatusBlockedUpFrontTests(MongoFixture mongo)
     private const string ModelId = "model-test";
 
     [Fact]
-    public async Task AnUnansweredModel_ShouldCloseTheStatusWindowForTheTeamAndTheClusterAdmin_AndKeepNotes()
+    public async Task AnUnansweredModel_ShouldCloseTheStatusWindowForTheTeamAndTheClusterAdmin()
     {
         var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
         await rig.Store.SetModelAnswersAsync(ModelId, null, null, null);
 
         var (team, admin) = await CardsAsync(rig);
 
-        Assert.Equal((false, true), (team.CanChange, team.MayAddNote));
+        Assert.False(team.CanChange);
         Assert.Equal("No status change can be made now: the passport can't get a new version until this is filled in: the answers to its model's three questions.", team.WhyNot);
-        Assert.Equal((false, true), (admin.CanChange, admin.MayAddNote));
+        Assert.False(admin.CanChange);
         Assert.Equal("No status change can be made now: the passport can't get a new version until the Scania team adds the answers to its model's three questions. Ask the Scania team.", admin.WhyNot);
     }
 

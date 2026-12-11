@@ -57,14 +57,14 @@ public sealed class DemoSeedTests(MongoFixture mongo)
         await rig.Demo.SeedAsync(DemoRig.Who);
 
         var versions = await rig.All(DppStore.Versions);
-        Assert.Equal(12, versions.Count); // C7M-0001: 3 (a new version, then its repair); C13M-0001: 2 (repurposed), its new passport 2 (remanufactured) and its third 1 (R6); CORE-0003: 2 (waste); CORE-0001 and C7M-0003: 1
+        Assert.Equal(11, versions.Count); // C7M-0001: 2 (a new version; no repair since decision 135); C13M-0001: 2 (repurposed), its new passport 2 (remanufactured) and its third 1 (R6); CORE-0003: 2 (waste); CORE-0001 and C7M-0003: 1
         Assert.Equal(3, versions.Count(version => version["DppStatus"].AsString == "active")); // C13M-0001's old passport is inactive, C7M-0003's invalid, CORE-0003's marked for deletion
         Assert.Equal(1, versions.Count(version => version["DppStatus"].AsString == "invalid"));
         Assert.Equal(1, versions.Count(version => version["DppStatus"].AsString == "marked-for-deletion"));
         Assert.Equal(2, versions.Count(version => version["DppStatus"].AsString == "inactive")); // C13M-0001's first two passports (R6: a chain of three)
         Assert.All(versions, version => Assert.True(version.Contains("Proof")));
         var firstPack = (await rig.All(DppStore.Packs, Eq("Values.batterySerialNumber.Value", "DEMO-C7M-0001"))).Single()["_id"].AsString;
-        Assert.Equal([1, 2, 3], versions.Where(version => version["PackId"] == firstPack).Select(version => version["Number"].ToInt32()).Order());
+        Assert.Equal([1, 2], versions.Where(version => version["PackId"] == firstPack).Select(version => version["Number"].ToInt32()).Order());
         Assert.All(await rig.All(DppStore.Packs), pack => Assert.StartsWith("urn:x-battery-pass:TEST-", pack["Values"]["uniqueProductIdentifier"]["Value"].AsString, StringComparison.Ordinal));
     }
 
@@ -75,14 +75,13 @@ public sealed class DemoSeedTests(MongoFixture mongo)
 
         await rig.Demo.SeedAsync(DemoRig.Who);
 
-        var repaired = (await rig.All(DppStore.Packs, Eq("Values.batterySerialNumber.Value", "DEMO-C7M-0001"))).Single();
+        var original = (await rig.All(DppStore.Packs, Eq("Values.batterySerialNumber.Value", "DEMO-C7M-0001"))).Single();
         var waste = (await rig.All(DppStore.Packs, Eq("Values.batterySerialNumber.Value", "DEMO-CORE-0003"))).Single();
-        Assert.Equal("re-used", repaired["Values"]["batteryStatus"]["Value"]["batteryStatusValues"].AsString);
-        Assert.Equal("Module 4 replaced after a coolant leak.", repaired["Repairs"].AsBsonArray.Single()["Description"].AsString);
-        Assert.Equal(6, repaired["Values"]["capacityFade"]["Value"]["percentageValue"].ToInt32());
+        Assert.Equal("original", original["Values"]["batteryStatus"]["Value"]["batteryStatusValues"].AsString); // no repair since decision 135
+        Assert.Empty(original["Repairs"].AsBsonArray);
         Assert.Equal("waste", waste["Values"]["batteryStatus"]["Value"]["batteryStatusValues"].AsString);
         Assert.Empty(waste["Repairs"].AsBsonArray);
-        Assert.Equal(4, await rig.Count("applicationAuditEvents", Eq("eventType", BatteryPassWeb.Dpp.Editing.StatusChangeService.ChangedEvent))); // R6: C13M-0001's second passport is remanufactured too
+        Assert.Equal(3, await rig.Count("applicationAuditEvents", Eq("eventType", BatteryPassWeb.Dpp.Editing.StatusChangeService.ChangedEvent))); // R6: C13M-0001's second passport is remanufactured too
         var repurposed = (await rig.All(DppStore.Packs, Eq("Values.batterySerialNumber.Value", "DEMO-C13M-0001"))).ToList();
         Assert.Equal(3, repurposed.Count); // the old battery and its two newer passports, same serial number (R6: a chain of three)
         var first = repurposed.Single(pack => !pack.Contains("SuccessorOf") || pack["SuccessorOf"].IsBsonNull);

@@ -128,10 +128,10 @@ public sealed class ClusterBatteriesController(ClusterBatteryPages pages, DppRea
         return Redirect($"{ClusterBatteryPages.BatteryHref(packId)}#accidents");
     }
 
-    /// <summary>The "Change status" window (design 7.4, step 4b), as the battery's cluster admin.</summary>
+    /// <summary>The "Change status" window (design 7.4, step 4b), as the battery's cluster admin. "Repaired" is refused (decision 135).</summary>
     [HttpPost("{packId}/status")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ChangeStatus(string packId, [FromForm] string? what, [FromForm] string? repairDate, [FromForm] string? repairDescription, CancellationToken cancellationToken)
+    public async Task<IActionResult> ChangeStatus(string packId, [FromForm] string? what, CancellationToken cancellationToken)
     {
         if (await ClusterAdminAsync(cancellationToken) is not { } sender)
         {
@@ -145,37 +145,13 @@ public sealed class ClusterBatteriesController(ClusterBatteryPages pages, DppRea
 
         var form = Request.Form;
         var before = (await pages.BatteryAsync(sender, packId, cancellationToken: cancellationToken))?.Versions.Count ?? 0;
-        if (await pages.ChangeStatusAsync(sender, packId, what, name => form.TryGetValue(name, out var value) ? value.ToString() : null, repairDate, repairDescription, cancellationToken) is not { } result)
+        if (await pages.ChangeStatusAsync(sender, packId, what, name => form.TryGetValue(name, out var value) ? value.ToString() : null, cancellationToken) is not { } result)
         {
             return NotFound();
         }
 
         var (done, problem) = pages.StatusMessage(result, before);
         Card(packId, "status", done, problem);
-        return Redirect($"{ClusterBatteryPages.BatteryHref(packId)}#status");
-    }
-
-    /// <summary>"Add a note to the history" (decision 34), as the battery's cluster admin.</summary>
-    [HttpPost("{packId}/status/note")]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddHistoryNote(string packId, [FromForm] string? note, CancellationToken cancellationToken)
-    {
-        if (await ClusterAdminAsync(cancellationToken) is not { } sender)
-        {
-            return NotFound();
-        }
-
-        if (await CannotChangeAsync(sender, packId, cancellationToken) is { } refused)
-        {
-            return refused; // finding R20
-        }
-
-        if (await pages.AddHistoryNoteAsync(sender, packId, note, cancellationToken) is not { } message)
-        {
-            return NotFound();
-        }
-
-        Card(packId, "status", message.Done, message.Problem);
         return Redirect($"{ClusterBatteryPages.BatteryHref(packId)}#status");
     }
 

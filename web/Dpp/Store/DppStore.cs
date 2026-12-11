@@ -853,8 +853,8 @@ public sealed class DppStore
         Collection<PassportVersion>().DeleteManyAsync(version => version.PackId == packId, cancellationToken);
 
     /// <summary>
-    /// Empties a pack being removed (finding R08): its values and live values, modules, repairs, marks and every other app
-    /// record on it, so what is left until the pack itself goes holds no data.
+    /// Empties a pack being removed (finding R08): its values and live values, modules, old repair entries (no longer read
+    /// since decision 135), marks and every other app record on it, so what is left until the pack itself goes holds no data.
     /// </summary>
     public Task ClearPackDataAsync(string packId, CancellationToken cancellationToken = default) =>
         Collection<BatteryPack>().UpdateOneAsync(
@@ -1037,16 +1037,6 @@ public sealed class DppStore
         var result = await Collection<BatteryPack>().UpdateOneAsync(
             pack => pack.Id == packId && pack.Registry == null,
             Builders<BatteryPack>.Update.Set(pack => pack.Registry, record),
-            cancellationToken: cancellationToken);
-        return result.MatchedCount == 1;
-    }
-
-    /// <summary>Adds an entry to a pack's repair history (design 7.9). False when the pack doesn't exist.</summary>
-    public async Task<bool> AddRepairAsync(string packId, RepairEntry entry, CancellationToken cancellationToken = default)
-    {
-        var result = await Collection<BatteryPack>().UpdateOneAsync(
-            pack => pack.Id == packId,
-            Builders<BatteryPack>.Update.Push(pack => pack.Repairs, entry),
             cancellationToken: cancellationToken);
         return result.MatchedCount == 1;
     }

@@ -39,7 +39,7 @@ public sealed class WrittenAuthorisationPagesTests(MongoFixture mongo)
         Assert.False(page.Changes);
         Assert.False(page.ReadOnly); // still the active passport's page, to read
         Assert.Equal(WrittenAuthorisation.Missing, page.Status!.WhyNot); // one line, and no advice to do what they can't
-        Assert.Equal((false, false, true), (page.Status.CanChange, page.Status.MayAddNote, page.Status.Locked));
+        Assert.Equal((false, true), (page.Status.CanChange, page.Status.Locked));
         Assert.Equal(WrittenAuthorisation.Missing, page.Cards.FrozenNote);
         Assert.Equal(WrittenAuthorisation.Missing, page.HandOver.CannotChange);
         Assert.Contains(page.Sections, section => section.Id == "live");
@@ -56,20 +56,18 @@ public sealed class WrittenAuthorisationPagesTests(MongoFixture mongo)
     [Theory]
     [InlineData("live")]
     [InlineData("status")]
-    [InlineData("note")]
     [InlineData("handover")]
     [InlineData("upload")]
     public async Task AFormSentAnyway_ShouldChangeNothing_AndSayTheOneLine(string form)
     {
         var rig = await RigAsync(authorised: false);
         var before = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values["stateOfChargeSoC"].Value!.ToJsonString();
-        var controller = Controller(rig, new Dictionary<string, string> { ["v.stateOfChargeSoC"] = "12", ["what"] = "waste", ["note"] = "A note", ["toClusterId"] = BatteryTesting.South, ["checkedId"] = BatteryTesting.South });
+        var controller = Controller(rig, new Dictionary<string, string> { ["v.stateOfChargeSoC"] = "12", ["what"] = "waste", ["toClusterId"] = BatteryTesting.South, ["checkedId"] = BatteryTesting.South });
 
         var result = form switch
         {
             "live" => await controller.SaveLiveValues(rig.PackId, CancellationToken.None),
-            "status" => await controller.ChangeStatus(rig.PackId, "waste", null, null, CancellationToken.None),
-            "note" => await controller.AddHistoryNote(rig.PackId, "A note", CancellationToken.None),
+            "status" => await controller.ChangeStatus(rig.PackId, "waste", CancellationToken.None),
             "handover" => await controller.HandOver(rig.PackId, BatteryTesting.South, BatteryTesting.South, HandOverTests.Service(rig), CancellationToken.None),
             _ => await controller.CheckUpload(rig.PackId, new FormFile(new MemoryStream(UploadCheckTests.Native(UploadServiceTests.Serial(rig), 12)), 0, 10, "file", "readings.json"), CancellationToken.None),
         };

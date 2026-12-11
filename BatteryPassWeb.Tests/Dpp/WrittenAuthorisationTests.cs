@@ -23,7 +23,7 @@ public sealed class WrittenAuthorisationTests(MongoFixture mongo)
     private static readonly ChangeSender NorthFeed = ChangeSender.Feed("api-token:north", BatteryTesting.North);
     private static readonly ChangeSender SouthAdmin = ChangeSender.ClusterAdmin("south-admin@example.com", BatteryTesting.South);
 
-    public static TheoryData<string> Writes() => ["live values", "feed live values", "status", "history note", "accident report", "hand-over", "upload", "api"];
+    public static TheoryData<string> Writes() => ["live values", "feed live values", "status", "accident report", "hand-over", "upload", "api"];
 
     [Theory]
     [MemberData(nameof(Writes))]
@@ -115,9 +115,6 @@ public sealed class WrittenAuthorisationTests(MongoFixture mongo)
                 var result = await StatusChangeTests.Service(rig).ChangeAsync(NorthAdmin, rig.PackId, new StatusChange(StatusEvent.Waste, await StatusChangeTests.CurrentAsync(rig)));
                 return result.Problem;
             }
-
-            case "history note":
-                return await StatusChangeTests.Service(rig).AddNoteAsync(NorthAdmin, rig.PackId, "Checked the cables.");
 
             case "accident report":
                 return (await DocumentServiceTests.Service(rig).AddAccidentReportAsync(NorthAdmin, rig.PackId, new DocumentUpload("accident.pdf", DocumentTesting.Pdf()))).Problem;

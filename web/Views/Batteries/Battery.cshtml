@@ -174,7 +174,7 @@
 
         @* One toolbar row: what to do on the left, where to open the battery on the right (owner's improvement 3). *@
         <div class="bp-bh-bar">
-            @if ((!publication.IsPublished && publication.Ready) || Model.Status is { CanChange: true } || Model.Status is { MayAddNote: true })
+            @if ((!publication.IsPublished && publication.Ready) || Model.Status is { CanChange: true })
             {
                 <div class="bp-bh-actions" data-action-bar>
                     @if (!publication.IsPublished && publication.Ready)
@@ -184,10 +184,6 @@
                     @if (Model.Status is { CanChange: true })
                     {
                         <button type="button" class="bp-primary-button bp-with-icon" data-open-dialog="status-dialog"><svg class="bp-i" aria-hidden="true"><use href="#i-swap" /></svg>Change status</button>
-                    }
-                    @if (Model.Status is { MayAddNote: true })
-                    {
-                        <button type="button" class="bp-secondary-button bp-with-icon" data-open-dialog="note-dialog"><svg class="bp-i" aria-hidden="true"><use href="#i-note" /></svg>Add a note</button>
                     }
                 </div>
             }

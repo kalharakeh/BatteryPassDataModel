@@ -84,18 +84,6 @@ public sealed record PassportPage(
     /// <summary>The model's module description (decision 31); null when not typed.</summary>
     public string? ModuleDescription { get; init; }
 
-    /// <summary>
-    /// The battery's repair history, newest first, on the detail page for those who may see it (design 7.9, decision 121):
-    /// the purchaser data's readers and repairers; null otherwise. Not part of the signed passport.
-    /// </summary>
-    public IReadOnlyList<RepairEntry>? Repairs { get; init; }
-
-    /// <summary>
-    /// The tab the repair history closes (decision 121): the Purchaser tab for its readers, else the Shared tab of a
-    /// repairer, read only; once, whatever roles the reader has.
-    /// </summary>
-    public string RepairsTab { get; init; } = "purchaser";
-
     /// <summary>The line about an inactive passport or one that replaces an earlier passport (S7); null otherwise.</summary>
     public PassportNotice? Notice { get; init; }
 
@@ -372,8 +360,6 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
                 : [],
             ModuleCount = sources.Pack.Modules.Count,
             ModuleDescription = sources.Model.ModuleDescription,
-            Repairs = detail && AudienceRules.MaySeeRepairHistory(who, clusters) ? sources.Pack.Repairs.AsEnumerable().Reverse().ToArray() : null,
-            RepairsTab = AudienceRules.MaySeePurchaserData(who, clusters) ? "purchaser" : "shared",
             Notice = await NoticeAsync(version, sources.Pack, detail, detail && AudienceRules.MaySee(who, AttributeCatalog.ByNumber(22), clusters), cancellationToken),
             MarkReason = detail && sources.Pack.Mark is { Reason: { } reason } mark && version.DppStatus == mark.Status
                 && (who.Roles.Contains(ReaderRole.Team) || who.Roles.Contains(ReaderRole.MarketSurveillance))

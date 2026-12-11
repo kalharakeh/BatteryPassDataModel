@@ -53,7 +53,6 @@ public sealed class ReadOnlyClusterPageTests(MongoFixture mongo)
         Assert.Equal(["overview", "status", "live", "modules", "versions", "history"], page.Sections.Select(section => section.Id));
         Assert.True(page.Cards.Frozen);
         Assert.False(page.Status!.CanChange);
-        Assert.False(page.Status.MayAddNote);
         Assert.NotNull(page.MarkedSince);
         Assert.Equal(ClusterBatteryPages.BatteryHref(rig.PackId), await pages.ManageHrefAsync(NorthAdmin, rig.PackId));
         Assert.Null(await pages.BatteryAsync(SouthAdmin, rig.PackId)); // only the cluster's own battery
@@ -84,8 +83,7 @@ public sealed class ReadOnlyClusterPageTests(MongoFixture mongo)
 
         Assert.Null(await pages.SaveLiveAsync(NorthAdmin, rig.PackId, PageTesting.Field(form), PageTesting.Editor(rig).Stamp(RecordEditor.LiveAttributes, stored, null), null));
         Assert.Null(await pages.AddAccidentReportAsync(NorthAdmin, rig.PackId, new DocumentUpload("report.pdf", "%PDF-1.4 report"u8.ToArray(), "Report", "en")));
-        Assert.Null(await pages.ChangeStatusAsync(NorthAdmin, rig.PackId, nameof(StatusEvent.Repaired), _ => null, "2026-11-03", "A repair."));
-        Assert.Null(await pages.AddHistoryNoteAsync(NorthAdmin, rig.PackId, "A note."));
+        Assert.Null(await pages.ChangeStatusAsync(NorthAdmin, rig.PackId, nameof(StatusEvent.Waste), _ => null));
         Assert.Null(await pages.OtherOperatorAsync(NorthAdmin, rig.PackId, new OtherOperator("Other operator", "Somewhere", null), link: false));
         Assert.NotNull((await HandOverTests.Service(rig).AskAsync(NorthAdmin, rig.PackId, BatteryTesting.South, confirm: true)).Problem);
         Assert.Null(await rig.Store.FindWaitingHandOverAsync(rig.PackId));

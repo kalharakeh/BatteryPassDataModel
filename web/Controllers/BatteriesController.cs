@@ -384,29 +384,19 @@ public sealed class BatteriesController(BatteryPages pages, DocumentService docu
         return Redirect($"{BatteryPages.BatteryHref(packId)}#accidents");
     }
 
-    /// <summary>The "Change status" window (design 7.4, step 4b): what happened, the re-stated values, a repair's details.</summary>
+    /// <summary>The "Change status" window (design 7.4, step 4b): what happened and the re-stated values. "Repaired" is refused (decision 135).</summary>
     [HttpPost("{packId}/status")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ChangeStatus(string packId, [FromForm] string? what, [FromForm] string? repairDate, [FromForm] string? repairDescription, CancellationToken cancellationToken)
+    public async Task<IActionResult> ChangeStatus(string packId, [FromForm] string? what, CancellationToken cancellationToken)
     {
         var form = Request.Form;
         var before = (await pages.BatteryAsync(packId, cancellationToken: cancellationToken))?.Versions.Count ?? 0;
-        if (await status.ChangeAsync(ChangeSender.Team(Who), packId, what, name => form.TryGetValue(name, out var value) ? value.ToString() : null, repairDate, repairDescription, cancellationToken) is not { Found: true } result)
+        if (await status.ChangeAsync(ChangeSender.Team(Who), packId, what, name => form.TryGetValue(name, out var value) ? value.ToString() : null, cancellationToken) is not { Found: true } result)
         {
             return NotFound();
         }
 
         var (done, problem) = status.Message(result, before);
-        Card(packId, "status", done, problem);
-        return Redirect($"{BatteryPages.BatteryHref(packId)}#status");
-    }
-
-    /// <summary>"Add a note to the history" (decision 34): a correcting entry, with no new version.</summary>
-    [HttpPost("{packId}/status/note")]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddHistoryNote(string packId, [FromForm] string? note, CancellationToken cancellationToken)
-    {
-        var (done, problem) = await status.AddNoteAsync(ChangeSender.Team(Who), packId, note, cancellationToken);
         Card(packId, "status", done, problem);
         return Redirect($"{BatteryPages.BatteryHref(packId)}#status");
     }

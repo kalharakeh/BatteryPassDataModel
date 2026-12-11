@@ -8,10 +8,6 @@
             dialog.classList.toggle('is-step-2', step === 2);
             const choice = chosen();
             dialog.querySelector('[data-status-chosen]').textContent = choice?.dataset.statusChoice ?? '';
-            const repair = dialog.querySelector('[data-status-repair]');
-            const repaired = choice?.value === 'Repaired';
-            repair.hidden = !repaired;
-            repair.querySelectorAll('input').forEach((input) => { input.required = repaired; });
             // The manufacturing date (#17) goes with "Correct the values" only (package MD): hidden and not sent otherwise.
             const corrected = choice?.value === 'Corrected';
             dialog.querySelectorAll('[data-status-correction-only]').forEach((part) => {

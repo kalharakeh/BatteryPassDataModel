@@ -146,7 +146,7 @@ public static class ValueWords
     public static string Date(DateTime utc) =>
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZoneInfo.Local).ToString("d MMM yyyy", English);
 
-    /// <summary>A day kept as yyyy-MM-dd (a repair's), in words: "20 Oct 2026"; the text itself when it isn't one.</summary>
+    /// <summary>A day kept as yyyy-MM-dd, in words: "20 Oct 2026"; the text itself when it isn't one.</summary>
     public static string Day(string day) =>
         DateOnly.TryParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
             ? parsed.ToString("d MMM yyyy", English)

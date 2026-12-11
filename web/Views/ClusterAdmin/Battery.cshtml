@@ -101,16 +101,12 @@
             </form>
         }
         <div class="bp-bh-bar">
-            @if (Model.Status is { CanChange: true } || Model.Status is { MayAddNote: true })
+            @if (Model.Status is { CanChange: true })
             {
                 <div class="bp-bh-actions" data-action-bar>
                     @if (Model.Status is { CanChange: true })
                     {
                         <button type="button" class="bp-primary-button bp-with-icon" data-open-dialog="status-dialog"><svg class="bp-i" aria-hidden="true"><use href="#i-swap" /></svg>Change status</button>
-                    }
-                    @if (Model.Status is { MayAddNote: true })
-                    {
-                        <button type="button" class="bp-secondary-button bp-with-icon" data-open-dialog="note-dialog"><svg class="bp-i" aria-hidden="true"><use href="#i-note" /></svg>Add a note</button>
                     }
                 </div>
             }
@@ -152,7 +148,7 @@
                     {
                         <h2>@(active is null ? "Not published" : $"Published · version {active.Number}")</h2>
                         <p class="mb-0">@(Model.CannotChange is null
-                            ? "Your battery. Change its status after a repair or when it's used again, keep its live values and accident reports, or hand it over to another customer. The team keeps its passport values."
+                            ? "Your battery. Change its status when it's used again or becomes waste, keep its live values and accident reports, or hand it over to another customer. The team keeps its passport values."
                             : "Your battery, to read: its status, live values, accident reports, modules, versions and history.")</p>
                     }
                     @await Html.PartialAsync("~/Views/Batteries/_LiveTiles.cshtml", Model.Tiles)

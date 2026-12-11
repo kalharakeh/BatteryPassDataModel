@@ -31,6 +31,6 @@ public sealed class VisitorHelpTests(MongoFixture mongo)
         var statuses = body[body.IndexOf("id=\"statuses\"", StringComparison.Ordinal)..body.IndexOf("</section>", body.IndexOf("id=\"statuses\"", StringComparison.Ordinal), StringComparison.Ordinal)];
 
         Assert.Contains("square tag", statuses, StringComparison.Ordinal);
-        Assert.Contains("As made; never repaired or reused.", statuses, StringComparison.Ordinal);
+        Assert.Contains("As made; not re-used, repurposed or remanufactured. A repair doesn't change it.", statuses, StringComparison.Ordinal);
     }
 }

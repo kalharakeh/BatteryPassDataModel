@@ -193,8 +193,7 @@ public sealed class ClusterBatteriesControllerTests(MongoFixture mongo)
         Assert.Null((await DetailAsync(rig, SouthAdmin, "clusterAdmin")).ViewData[ClusterBatteryPages.ManageHrefKey]);
         Assert.IsType<NotFoundResult>(await Controller(rig, NorthAdmin, "clusterAdmin", live).SaveLiveValues(rig.PackId, CancellationToken.None));
         Assert.IsType<NotFoundResult>(await Controller(rig, NorthAdmin, "clusterAdmin").AddAccidentReport(rig.PackId, Upload("report.pdf", "%PDF-1.4 report"u8.ToArray()), "Report", "en", CancellationToken.None));
-        Assert.IsType<NotFoundResult>(await Controller(rig, NorthAdmin, "clusterAdmin").ChangeStatus(rig.PackId, "Repaired", "2026-11-03", "A repair.", CancellationToken.None));
-        Assert.IsType<NotFoundResult>(await Controller(rig, NorthAdmin, "clusterAdmin").AddHistoryNote(rig.PackId, "A note.", CancellationToken.None));
+        Assert.IsType<NotFoundResult>(await Controller(rig, NorthAdmin, "clusterAdmin").ChangeStatus(rig.PackId, "Waste", CancellationToken.None));
         Assert.IsType<NotFoundResult>(await Controller(rig, NorthAdmin, "clusterAdmin").OtherOperator(rig.PackId, "Other", "Somewhere", null, false, CancellationToken.None));
         await Controller(rig, NorthAdmin, "clusterAdmin").HandOver(rig.PackId, BatteryTesting.South, BatteryTesting.South, HandOverTests.Service(rig), CancellationToken.None);
         Assert.Null(await rig.Store.FindWaitingHandOverAsync(rig.PackId));

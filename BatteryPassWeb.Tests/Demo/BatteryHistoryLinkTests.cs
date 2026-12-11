@@ -30,7 +30,7 @@ public sealed class BatteryHistoryLinkTests(MongoFixture mongo)
 
         var history = Assert.IsType<ViewResult>(await controller.AuditLog(pack.Id, null, null, null, null, null, null, null, lines, CancellationToken.None));
         var battery = Assert.IsType<AuditBattery>(history.ViewData[AdminController.AuditBatteryKey]);
-        var whole = Assert.IsType<ViewResult>(await DemoCardTests.Controller(rig).AuditLog("Repaired", null, null, null, null, null, null, null, lines, CancellationToken.None));
+        var whole = Assert.IsType<ViewResult>(await DemoCardTests.Controller(rig).AuditLog("Waste", null, null, null, null, null, null, null, lines, CancellationToken.None));
 
         Assert.Equal((serial, BatteryPages.BatteryHref(pack.Id)), (battery.SerialNumber, battery.Href));
         Assert.Empty(battery.OtherPassports ?? []); // one passport only; a battery placed on the market again links its others (R6 T19)

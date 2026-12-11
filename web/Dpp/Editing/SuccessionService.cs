@@ -51,8 +51,8 @@ public sealed class SuccessionService(
     /// <summary>
     /// Makes Scania's new passport as a draft (design 7.5, J-2): a new battery ID, the chosen operator, the old battery's
     /// batch, cluster, serial number, service provider and manufacturing date, its new status and re-stated values, and
-    /// its module list and its last measured values. The warranty (#19) is left for the team. Not copied: the repair history and accident reports,
-    /// which stay with the old passport.
+    /// its module list and its last measured values. The warranty (#19) is left for the team. Not copied: the accident reports (and any old
+    /// repair entries, no longer read since decision 135), which stay with the old passport.
     /// </summary>
     public async Task<(string? SuccessorPackId, string? Problem)> CreateSuccessorAsync(ChangeSender sender, string packId, string? operatorId, CancellationToken cancellationToken = default)
     {

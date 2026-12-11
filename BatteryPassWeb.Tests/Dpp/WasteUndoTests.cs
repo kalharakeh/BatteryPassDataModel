@@ -18,19 +18,26 @@ public sealed class WasteUndoTests(MongoFixture mongo)
 
     private static string Read(params string[] parts) => File.ReadAllText(DppTestFiles.RepoFile(["web", .. parts])).Replace("\r\n", "\n", StringComparison.Ordinal);
 
-    private async Task<PublicationRig> WasteAfterARepairAsync()
+    /// <summary>
+    /// A "re-used" battery with a published version saying so, then waste. Since decision 135 no status change makes a
+    /// battery re-used on the same passport, so the status is saved through the pipeline's status-change way in, as one
+    /// re-used by an old repair is stored.
+    /// </summary>
+    private async Task<PublicationRig> WasteAfterReUseAsync()
     {
         var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
-        var service = StatusChangeTests.Service(rig);
-        Assert.Null((await service.ChangeAsync(PublicationTesting.Team, rig.PackId, new StatusChange(StatusEvent.Repaired, await StatusChangeTests.CurrentAsync(rig), "2026-10-20", "Fan."))).Problem);
-        Assert.Null((await service.ChangeAsync(NorthAdmin, rig.PackId, new StatusChange(StatusEvent.Waste, await StatusChangeTests.CurrentAsync(rig)))).Problem);
+        var values = await StatusChangeTests.CurrentAsync(rig);
+        values["batteryStatus"] = new System.Text.Json.Nodes.JsonObject { ["batteryStatusValues"] = "re-used" };
+        Assert.True((await rig.Pipeline.SaveStatusChangeAsync(PublicationTesting.Team, rig.PackId, values)).Saved);
+        Assert.Equal(2, (await rig.Store.GetActiveVersionAsync(rig.PackId))!.Number);
+        Assert.Null((await StatusChangeTests.Service(rig).ChangeAsync(NorthAdmin, rig.PackId, new StatusChange(StatusEvent.Waste, await StatusChangeTests.CurrentAsync(rig)))).Problem);
         return rig;
     }
 
     [Fact]
     public async Task TheTeam_ShouldUndoAWasteBackToTheStatusItHadBefore_KeepingBothSteps()
     {
-        var rig = await WasteAfterARepairAsync();
+        var rig = await WasteAfterReUseAsync();
         var versionsBefore = await rig.Store.GetLatestVersionNumberAsync(rig.PackId);
 
         var result = await StatusChangeTests.Service(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, new StatusChange(StatusEvent.WasteUndone, await StatusChangeTests.CurrentAsync(rig), Reason: "Set by mistake"));
@@ -53,7 +60,7 @@ public sealed class WasteUndoTests(MongoFixture mongo)
     [Fact]
     public async Task TheUndoneBattery_ShouldAcceptANewWaste_AndGoBackToTheSameStatusAgain()
     {
-        var rig = await WasteAfterARepairAsync();
+        var rig = await WasteAfterReUseAsync();
         var service = StatusChangeTests.Service(rig);
         await service.ChangeAsync(PublicationTesting.Team, rig.PackId, new StatusChange(StatusEvent.WasteUndone, await StatusChangeTests.CurrentAsync(rig), Reason: "Set by mistake"));
 
@@ -71,7 +78,7 @@ public sealed class WasteUndoTests(MongoFixture mongo)
     [InlineData("cluster-admin", "Set by mistake", "only the team")]
     public async Task AnUndo_ShouldNeedTheTeamAndAReason(string who, string? reason, string expected)
     {
-        var rig = await WasteAfterARepairAsync();
+        var rig = await WasteAfterReUseAsync();
 
         var result = await StatusChangeTests.Service(rig).ChangeAsync(who == "team" ? PublicationTesting.Team : NorthAdmin, rig.PackId, new StatusChange(StatusEvent.WasteUndone, await StatusChangeTests.CurrentAsync(rig), Reason: reason));
 
@@ -95,7 +102,7 @@ public sealed class WasteUndoTests(MongoFixture mongo)
     public async Task TheStatusBeforeTheWaste_ShouldCometFromTheLastPublishedVersionBeforeIt(bool correctedWhileWaste)
     {
         // Any waste, also one set before this fix or corrected since: nothing but the passport's own versions is read.
-        var rig = await WasteAfterARepairAsync();
+        var rig = await WasteAfterReUseAsync();
         var service = StatusChangeTests.Service(rig);
         if (correctedWhileWaste)
         {
@@ -122,7 +129,7 @@ public sealed class WasteUndoTests(MongoFixture mongo)
     [Fact]
     public async Task TheTeamsWindow_ShouldOfferTheUndoOnAWasteBattery_AndTheClusterAdminsNothing()
     {
-        var rig = await WasteAfterARepairAsync();
+        var rig = await WasteAfterReUseAsync();
 
         var team = (await BatteryTesting.Pages(rig).BatteryAsync(rig.PackId))!.Status!;
         var cluster = (await ClusterBatteryPagesTests.Pages(rig).BatteryAsync(NorthAdmin, rig.PackId))!.Status!;
@@ -134,13 +141,13 @@ public sealed class WasteUndoTests(MongoFixture mongo)
     [Fact]
     public async Task TheWindowsAnswer_ShouldReadTheReasonAndUndoTheWaste()
     {
-        var rig = await WasteAfterARepairAsync();
+        var rig = await WasteAfterReUseAsync();
         var card = (await BatteryTesting.Pages(rig).BatteryAsync(rig.PackId))!.Status!;
         var form = card.Restated.Sections.SelectMany(section => section.Fields)
             .SelectMany(field => field.Form.Inputs.Select(input => field.Form.FieldName(input)).Select(name => (name, text: field.Text(name))))
             .ToDictionary(entry => entry.name, entry => entry.text, StringComparer.Ordinal);
 
-        var result = await StatusChangeTests.Pages(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, nameof(StatusEvent.WasteUndone), name => name == "undoReason" ? "Set by mistake" : form.GetValueOrDefault(name), null, null);
+        var result = await StatusChangeTests.Pages(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, nameof(StatusEvent.WasteUndone), name => name == "undoReason" ? "Set by mistake" : form.GetValueOrDefault(name));
 
         Assert.True(result is { Found: true, Problem: null }, result?.Problem);
         Assert.Equal("re-used", result!.NewStatus);
@@ -171,7 +178,7 @@ public sealed class WasteUndoTests(MongoFixture mongo)
     [Fact]
     public async Task TheClusterAdminsCard_ShouldSayOnlyTheTeamUndoesAWaste()
     {
-        var rig = await WasteAfterARepairAsync();
+        var rig = await WasteAfterReUseAsync();
 
         var card = (await ClusterBatteryPagesTests.Pages(rig).BatteryAsync(NorthAdmin, rig.PackId))!.Status!;
 

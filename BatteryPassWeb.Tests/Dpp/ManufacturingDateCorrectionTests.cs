@@ -67,7 +67,7 @@ public sealed class ManufacturingDateCorrectionTests(MongoFixture mongo)
     }
 
     [Theory]
-    [InlineData(StatusEvent.Repaired)]
+    [InlineData(StatusEvent.PlacedOnMarketAgain)]
     [InlineData(StatusEvent.Waste)]
     [InlineData(StatusEvent.Remanufactured)]
     public async Task AnotherChoice_ShouldBeRefused_WhenItChangesTheDate(StatusEvent what)
@@ -76,7 +76,7 @@ public sealed class ManufacturingDateCorrectionTests(MongoFixture mongo)
         var values = await StatusChangeTests.CurrentAsync(rig);
         values[Date] = JsonValue.Create("2026-06");
 
-        var result = await StatusChangeTests.Service(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, new StatusChange(what, values, "2026-10-20", "Module 4 replaced."));
+        var result = await StatusChangeTests.Service(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, new StatusChange(what, values));
 
         Assert.Equal(StatusChangeService.DateOnlyByCorrection, result.Problem);
         await AssertUnchangedAsync(rig);
@@ -89,10 +89,10 @@ public sealed class ManufacturingDateCorrectionTests(MongoFixture mongo)
         var values = await StatusChangeTests.CurrentAsync(rig);
         values[Date] = JsonValue.Create("2026-06");
 
-        var repair = await StatusChangeTests.Service(rig).ChangeAsync(NorthAdmin, rig.PackId, new StatusChange(StatusEvent.Repaired, values, "2026-10-20", "Module 4 replaced."));
+        var repurposed = await StatusChangeTests.Service(rig).ChangeAsync(NorthAdmin, rig.PackId, new StatusChange(StatusEvent.Repurposed, values));
         var correction = await StatusChangeTests.Service(rig).ChangeAsync(NorthAdmin, rig.PackId, new StatusChange(StatusEvent.Corrected, values));
 
-        Assert.Equal(StatusChangeService.DateOnlyByCorrection, repair.Problem);
+        Assert.Equal(StatusChangeService.DateOnlyByCorrection, repurposed.Problem);
         Assert.Equal(StatusChangeService.OnlyTheTeamCorrects, correction.Problem);
         await AssertUnchangedAsync(rig);
     }
@@ -105,7 +105,7 @@ public sealed class ManufacturingDateCorrectionTests(MongoFixture mongo)
         Assert.DoesNotContain(BatteryTesting.Field(Date), form.Keys);
         form[BatteryTesting.Field(Date)] = "2026-06";
 
-        var result = (await StatusChangeTests.Pages(rig).ChangeAsync(NorthAdmin, rig.PackId, nameof(StatusEvent.Repaired), PageTesting.Field(form), "2026-10-20", "Module 4 replaced."))!;
+        var result = (await StatusChangeTests.Pages(rig).ChangeAsync(NorthAdmin, rig.PackId, nameof(StatusEvent.Repurposed), PageTesting.Field(form)))!;
 
         Assert.Equal(StatusChangeService.DateOnlyByCorrection, result.Problem);
         await AssertUnchangedAsync(rig);
@@ -118,10 +118,10 @@ public sealed class ManufacturingDateCorrectionTests(MongoFixture mongo)
         var form = await WindowAsync(rig, forTeam: true);
         Assert.Equal("2026-09", form[BatteryTesting.Field(Date)]); // the team's window starts with the battery's month
 
-        var repair = (await StatusChangeTests.Pages(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, nameof(StatusEvent.Repaired), PageTesting.Field(form), "2026-10-20", "Module 4 replaced."))!;
-        var admin = (await StatusChangeTests.Pages(rig).ChangeAsync(NorthAdmin, rig.PackId, nameof(StatusEvent.Repaired), PageTesting.Field(form), "2026-10-21", "Fan replaced."))!;
+        var team = (await StatusChangeTests.Pages(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, nameof(StatusEvent.Corrected), PageTesting.Field(form)))!;
+        var admin = (await StatusChangeTests.Pages(rig).ChangeAsync(NorthAdmin, rig.PackId, nameof(StatusEvent.Repurposed), PageTesting.Field(form)))!;
 
-        Assert.Null(repair.Problem);
+        Assert.Null(team.Problem);
         Assert.Null(admin.Problem);
         Assert.Equal("2026-09", StoredDate(await PackAsync(rig)));
         var change = await LastAsync(rig, SavePipeline.AuditEventType);
@@ -134,7 +134,7 @@ public sealed class ManufacturingDateCorrectionTests(MongoFixture mongo)
         var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
         var pages = StatusChangeTests.Pages(rig);
 
-        var result = (await pages.ChangeAsync(PublicationTesting.Team, rig.PackId, nameof(StatusEvent.Corrected), PageTesting.Field(await WindowAsync(rig, forTeam: true)), null, null))!;
+        var result = (await pages.ChangeAsync(PublicationTesting.Team, rig.PackId, nameof(StatusEvent.Corrected), PageTesting.Field(await WindowAsync(rig, forTeam: true))))!;
 
         Assert.Null(result.Problem);
         Assert.Equal("Saved: the battery is original. The passport's values didn't change, so it keeps version 1.", pages.Message(result, 1).Done);
@@ -148,7 +148,7 @@ public sealed class ManufacturingDateCorrectionTests(MongoFixture mongo)
         var form = await WindowAsync(rig, forTeam: true);
         form[BatteryTesting.Field(Date)] = "2026-06";
 
-        var result = (await pages.ChangeAsync(PublicationTesting.Team, rig.PackId, nameof(StatusEvent.Corrected), PageTesting.Field(form), null, null))!;
+        var result = (await pages.ChangeAsync(PublicationTesting.Team, rig.PackId, nameof(StatusEvent.Corrected), PageTesting.Field(form)))!;
 
         Assert.Null(result.Problem);
         Assert.Equal("Saved: the battery is original. Version 2 of the passport is published.", pages.Message(result, 1).Done);

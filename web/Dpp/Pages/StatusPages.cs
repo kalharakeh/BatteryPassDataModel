@@ -43,8 +43,8 @@ public sealed record SuccessionView(
 public sealed record PredecessorView(string SerialNumber, string Href, bool Inactive);
 
 /// <summary>
-/// The battery status card both battery pages show (mock-up S2 and S3, step 4b): the status and since when, the repair
-/// history newest first, and the "Change status" window with the re-stated values filled in.
+/// The battery status card both battery pages show (mock-up S2 and S3, step 4b): the status and since when, and the
+/// "Change status" window with the re-stated values filled in. No repair history since decision 135.
 /// </summary>
 /// <param name="CanChange">False for a draft or a waste battery; the window isn't offered then.</param>
 /// <param name="RatedCapacityAh">The model's rated capacity (#57), for the fade suggestion; null when it has none.</param>
@@ -52,30 +52,27 @@ public sealed record PredecessorView(string SerialNumber, string Href, bool Inac
 public sealed record StatusCardView(
     string Status,
     DateTime? Since,
-    bool AfterRepair,
-    IReadOnlyList<RepairEntry> Repairs,
     RecordEditorView Restated,
     bool CanChange,
     string? WhyNot,
     decimal? RatedCapacityAh,
     string Today,
     bool ForTeam,
-    bool MayAddNote = false,
     SuccessionView? Succession = null,
     PredecessorView? Predecessor = null,
     RemainingCapacityReading? Remaining = null,
     string? BatteryName = null)
 {
-    /// <summary>Where "Add a note to the history" posts (decision 34).</summary>
-    public string NoteAction => $"{Restated.SaveAction}/note";
-
     /// <summary>The cluster isn't authorised in writing (finding R20): nothing here changes, the other operator's form included.</summary>
     public bool Locked { get; init; }
 
     /// <summary>The status in words, capitalised: "Re-used".</summary>
     public string StatusWords => Status.Length == 0 ? Status : char.ToUpperInvariant(Status[0]) + Status[1..];
 
-    /// <summary>The choices of the window's first step, in order, with what each does (decision 34).</summary>
+    /// <summary>
+    /// The choices of the window's first step, in order, with what each does (decision 34). No "Repaired" (decision 135):
+    /// a repair isn't a status change; a value it changed is corrected with "Correct the values".
+    /// </summary>
     public IReadOnlyList<(StatusEvent What, string Label, string Help)> Choices
     {
         get
@@ -83,9 +80,6 @@ public sealed record StatusCardView(
             var choices = new List<(StatusEvent, string, string)>();
             if (Status != "waste" && Succession is null)
             {
-                choices.Add((StatusEvent.Repaired, "Repaired", Status == "original"
-                    ? "Status becomes re-used; the repair joins its history. Same passport."
-                    : $"Status stays {Status}; the repair joins its history. Same passport."));
                 choices.Add((StatusEvent.PlacedOnMarketAgain, "Prepared for re-use and placed on the market again", "Status re-used. A new, linked passport follows."));
                 choices.Add((StatusEvent.Remanufactured, "Remanufactured", "A new, linked passport follows."));
                 choices.Add((StatusEvent.Repurposed, "Repurposed", "For a new use. A new, linked passport follows."));
@@ -94,7 +88,7 @@ public sealed record StatusCardView(
 
             if (ForTeam)
             {
-                choices.Add((StatusEvent.Corrected, "Correct the values", "For a mistyped value: the status stays, nothing joins the history, and a new version is published."));
+                choices.Add((StatusEvent.Corrected, "Correct the values", "For a mistyped value, or a value that changed after a repair (a repair isn't a status change): the status stays, and a new version is published."));
                 if (Status == "waste")
                 {
                     choices.Add((StatusEvent.WasteUndone, "Undo the waste", "For a waste set by mistake: the battery goes back to the status it had before, with your reason, and a new version is published."));
@@ -151,15 +145,12 @@ public sealed class StatusPages(DppStore store, RecordEditor editor, StatusChang
         return new StatusCardView(
             status,
             pack.Values.GetValueOrDefault("batteryStatus")?.GeneratedAtUtc,
-            pack.Repairs.Count > 0 && status != "waste" && pack.Succession is null,
-            pack.Repairs.AsEnumerable().Reverse().ToArray(),
             view,
             whyNot is null,
             whyNot,
             ValueWords.Decimal(SourceValues.Of("ratedCapacity", sources)?.Value?["amperehourMiliamperehourValue"]),
             DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
             forTeam,
-            MayAddNote: active && cannotChange is null,
             Succession: successionView,
             Predecessor: await PredecessorAsync(pack, forTeam, cancellationToken),
             Remaining: pack.RemainingCapacity,
@@ -242,8 +233,6 @@ public sealed class StatusPages(DppStore store, RecordEditor editor, StatusChang
         string packId,
         string? what,
         Func<string, string?> field,
-        string? repairDate,
-        string? repairDescription,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(field);
@@ -270,15 +259,9 @@ public sealed class StatusPages(DppStore store, RecordEditor editor, StatusChang
             }
         }
         return Enum.TryParse<StatusEvent>(what, ignoreCase: false, out var happened) && Enum.IsDefined(happened)
-            ? await changes.ChangeAsync(sender, packId, new StatusChange(happened, restated, repairDate, repairDescription, field("undoReason")), cancellationToken)
+            ? await changes.ChangeAsync(sender, packId, new StatusChange(happened, restated, field("undoReason")), cancellationToken)
             : new StatusChangeResult(true, null, [], "choose what happened");
     }
-
-    /// <summary>Adds a note to the history; the card's message, done or why not.</summary>
-    public async Task<(string? Done, string? Problem)> AddNoteAsync(ChangeSender sender, string packId, string? text, CancellationToken cancellationToken = default) =>
-        await changes.AddNoteAsync(sender, packId, text, cancellationToken) is { } problem
-            ? (null, $"The note wasn't added: {problem}.")
-            : ("Note added to the history.", null);
 
     /// <summary>What the card says after the window was sent: done (with the new version) or why nothing changed, in plain words.</summary>
     public (string? Done, string? Problem) Message(StatusChangeResult result, int versionBefore)

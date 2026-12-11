@@ -220,9 +220,9 @@ public sealed class BatteryPack : IDppRecord
     public List<BatteryModule> Modules { get; set; } = [];
 
     /// <summary>
-    /// The pack's repair history (design 7.9, decision 19), oldest first. App data, not passport data: it isn't in the
-    /// passport JSON and is shown with the battery status to the same readers. Entries are never changed or removed
-    /// (decision 34).
+    /// The pack's old repair history (design 7.9, decisions 19 and 34). Storage only: kept so that old documents with a
+    /// "Repairs" array still load; not read since decision 135 (a repair isn't a status change, and the regulation asks
+    /// for no repair record). Nothing adds to it any more; a removed pack is emptied with it.
     /// </summary>
     public List<RepairEntry> Repairs { get; set; } = [];
 
@@ -234,7 +234,7 @@ public sealed class BatteryPack : IDppRecord
     [BsonIgnoreIfNull]
     public string? SoftwareVersionId { get; set; }
 
-    /// <summary>The battery's software history (package SV1), oldest first. App data, like <see cref="Repairs"/>; never changed.</summary>
+    /// <summary>The battery's software history (package SV1), oldest first. App data, not passport data; never changed.</summary>
     public List<SoftwareChange> SoftwareHistory { get; set; } = [];
 
     /// <summary>The latest remaining capacity its battery system exported (step 5b); null when none was.</summary>
@@ -540,7 +540,7 @@ public sealed class UploadedBattery
     /// <summary>What the file's adapter wanted the sender to know, e.g. a value it couldn't read (step 5b).</summary>
     public List<string> Notes { get; init; } = [];
 
-    /// <summary>The status change or repair the upload made, in words (step 5d); null when it made none.</summary>
+    /// <summary>The status change the upload made, in words (step 5d; an old upload's repair too); null when it made none.</summary>
     public string? Status { get; init; }
 }
 
@@ -572,7 +572,10 @@ public sealed class RemainingCapacityReading
     public DateTime MeasuredAtUtc { get; init; }
 }
 
-/// <summary>One repair of a pack (design 7.9): when, what was repaired, and who recorded it when.</summary>
+/// <summary>
+/// One repair of a pack (design 7.9): when, what was repaired, and who recorded it when. Storage only: kept so that old
+/// documents load; not read since decision 135.
+/// </summary>
 public sealed class RepairEntry
 {
     /// <summary>The day of the repair, as yyyy-MM-dd.</summary>

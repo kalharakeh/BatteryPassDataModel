@@ -26,7 +26,7 @@ public sealed class SuccessionPagesTests(MongoFixture mongo)
         var card = (await BatteryTesting.Pages(rig).BatteryAsync(rig.PackId))!.Status!;
 
         Assert.Equal(
-            [StatusEvent.Repaired, StatusEvent.PlacedOnMarketAgain, StatusEvent.Remanufactured, StatusEvent.Repurposed, StatusEvent.Waste, StatusEvent.Corrected],
+            [StatusEvent.PlacedOnMarketAgain, StatusEvent.Remanufactured, StatusEvent.Repurposed, StatusEvent.Waste, StatusEvent.Corrected],
             card.Choices.Select(choice => choice.What));
         Assert.Null(card.Succession);
     }

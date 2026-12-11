@@ -53,9 +53,9 @@ public sealed class WarrantyCorrectionTests(MongoFixture mongo)
         var values = await StatusChangeTests.CurrentAsync(rig);
         values[Warranty] = JsonValue.Create("P8Y");
 
-        var repair = await StatusChangeTests.Service(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, new StatusChange(StatusEvent.Repaired, values, "2026-10-20", "Module 4 replaced."));
+        var reUsed = await StatusChangeTests.Service(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, new StatusChange(StatusEvent.PlacedOnMarketAgain, values));
 
-        Assert.Equal(StatusChangeService.WarrantyOnlyByCorrection, repair.Problem);
+        Assert.Equal(StatusChangeService.WarrantyOnlyByCorrection, reUsed.Problem);
         Assert.False((await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values.ContainsKey(Warranty));
     }
 
@@ -65,7 +65,7 @@ public sealed class WarrantyCorrectionTests(MongoFixture mongo)
         var rig = await PublishedWithoutWarrantyAsync();
         await rig.Store.SetModelAnswersAsync(ModelId, true, true, true);
 
-        var result = await StatusChangeTests.Service(rig).ChangeAsync(NorthAdmin, rig.PackId, new StatusChange(StatusEvent.Repaired, await StatusChangeTests.CurrentAsync(rig), "2026-10-20", "Module 4 replaced."));
+        var result = await StatusChangeTests.Service(rig).ChangeAsync(NorthAdmin, rig.PackId, new StatusChange(StatusEvent.Repurposed, await StatusChangeTests.CurrentAsync(rig)));
 
         Assert.Equal(
             "the passport can't get a new version until the Scania team adds #19 Warranty period of the battery (needed because this model comes with a commercial warranty). Ask the Scania team",

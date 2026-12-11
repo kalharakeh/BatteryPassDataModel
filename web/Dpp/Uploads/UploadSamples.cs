@@ -19,7 +19,7 @@ public static class UploadSamples
 
     public const string ExportFileName = "battery-system-export-DEMO-C7M-0001.json";
 
-    /// <summary>The help page's upload file: live values and a repair with one re-stated value (design 8.2).</summary>
+    /// <summary>The help page's upload file: live values (design 8.2). No repair since decision 135.</summary>
     public static string UploadFile(DateTime measuredAtUtc) => new JsonObject
     {
         ["format"] = NativeUploadFormat.Format,
@@ -27,12 +27,9 @@ public static class UploadSamples
         {
             ["batterySerialNumber"] = Serial,
             ["measuredAt"] = Stamp(measuredAtUtc),
-            ["reason"] = "repair",
-            ["repairDescription"] = "Cell module 2 replaced after a cooling fault.",
             ["values"] = new JsonObject
             {
                 ["stateOfChargeSoC"] = 64,
-                ["capacityFade"] = 7,
             },
         }),
     }.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true });

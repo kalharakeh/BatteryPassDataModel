@@ -21,7 +21,7 @@ public sealed class PageReviewFixesTests
         var header = team[..team.IndexOf("</header>", StringComparison.Ordinal)];
         var card = View("Batteries", "_StatusCard.cshtml");
 
-        foreach (var window in new[] { "publish-dialog", "status-dialog", "note-dialog" })
+        foreach (var window in new[] { "publish-dialog", "status-dialog" }) // no "note-dialog" since decision 135
         {
             Assert.Single(team.Split($"data-open-dialog=\"{window}\"").Skip(1));
             Assert.Contains($"data-open-dialog=\"{window}\"", header, StringComparison.Ordinal);

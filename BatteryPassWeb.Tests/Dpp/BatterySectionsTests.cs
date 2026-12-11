@@ -12,7 +12,7 @@ public sealed class BatterySectionsTests(MongoFixture mongo)
 {
     private static readonly IReadOnlyList<BatterySection> Menu =
     [
-        new("overview", "Overview", "overview"), new("values", "Passport values", "values"), new("status", "Status & repairs", "swap"),
+        new("overview", "Overview", "overview"), new("values", "Passport values", "values"), new("status", "Status", "swap"),
         new("live", "Live values", "live"), new("modules", "Modules", "modules"),
     ];
 

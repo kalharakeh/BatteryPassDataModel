@@ -22,10 +22,10 @@ public sealed record DemoNamed(string Key, string Name, JsonObject Values);
 public sealed record DemoBatch(string Key, string Model, string Site, int Year, string TestReport, JsonObject Values);
 
 /// <summary>
-/// A status change the seed makes on a published demo battery (step 4b): what happened ("Repaired" or "Waste"), the
-/// re-stated values that differ from the battery's current ones, and for a repair how many days ago and what.
+/// A status change the seed makes on a published demo battery (step 4b): what happened (e.g. "Waste" or "Repurposed"),
+/// and the re-stated values that differ from the battery's current ones. No repair since decision 135.
 /// </summary>
-public sealed record DemoStatus(string What, JsonObject? Restated = null, int DaysAgo = 0, string? Repair = null, DemoSuccessor? Successor = null);
+public sealed record DemoStatus(string What, JsonObject? Restated = null, DemoSuccessor? Successor = null);
 
 /// <summary>
 /// Scania's new passport of a demo battery placed on the market again (step 4c-1): made, given a warranty, published;

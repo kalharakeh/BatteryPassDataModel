@@ -47,10 +47,10 @@ public sealed class SuccessionTests(MongoFixture mongo)
         var rig = await RepurposedAsync();
         var service = StatusChangeTests.Service(rig);
 
-        var repair = await service.ChangeAsync(Team, rig.PackId, new StatusChange(StatusEvent.Repaired, await StatusChangeTests.CurrentAsync(rig), "2026-10-20", "Fan."));
+        var waste = await service.ChangeAsync(Team, rig.PackId, new StatusChange(StatusEvent.Waste, await StatusChangeTests.CurrentAsync(rig)));
         var correction = await service.ChangeAsync(Team, rig.PackId, new StatusChange(StatusEvent.Corrected, await StatusChangeTests.CurrentAsync(rig)));
 
-        Assert.Equal(StatusChangeService.WaitingForSuccessor, repair.Problem);
+        Assert.Equal(StatusChangeService.WaitingForSuccessor, waste.Problem);
         Assert.Null(correction.Problem);
         Assert.Equal("repurposed", correction.NewStatus);
     }
@@ -127,14 +127,12 @@ public sealed class SuccessionTests(MongoFixture mongo)
 
         var live = await rig.Pipeline.SaveAsync(ChangeSender.Feed("bms", BatteryTesting.North), new ChangeSet(TargetKind.Pack, rig.PackId, new Dictionary<string, JsonNode?> { ["stateOfChargeSoC"] = 40 }, "feed"));
         var status = await StatusChangeTests.Service(rig).ChangeAsync(Team, rig.PackId, new StatusChange(StatusEvent.Corrected, await StatusChangeTests.CurrentAsync(rig)));
-        var note = await StatusChangeTests.Service(rig).AddNoteAsync(Team, rig.PackId, "A note.");
         var publish = await rig.Publication.PublishAsync(Team, rig.PackId);
 
         Assert.False(live.Saved);
         Assert.All(live.Keys, key => Assert.Equal(KeyOutcome.Rejected, key.Outcome));
         Assert.Contains("inactive", Assert.Single(live.Keys).Message, StringComparison.Ordinal);
         Assert.Equal(StatusChangeService.NoLongerActive("inactive"), status.Problem);
-        Assert.Equal(StatusChangeService.NoLongerActive("inactive"), note);
         Assert.Equal(PublicationService.NoNewVersion("inactive"), publish.Problem);
         Assert.Equal(DppStatuses.Inactive, (await rig.Store.GetLatestVersionAsync(rig.PackId))!.DppStatus);
     }

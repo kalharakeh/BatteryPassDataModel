@@ -1020,16 +1020,7 @@
       "history": true,
       "modules": 7,
       "accident": "Coolant leak found at the 12-month service; module 4 replaced.",
-      "uploads": true,
-      "status": {
-        "what": "Repaired",
-        "daysAgo": 10,
-        "repair": "Module 4 replaced after a coolant leak.",
-        "restated": {
-          "capacityFade": 6,
-          "powerFade": 4
-        }
-      }
+      "uploads": true
     },
     {
       "serial": "DEMO-C7M-0003",

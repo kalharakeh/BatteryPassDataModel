@@ -899,8 +899,7 @@ public sealed class DemoDataService(
                 ?? SourceValues.Of(attribute, sources)?.Value?.DeepClone();
         }
 
-        var day = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).AddDays(-status.DaysAgo).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        var result = await statusChanges.ChangeAsync(team, packId, new StatusChange(Enum.Parse<StatusEvent>(status.What), restated, day, status.Repair), cancellationToken);
+        var result = await statusChanges.ChangeAsync(team, packId, new StatusChange(Enum.Parse<StatusEvent>(status.What), restated), cancellationToken);
         if (result.Problem is not null)
         {
             throw new InvalidOperationException($"The demo battery {demo.Serial}'s status couldn't change: {result.Problem}.");
@@ -999,8 +998,7 @@ public sealed class DemoDataService(
     /// <summary>
     /// The demo uploads (step 5d, Q25), after the tokens: for each battery the catalogue marks, an export from its
     /// cluster's battery system (its read-write token) two hours ago, and a file of live values from its cluster admin half
-    /// an hour ago (under <see cref="SeedActor"/>), through the one upload engine. Both are marked as demo data. No status change: the battery's demo
-    /// repair is 4b's.
+    /// an hour ago (under <see cref="SeedActor"/>), through the one upload engine. Both are marked as demo data. No status change.
     /// </summary>
     private async Task SeedUploadsAsync(DemoCatalogue catalogue, IReadOnlyDictionary<string, string> writeTokens, CancellationToken cancellationToken)
     {

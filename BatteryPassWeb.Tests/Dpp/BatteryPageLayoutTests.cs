@@ -25,7 +25,7 @@ public sealed class BatteryPageLayoutTests
             Assert.DoesNotContain("<dialog", panel, StringComparison.Ordinal); // a window in a hidden section can't open
             Assert.Contains("@await Html.PartialAsync(\"~/Views/Batteries/_StatusDialog.cshtml\", statusWindows)", page, StringComparison.Ordinal);
             Assert.Contains("data-open-dialog=\"status-dialog\"", page[..page.IndexOf("</header>", StringComparison.Ordinal)], StringComparison.Ordinal);
-            Assert.Contains("data-open-dialog=\"note-dialog\"", page[..page.IndexOf("</header>", StringComparison.Ordinal)], StringComparison.Ordinal);
+            Assert.DoesNotContain("note-dialog", page, StringComparison.Ordinal); // no note to a repair history (decision 135)
             Assert.Contains("<script src=\"~/js/bp-battery-page.js\" asp-append-version=\"true\"></script>", page, StringComparison.Ordinal);
             Assert.Contains("<script src=\"~/js/bp-picture-trim.js\" asp-append-version=\"true\"></script>", page, StringComparison.Ordinal);
             Assert.Contains("@await Html.PartialAsync(\"_StatusHelp\")", page, StringComparison.Ordinal);

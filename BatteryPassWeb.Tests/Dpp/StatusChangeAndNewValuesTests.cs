@@ -22,23 +22,24 @@ public sealed class StatusChangeAndNewValuesTests(MongoFixture mongo)
         var kept = (await rig.Store.GetAsync<SoftwareVersion>(DppTestSeed.VersionId))!.Values[test.Property];
         await rig.Store.SetValuesAsync<SoftwareVersion>(DppTestSeed.VersionId, new Dictionary<string, AttributeValue>(), [test.Property]); // as v3.8 left it
 
-        var refused = await StatusChangeTests.Service(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, await RepairAsync(rig));
+        var refused = await StatusChangeTests.Service(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, await CorrectionAsync(rig));
 
         Assert.Null(refused.Version);
         Assert.Contains("E10 Test of the idle temperature range", refused.Problem, StringComparison.Ordinal);
         Assert.Equal(1, (await rig.Store.GetActiveVersionAsync(rig.PackId))!.Number);
 
         await rig.Store.SetValuesAsync<SoftwareVersion>(DppTestSeed.VersionId, new Dictionary<string, AttributeValue> { [test.Property] = kept });
-        var done = await StatusChangeTests.Service(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, await RepairAsync(rig));
+        var done = await StatusChangeTests.Service(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, await CorrectionAsync(rig));
 
         Assert.Null(done.Problem);
         Assert.Equal(2, done.Version!.Number);
     }
 
-    private static async Task<StatusChange> RepairAsync(PublicationRig rig)
+    /// <summary>The team's "Correct the values" with a new capacity fade (a repair is no status change since decision 135).</summary>
+    private static async Task<StatusChange> CorrectionAsync(PublicationRig rig)
     {
         var values = await StatusChangeTests.CurrentAsync(rig);
         values["capacityFade"] = JsonValue.Create(6m);
-        return new StatusChange(StatusEvent.Repaired, values, "2026-10-20", "Module 4 replaced after a coolant leak.");
+        return new StatusChange(StatusEvent.Corrected, values);
     }
 }

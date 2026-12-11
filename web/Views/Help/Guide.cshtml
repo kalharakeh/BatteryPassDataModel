@@ -97,8 +97,8 @@
                     <h2>Your batteries <span class="bp-soft-tag">Customer users</span></h2>
                     <ol class="bp-steps">
                         <li><strong><a href="/registry">The Registry</a></strong><p>Lists your batteries, each with its two badges. Its icons open the battery's public page and detail page.</p></li>
-                        <li><strong>The detail page</strong><p>The purchaser values, the repair history and the shared values. "Live values" shows the last week's readings as small charts, and the time spent at each temperature and state of charge as bars; "Modules" lists the battery's modules.</p></li>
-                        <li><strong>Changes</strong><p>Your customer admins correct live values, add accident reports, record repairs and hand batteries over. Ask them, or the manufacturer's team.</p></li>
+                        <li><strong>The detail page</strong><p>The purchaser values and the shared values. "Live values" shows the last week's readings as small charts, and the time spent at each temperature and state of charge as bars; "Modules" lists the battery's modules.</p></li>
+                        <li><strong>Changes</strong><p>Your customer admins correct live values, add accident reports, change the battery status and hand batteries over. Ask them, or the manufacturer's team.</p></li>
                     </ol>
                 </section>
             }
@@ -161,9 +161,7 @@
                         <dt>Accident reports</dt>
                         <dd>"Add a report" uploads one; the passport's accident page lists them for its readers. A report added by mistake is withdrawn by the team.</dd>
                         <dt>Change status</dt>
-                        <dd>"What happened?": Repaired, Prepared for re-use and placed on the market again, Remanufactured, Repurposed or Waste. The window asks for the re-stated fades and lifetime, filled in with the current ones. A repair keeps the passport and adds to its repair history. The three that place the battery on the market again lead to a new linked passport, from Scania or another operator. Waste asks a second question ("Is it waste?" with "Yes, it is waste" or "No, go back") before it is saved, and it is final for you: only the team can undo it. A status change makes a new version, so when the passport can't get one yet (a value it needs is missing, or its model's three questions aren't answered), the Status section says "No status change can be made now", names what is missing and who adds it, and doesn't offer "Change status". Notes, live values, accident reports and hand-overs are not affected.</dd>
-                        <dt>Add a note</dt>
-                        <dd>A correction to the repair history; nothing in the history is changed or removed.</dd>
+                        <dd>"What happened?": Prepared for re-use and placed on the market again, Remanufactured, Repurposed or Waste. The window asks for the re-stated fades and lifetime, filled in with the current ones. A repair isn't a status change, so it isn't among them: after a repair, if a value changed, ask the team to correct it with "Correct the values". The three that place the battery on the market again lead to a new linked passport, from Scania or another operator. Waste asks a second question ("Is it waste?" with "Yes, it is waste" or "No, go back") before it is saved, and it is final for you: only the team can undo it. A status change makes a new version, so when the passport can't get one yet (a value it needs is missing, or its model's three questions aren't answered), the Status section says "No status change can be made now", names what is missing and who adds it, and doesn't offer "Change status". Live values, accident reports and hand-overs are not affected.</dd>
                         <dt>Hand over…</dt>
                         <dd>Type the receiving customer's ID (their admins find it at the top of their Registry and of their Admin page); the app shows its name to confirm. Until its admins accept on their Registry's "Waiting for you" card, the battery stays yours. Afterwards you no longer see its purchaser values.</dd>
                         <dt>Waiting for you</dt>
@@ -176,11 +174,11 @@
                     <h2>Upload a file <span class="bp-soft-tag">Team and customer admins</span></h2>
                     <p>On a battery's page, "Upload a file" takes one JSON file for that battery: the app's upload format, or the battery system's export as it is. You see what would change before anything is saved. A marked or earlier passport takes no file.@if (SoftwareVersions.IsOn) {<text> The export says which software the battery runs; if that isn't the battery's software version, the result says so and nothing about the version changes.</text>}</p>
                     <ul>
-                        <li><a href="/help/samples/@BatteryPassWeb.Dpp.Uploads.UploadSamples.UploadFileName" download>An upload file</a>: live values and a repair, with one re-stated value, for the demo battery @BatteryPassWeb.Dpp.Uploads.UploadSamples.Serial. A status change goes in the same way: <code>"batteryStatus": "waste"</code> (or re-used, remanufactured, repurposed) among the values.</li>
+                        <li><a href="/help/samples/@BatteryPassWeb.Dpp.Uploads.UploadSamples.UploadFileName" download>An upload file</a>: live values for the demo battery @BatteryPassWeb.Dpp.Uploads.UploadSamples.Serial. A status change goes in the same way: <code>"batteryStatus": "waste"</code> (or re-used, remanufactured, repurposed) among the values.</li>
                         <li><a href="/help/samples/@BatteryPassWeb.Dpp.Uploads.UploadSamples.ExportFileName" download>A battery system export</a> (mapping BMS2_ACO) of the same demo battery, with made-up values.</li>
                     </ul>
                     <p>A value the app keeps itself, such as the accident link (#92), is never changed by a file: it shows "Not saved". "Check the file" shows a battery's current value only for values you may see.</p>
-                    <p class="bp-help-text mb-0">Status changes and repairs are made on the battery's page only; the API refuses them. Many batteries in one file go through the API's upload.</p>
+                    <p class="bp-help-text mb-0">Status changes are made on the battery's page only; the API refuses them. A file that gives a reason, such as <code>"reason": "repair"</code>, is refused: a repair isn't a status change. Many batteries in one file go through the API's upload.</p>
                 </section>
             }
 
@@ -302,7 +300,7 @@
                     <h2>After publishing <span class="bp-soft-tag">Team</span></h2>
                     <dl class="bp-word-list">
                         <dt>Everything a cluster admin does</dt>
-                        <dd>Live values, accident reports, status changes, notes and uploads, on any battery. Only the team gets "Correct the values" in the status window: the status stays, and a new version is published. Only the team gets "Undo the waste" there: give a reason, and the battery goes back to the status it had before.</dd>
+                        <dd>Live values, accident reports, status changes and uploads, on any battery. Only the team gets "Correct the values" in the status window: the status stays, and a new version is published. After a repair, if a value changed, use "Correct the values"; a repair isn't a status change. Only the team gets "Undo the waste" there: give a reason, and the battery goes back to the status it had before.</dd>
                         <dt>Saved changes are waiting</dt>
                         <dd>A published battery whose saved data differs from its public passport, because a missing value or an unanswered model question holds back the new version. The battery's overview says so and lists what is missing; the battery list names these batteries. Once nothing is in the way, "Publish the waiting changes" on the battery's page publishes it (most ways of saving do it by themselves).</dd>
                         <dt>Check all passports now</dt>

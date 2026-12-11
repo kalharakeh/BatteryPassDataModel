@@ -19,7 +19,7 @@ namespace BatteryPassWeb.Dpp.Uploads;
 /// <param name="Modules">What happened to the battery's module list, when the file had one; null otherwise.</param>
 /// <param name="Notes">What the file's adapter wants the sender to know, e.g. a value it couldn't read.</param>
 /// <param name="Sent">The values the battery's entry sent, as JSON text, by key (step 5c).</param>
-/// <param name="Status">The status change or repair in words (step 5d); null when the entry asked for none.</param>
+/// <param name="Status">The status change in words (step 5d); null when the entry asked for none.</param>
 /// <param name="Kept">Re-stated values the file left out, taken from the battery's current ones (Q8).</param>
 /// <param name="Passport">For a published battery after a save: what its passport got (round two, A3); null otherwise.</param>
 public sealed record UploadedBatteryReport(
@@ -161,7 +161,7 @@ public sealed class UploadService(
                 continue;
             }
 
-            // A status change or repair first (Q22): refused, nothing of the battery is saved; the API takes none (Q23).
+            // A status change first (Q22): refused, nothing of the battery is saved; the API takes none (Q23).
             string? statusWords = null;
             IReadOnlyList<KeyResult> statusKeys = [];
             IReadOnlyCollection<string> kept = [];
@@ -175,7 +175,7 @@ public sealed class UploadService(
                     continue;
                 }
 
-                var (changed, keptKeys, restated, day) = await StatusAsync(sender, pack, entry, asked, preview, cancellationToken);
+                var (changed, keptKeys, restated) = await StatusAsync(sender, pack, entry, asked, preview, cancellationToken);
                 statusKeys = changed.Keys.Where(key => key.Key != StatusProperty).ToArray();
                 kept = keptKeys;
                 foreach (var key in restated.Keys)
@@ -189,7 +189,7 @@ public sealed class UploadService(
                     continue;
                 }
 
-                statusWords = StatusWords(asked, day, changed.NewStatus ?? string.Empty, done: !preview);
+                statusWords = StatusWords(asked, changed.NewStatus ?? string.Empty, done: !preview);
                 current = entry with { Values = entry.Values.Where(pair => !restated.ContainsKey(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal) };
             }
 
@@ -519,10 +519,9 @@ public sealed class UploadService(
 
     /// <summary>
     /// The entry's status change through <see cref="StatusChangeService"/> (Q20–Q22), as the upload: the re-stated values
-    /// it gives, and the battery's current ones for those it leaves out (Q8, "kept"). A repair's day is the file's
-    /// repairDate, else the day of measuredAt, else today.
+    /// it gives, and the battery's current ones for those it leaves out (Q8, "kept").
     /// </summary>
-    private async Task<(StatusChangeResult Result, IReadOnlyCollection<string> Kept, IReadOnlyDictionary<string, JsonNode?> Restated, string Day)> StatusAsync(
+    private async Task<(StatusChangeResult Result, IReadOnlyCollection<string> Kept, IReadOnlyDictionary<string, JsonNode?> Restated)> StatusAsync(
         ChangeSender sender, BatteryPack pack, UploadEntry entry, UploadStatus asked, bool preview, CancellationToken cancellationToken)
     {
         var sources = await store.LoadSourcesAsync(pack.Id, cancellationToken);
@@ -542,21 +541,17 @@ public sealed class UploadService(
             }
         }
 
-        var day = asked.RepairDate ?? clock.GetUtcNow().UtcDateTime.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        var result = await statusChanges.ChangeAsync(sender, pack.Id, new StatusChange(asked.What, restated, day, asked.RepairDescription), cancellationToken, preview, "upload");
-        return (result, kept, restated, day);
+        var result = await statusChanges.ChangeAsync(sender, pack.Id, new StatusChange(asked.What, restated), cancellationToken, preview, "upload");
+        return (result, kept, restated);
     }
 
     /// <summary>The status change in words, for the check (Q21) and, once saved, the battery's earlier uploads.</summary>
-    public static string StatusWords(UploadStatus asked, string day, string to, bool done)
+    public static string StatusWords(UploadStatus asked, string to, bool done)
     {
         ArgumentNullException.ThrowIfNull(asked);
         var becomes = done ? "became" : "becomes";
-        var description = asked.RepairDescription?.Trim() ?? string.Empty;
-        var said = description.EndsWith('.') || description.EndsWith('!') || description.EndsWith('?') ? $"“{description}”" : $"“{description}.”";
         return asked.What switch
         {
-            StatusEvent.Repaired => $"Repaired on {ValueWords.Day(day)}: {said} The status {becomes} {to}, with a new version.",
             StatusEvent.Waste => $"The status {becomes} waste, with a new version.",
             _ => $"The status {becomes} {to}, with a new version. Then name who places the battery on the market again, on this page.",
         };

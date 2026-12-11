@@ -308,7 +308,7 @@ public sealed record BatteryPage(
             };
             if (Status is { } status)
             {
-                sections.Add(new("status", "Status & repairs", "swap", BatterySections.StatusHint(status)));
+                sections.Add(new("status", "Status", "swap", BatterySections.StatusHint(status)));
             }
 
             sections.Add(new("live", "Live values", "live", BatterySections.LiveHint(Pack, Live)));

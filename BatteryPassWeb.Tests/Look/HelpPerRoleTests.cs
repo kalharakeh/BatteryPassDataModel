@@ -68,7 +68,7 @@ public sealed class HelpPerRoleTests
     {
         var part = Part("look-after");
 
-        foreach (var words in new[] { "<dt>Live values</dt>", "<dt>Accident reports</dt>", "\"Add a report\"", "<dt>Change status</dt>", "Repaired, Prepared for re-use and placed on the market again, Remanufactured, Repurposed or Waste", "<dt>Add a note</dt>", "<dt>Hand over…</dt>", "<dt>Waiting for you</dt>", "Accept or Decline", "is read only" })
+        foreach (var words in new[] { "<dt>Live values</dt>", "<dt>Accident reports</dt>", "\"Add a report\"", "<dt>Change status</dt>", "\"What happened?\": Prepared for re-use and placed on the market again, Remanufactured, Repurposed or Waste.", "A repair isn't a status change", "<dt>Hand over…</dt>", "<dt>Waiting for you</dt>", "Accept or Decline", "is read only" })
         {
             Assert.Contains(words, part, StringComparison.Ordinal);
         }

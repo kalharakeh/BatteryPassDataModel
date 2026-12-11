@@ -1,7 +1,8 @@
 @using BatteryPassWeb.Dpp.Pages
 @model StatusCardView
-@* The battery status card (step 4b, mock-up S2), on both battery pages: the "Status & repairs" section of the side menu
-   (redesign R4). Its windows are at page level (_StatusDialog); an earlier or new passport shows in the header. *@
+@* The battery status card (step 4b, mock-up S2), on both battery pages: the "Status" section of the side menu
+   (redesign R4). Its window is at page level (_StatusDialog); an earlier or new passport shows in the header. No repair
+   history since decision 135: a repair isn't a status change. *@
 <section class="bp-card bp-console-form-card bp-battery-card" id="status">
     <div class="bp-battery-card-head">
         <div>
@@ -13,15 +14,15 @@
                 }
                 @if (Model.Since is { } since)
                 {
-                    <span class="text-secondary">since @ValueWords.Time(since)@(Model.AfterRepair ? ", after a repair" : string.Empty)</span>
+                    <span class="text-secondary">since @ValueWords.Time(since)</span>
                 }
             </div>
             <p class="mb-0">@(Model.WhyNot ?? (Model.Status == "waste" ? "The battery is waste. Mistyped values can still be corrected, and the team can undo the waste if it was set by mistake." : "A status change also re-states the fades and the expected lifetime, and publishes a new version of this passport."))</p>
         </div>
-        @* Change status and Add a note are the header's actions only (redesign R5's page review: one place per action). *@
-        @if (Model.CanChange || Model.MayAddNote)
+        @* Change status is the header's action only (redesign R5's page review: one place per action). *@
+        @if (Model.CanChange)
         {
-            <p class="bp-help-text mb-0">@(Model.CanChange && Model.MayAddNote ? "Change status and Add a note are" : Model.CanChange ? "Change status is" : "Add a note is") among the page's actions.</p>
+            <p class="bp-help-text mb-0">Change status is among the page's actions.</p>
         }
     </div>
     @await Html.PartialAsync("~/Views/Batteries/_CardMessages.cshtml", "status")
@@ -81,22 +82,4 @@
             }
         </div>
     }
-    <h3 class="h6 mt-3 mb-0">Repair history <em class="bp-field-marker">Not passport data</em></h3>
-    @if (Model.Repairs.Count == 0)
-    {
-        <p class="bp-help-text mt-2 mb-0">No repairs recorded.</p>
-    }
-    else
-    {
-        <ul class="bp-history">
-            @foreach (var repair in Model.Repairs)
-            {
-                <li><time datetime="@repair.Date">@ValueWords.Day(repair.Date)</time><span>@if (repair.IsCorrection)
-                    {
-                        <span class="bp-soft-tag">Correction</span>
-                    } @repair.Description</span><small>@(repair.IsCorrection ? "Added" : "Recorded") @ValueWords.Time(repair.RecordedAtUtc) by @repair.RecordedBy</small></li>
-            }
-        </ul>
-    }
-    <small class="bp-field-help d-block mt-2">Seen by the battery's @(Model.ForTeam ? "cluster" : "customer"), market surveillance and @(Model.ForTeam ? "your team" : "the team"), with the status.</small>
 </section>

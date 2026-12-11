@@ -101,7 +101,7 @@ public sealed class DemoClearTests(MongoFixture mongo)
         var packs = (await rig.All(DppStore.Packs)).Select(pack => pack["_id"].AsString).ToList();
         Assert.Equal(10, packs.Count);
         Assert.Empty(packs.Intersect(firstPacks));
-        Assert.Equal(12, await rig.Count(DppStore.Versions));
+        Assert.Equal(11, await rig.Count(DppStore.Versions)); // C7M-0001 has no repair version since decision 135
         Assert.Equal(7, result.Tokens.Count);
         Assert.Empty(result.Tokens.Select(token => token.Value).Intersect(first.Tokens.Select(token => token.Value)));
         Assert.Contains("10 batteries removed", result.Done);

@@ -49,7 +49,6 @@ public sealed class DemoPagesTests(MongoFixture mongo)
 
         Assert.False(demo.MayMarkInvalid);
         Assert.False(demo.ReaderSeesMore);
-        Assert.Null(demo.Repairs); // the purchaser's and repairers' app data (no module IDs on the passport since decision 122)
         Assert.Equal(visitor.Audiences.Select(audience => audience.Title), demo.Audiences.Select(audience => audience.Title));
         Assert.True(real.MayMarkInvalid);
         Assert.True(real.ReaderSeesMore);
