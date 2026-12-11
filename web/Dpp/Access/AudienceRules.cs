@@ -87,4 +87,16 @@ public static class AudienceRules
             || ((reader.Roles.Contains(ReaderRole.ClusterUser) || reader.Roles.Contains(ReaderRole.ClusterAdmin))
                 && batteryClusterIds.Any(reader.ClusterIds.Contains));
     }
+
+    /// <summary>
+    /// Whether the reader may see the battery's repair history (design 7.9; decision 121): the purchaser data's readers,
+    /// and the 'Repair, repurposing and remanufacturing' accounts, who see it read only. Recyclers, treatment facilities,
+    /// notified bodies, the Commission and the public don't.
+    /// </summary>
+    public static bool MaySeeRepairHistory(Reader reader, IReadOnlyCollection<string> batteryClusterIds)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+        ArgumentNullException.ThrowIfNull(batteryClusterIds);
+        return MaySeePurchaserData(reader, batteryClusterIds) || reader.Roles.Contains(ReaderRole.LiRepair);
+    }
 }
