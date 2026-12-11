@@ -366,7 +366,7 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
             KeyFigures = KeyFigures.From(number => Find(everyone, AttributeCatalog.ByNumber(number)), Words, carbon),
             PublicData = PublicPassport.Data(everyone, reader.PublicProof(version, everyone)),
             EuPublicData = euPublic,
-            ContentSpecificationIds = euPublic?[BatteryPassWeb.Dpp.EuView.EuFields.ContentSpecificationIds] is JsonArray specifications
+            ContentSpecificationIds = euPublic[BatteryPassWeb.Dpp.EuView.EuFields.ContentSpecificationIds] is JsonArray specifications
                 ? specifications.Select(specification => specification?.GetValue<string>()).OfType<string>().ToArray()
                 : BatteryPassWeb.Dpp.EuView.EuFormat.ContentSpecificationIds,
             EuPublicProof = reader.EuPublicProof(version, euPublic),
