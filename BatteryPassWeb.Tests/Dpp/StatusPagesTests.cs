@@ -157,7 +157,7 @@ public sealed class StatusPagesTests(MongoFixture mongo)
     [InlineData(ReaderRole.MarketSurveillance, true)]
     [InlineData(ReaderRole.Team, true)]
     [InlineData(ReaderRole.Commission, false)]
-    [InlineData(ReaderRole.LiRepair, false)]
+    [InlineData(ReaderRole.LiRepair, true)] // at the end of their Shared tab (decision 121)
     public async Task TheDetailPage_ShouldShowTheRepairHistoryToThoseWhoSeeTheStatus(ReaderRole role, bool sees)
     {
         var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
