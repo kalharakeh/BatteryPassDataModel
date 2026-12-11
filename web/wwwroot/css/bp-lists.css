@@ -1,0 +1,75 @@
+/* The long lists (package E3): search, filters and pages. Linked only by the list partials and pages that use it. */
+
+/* Finding U10: Status, Cluster and Model beside the search, each with its small name above. */
+.bp-battery-list-tools { align-items: flex-end; }
+.bp-list-filters { display: flex; flex: 1 1 880px; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 0; }
+.bp-list-filters-search { display: flex; flex: 1 1 280px; align-items: center; gap: 8px; }
+.bp-list-filters-search input { flex: 1 1 200px; min-width: 0; }
+.bp-list-filters-picks { display: flex; gap: 8px; }
+.bp-filter { display: block; width: 190px; margin: 0; }
+.bp-filter.is-cluster { width: 240px; }
+.bp-filter > span:first-child { display: block; margin-bottom: 3px; color: var(--bp-muted); font-size: 0.8rem; font-weight: 700; }
+.bp-filter .bp-select-shell { display: block; }
+.bp-list-filters-picks select { width: 100%; text-overflow: ellipsis; }
+
+/* The pager under a list. */
+.bp-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; padding: 12px 16px; border-top: 1px solid var(--bp-border); }
+.bp-pager-size { margin-right: auto; color: var(--bp-muted); font-size: 0.88rem; }
+.bp-pager-step, .bp-pager-number { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--bp-border); border-radius: 8px; font-weight: 600; text-decoration: none; }
+.bp-pager-number.is-current { border-color: var(--bp-primary); background: var(--bp-primary); color: #fff; }
+.bp-pager-step.is-off { color: var(--bp-muted); opacity: 0.55; }
+.bp-pager-gap { padding: 0 4px; color: var(--bp-muted); }
+
+@media (max-width: 767px) {
+  .bp-list-filters, .bp-list-filters-search { flex-basis: 100%; }
+  .bp-list-filters-picks { flex: 1 1 100%; gap: 6px; }
+  .bp-list-filters-picks .bp-filter { flex: 1 1 0; width: auto; min-width: 0; }
+  .bp-list-filters-picks select { padding-left: 0.5rem !important; padding-right: 1.4rem !important; font-size: 0.86rem; }
+  .bp-list-filters-picks .bp-select-shell::after { right: 0.55rem; }
+}
+
+/* Finding P03: on a phone a battery is a short row: serial number, model, the two badges and "Open". */
+.bp-phone-rows .bp-phone-open { display: none; }
+
+@media (max-width: 767px) {
+  .bp-desk-only { display: none !important; }
+  .bp-mobile-card-table.bp-phone-rows tbody { gap: 8px; }
+  .bp-mobile-card-table.bp-phone-rows tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "serial open" "model open" "status status"; column-gap: 10px; row-gap: 2px; padding: 10px 12px; }
+  .bp-mobile-card-table.bp-phone-rows td { display: block; padding: 0 !important; }
+  .bp-mobile-card-table.bp-phone-rows td::before { display: none; }
+  .bp-mobile-card-table.bp-phone-rows td[data-label="Serial number"] { grid-area: serial; font-weight: 700; }
+  .bp-mobile-card-table.bp-phone-rows td[data-label="Model"] { grid-area: model; color: var(--bp-muted); }
+  .bp-mobile-card-table.bp-phone-rows td[data-label="Status"] { grid-area: status; padding-top: 4px !important; }
+  .bp-mobile-card-table.bp-phone-rows td:is([data-label="Batch"], [data-label="Cluster"], [data-label="Customer"], [data-label="Updated"], .bp-action-cell) { display: none; }
+  .bp-mobile-card-table.bp-phone-rows td.bp-phone-open { display: flex; grid-area: open; align-items: center; width: auto !important; }
+  .bp-phone-rows .bp-id-copy-row > button { display: none; }
+  .bp-phone-rows .bp-badge-kind { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* Findings U10 and U23, users and API tokens: a search button, the count line, and closed rows that are links. */
+.bp-list-find { display: flex; flex: 0 1 420px; gap: 8px; margin: 0; }
+.bp-list-find .bp-list-search { flex: 1 1 200px; min-width: 0; margin: 0; }
+.bp-list-count { margin: 0; padding: 0 20px 10px; color: var(--bp-muted); font-size: 0.9rem; }
+.bp-row > .bp-row-head { display: grid; grid-template-columns: var(--bp-row-columns, minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1.6fr) 96px); align-items: center; gap: 6px 20px; padding: 12px 20px; color: inherit; text-decoration: none; }
+.bp-row > .bp-row-head:hover { background: rgba(42, 110, 207, 0.05); color: inherit; }
+
+@media (max-width: 767px) {
+  .bp-list-find { flex-basis: 100%; }
+  .bp-list-count { padding-inline: 16px; }
+  .bp-row > .bp-row-head { grid-template-columns: minmax(0, 1fr) auto; padding: 14px 16px; }
+  .bp-row > .bp-row-head > :not(.bp-row-title):not(.bp-row-open) { grid-column: 1 / -1; }
+  .bp-row > .bp-row-head > .bp-row-open { grid-column: 2; grid-row: 1; }
+}
+
+/* Finding U18: the Battery IDs boxes, real IDs large and test IDs small under them. */
+.bp-ids-counts dd small { font-size: 0.75rem; font-weight: 600; color: var(--bp-muted); }
+.bp-ids-counts dd.bp-ids-test { font-size: 0.82rem; font-weight: 600; color: var(--bp-muted); }
+
+/* Finding U22: the audit log's days fold. */
+.bp-auditlog-fold { margin-top: 10px; border-top: 1px solid var(--bp-border); }
+.bp-auditlog-fold > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 10px 0; cursor: pointer; list-style: none; }
+.bp-auditlog-fold > summary::-webkit-details-marker { display: none; }
+.bp-auditlog-fold > summary::before { content: "\25B8"; color: var(--bp-muted); }
+.bp-auditlog-fold[open] > summary::before { content: "\25BE"; }
+.bp-auditlog-fold > summary .bp-auditlog-day { margin: 0; }
+.bp-auditlog-fold-count { color: var(--bp-muted); font-size: 0.86rem; }

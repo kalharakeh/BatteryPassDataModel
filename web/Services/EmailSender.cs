@@ -6,10 +6,36 @@ using Microsoft.Extensions.Options;
 
 namespace BatteryPassWeb.Services;
 
+/// <summary>
+/// One e-mail with a one-time password: an invitation (decision 51) or a "Forgot password" reset. The owner's flow writes and
+/// sends it; <see cref="Kind"/> tells it which text to use.
+/// </summary>
+public sealed record OneTimePasswordMail(string Kind, string Email, string Name, string TemporaryPassword, DateTimeOffset ValidUntil, string SignInUrl)
+{
+    public const string Invite = "invite";
+    public const string Reset = "reset";
+
+    /// <summary>An invitation for a guest (R13): the same one-time password, worded as access to named batteries until a date.</summary>
+    public const string GuestInvite = "guest-invite";
+
+    /// <summary>A guest invitation's last day of access; null for every other mail.</summary>
+    public DateOnly? AccessUntil { get; init; }
+
+    /// <summary>A guest invitation's batteries, by serial number; null for every other mail.</summary>
+    public IReadOnlyList<string>? Batteries { get; init; }
+}
+
+/// <summary>What a guest invitation says besides G5's invitation (R13): until when, and which batteries.</summary>
+public sealed record GuestInvitation(DateOnly AccessUntil, IReadOnlyList<string> Batteries);
+
 public interface IEmailSender
 {
     bool IsConfigured { get; }
     Task SendTemporaryPasswordAsync(string recipientEmail, string temporaryPassword, CancellationToken cancellationToken = default);
+
+    /// <summary>The mail with what the flow needs to word it; a sender that only knows the older call sends it that way.</summary>
+    Task SendOneTimePasswordAsync(OneTimePasswordMail mail, CancellationToken cancellationToken = default) =>
+        SendTemporaryPasswordAsync(mail.Email, mail.TemporaryPassword, cancellationToken);
 }
 
 public sealed class PowerAutomateEmailSender : IEmailSender
@@ -32,7 +58,18 @@ public sealed class PowerAutomateEmailSender : IEmailSender
         !string.IsNullOrWhiteSpace(_options.PowerAutomateResetWebhookUrl)
         && Uri.TryCreate(_options.PowerAutomateResetWebhookUrl, UriKind.Absolute, out _);
 
-    public async Task SendTemporaryPasswordAsync(string recipientEmail, string temporaryPassword, CancellationToken cancellationToken = default)
+    public Task SendTemporaryPasswordAsync(string recipientEmail, string temporaryPassword, CancellationToken cancellationToken = default) =>
+        SendOneTimePasswordAsync(new OneTimePasswordMail(OneTimePasswordMail.Reset, recipientEmail, recipientEmail, temporaryPassword, DateTimeOffset.UtcNow.AddMinutes(60), SignInUrl()), cancellationToken);
+
+    /// <summary>The site's sign-in page from APP_BASE_URL; empty when it isn't set (never from a request's own host name).</summary>
+    private string SignInUrl() =>
+        string.IsNullOrWhiteSpace(_options.AppBaseUrl) ? string.Empty : _options.AppBaseUrl.Trim().TrimEnd('/') + "/login";
+
+    /// <summary>
+    /// Posts the mail to the owner's Power Automate flow. The one-time password travels in the body because the flow writes
+    /// the mail (accepted in G5b); it is never logged, and neither is the flow's answer, which might repeat the body.
+    /// </summary>
+    public async Task SendOneTimePasswordAsync(OneTimePasswordMail mail, CancellationToken cancellationToken = default)
     {
         if (!IsConfigured)
         {
@@ -47,24 +84,36 @@ public sealed class PowerAutomateEmailSender : IEmailSender
             request.Headers.TryAddWithoutValidation("x-battery-pass-secret", _options.PowerAutomateResetWebhookSecret);
         }
 
+        // email, temporaryPassword and appName stay exactly as before, so the owner's flow works until it is edited.
         var payload = JsonSerializer.Serialize(new
         {
-            email = recipientEmail,
-            temporaryPassword,
+            email = mail.Email,
+            temporaryPassword = mail.TemporaryPassword,
             appName = string.IsNullOrWhiteSpace(_options.PasswordResetAppName)
                 ? "Battery Pass"
-                : _options.PasswordResetAppName
+                : _options.PasswordResetAppName,
+            kind = mail.Kind,
+            name = mail.Name,
+            validUntil = mail.ValidUntil.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture),
+            signInUrl = string.IsNullOrWhiteSpace(mail.SignInUrl) ? SignInUrl() : mail.SignInUrl,
         });
+        if (mail.Kind == OneTimePasswordMail.GuestInvite)
+        {
+            // R13: a guest invitation adds the last day of access and the batteries; every field above stays as it is.
+            var guest = System.Text.Json.Nodes.JsonNode.Parse(payload)!.AsObject();
+            guest["accessUntil"] = mail.AccessUntil?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+            guest["batteries"] = string.Join(", ", mail.Batteries ?? []);
+            payload = guest.ToJsonString();
+        }
+
         request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
 
         using var response = await _httpClient.SendAsync(request, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
-            var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
             _logger.LogWarning(
-                "Power Automate password reset webhook returned {StatusCode}: {ResponseBody}",
-                (int)response.StatusCode,
-                responseBody);
+                "Power Automate password reset webhook returned {StatusCode}.",
+                (int)response.StatusCode);
             throw new InvalidOperationException($"Power Automate password reset webhook failed with HTTP {(int)response.StatusCode}.");
         }
     }

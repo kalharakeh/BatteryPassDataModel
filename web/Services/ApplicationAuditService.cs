@@ -152,49 +152,114 @@ public sealed class ApplicationAuditService
             .ToList();
     }
 
-    public async Task<IReadOnlyList<BsonDocument>> ListApplicationAuditEventsAsync(
-        ApplicationAuditFilter filter,
+    /// <summary>
+    /// One record's events of one type since a moment, newest first, e.g. a battery's saved values (the change log). The
+    /// times are stored as round-trip text in UTC, which sorts and compares like the moments themselves.
+    /// </summary>
+    public async Task<IReadOnlyList<BsonDocument>> ListEntityEventsAsync(
+        string eventType,
+        string entityType,
+        string entityId,
+        DateTime sinceUtc,
         CancellationToken cancellationToken = default)
     {
+        if (GetApplicationAuditEventsCollection() is not { } collection)
+        {
+            return [];
+        }
+
+        var filter = Builders<BsonDocument>.Filter;
+        var since = new DateTimeOffset(DateTime.SpecifyKind(sinceUtc, DateTimeKind.Utc)).ToString("O");
+        return await collection
+            .Find(filter.Eq("eventType", eventType) & filter.Eq("entityType", entityType) & filter.Eq("entityId", entityId) & filter.Gte("createdAt", since))
+            .Sort(Builders<BsonDocument>.Sort.Descending("createdAt"))
+            .Limit(5000)
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>Every event of one record, newest first: a battery's whole timeline (redesign R6, the cluster admin's History).</summary>
+    public async Task<IReadOnlyList<BsonDocument>> ListEntityTimelineAsync(string entityType, string entityId, CancellationToken cancellationToken = default)
+    {
+        if (GetApplicationAuditEventsCollection() is not { } collection)
+        {
+            return [];
+        }
+
+        var filter = Builders<BsonDocument>.Filter;
+        return await collection
+            .Find(filter.Eq("entityType", entityType) & filter.Eq("entityId", entityId))
+            .Sort(Builders<BsonDocument>.Sort.Descending("createdAt"))
+            .Limit(5000)
+            .ToListAsync(cancellationToken);
+    }
+
+    public Task<IReadOnlyList<BsonDocument>> ListApplicationAuditEventsAsync(
+        ApplicationAuditFilter filter,
+        CancellationToken cancellationToken = default) =>
+        ListApplicationAuditEventsAsync(filter, static _ => { }, cancellationToken);
+
+    /// <param name="cutOff">
+    /// Told when a read limit left events out, with the time of the newest one left out: the list may lack events as old
+    /// as that, or older. A collection is cut before the filter, so this can be so for a short filtered list too.
+    /// </param>
+    public async Task<IReadOnlyList<BsonDocument>> ListApplicationAuditEventsAsync(
+        ApplicationAuditFilter filter,
+        Action<string> cutOff,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(cutOff);
         var events = new List<BsonDocument>();
         var readLimit = Math.Clamp(filter.Limit <= 0 ? 500 : filter.Limit, 50, 1000);
 
-        if (GetApplicationAuditEventsCollection() is { } appCollection)
+        var leftOut = new List<string>(); // the newest event each limit left out
+
+        // One more than the limit is read, to know whether the collection holds more than the list takes.
+        async Task ReadAsync(IMongoCollection<BsonDocument> collection, Func<BsonDocument, BsonDocument> normalize)
         {
-            var appEvents = await appCollection
+            var read = await collection
                 .Find(Builders<BsonDocument>.Filter.Empty)
                 .Sort(Builders<BsonDocument>.Sort.Descending("createdAt"))
-                .Limit(readLimit)
+                .Limit(readLimit + 1)
                 .ToListAsync(cancellationToken);
-            events.AddRange(appEvents.Select(NormalizeApplicationAuditEvent));
+            if (read.Count > readLimit)
+            {
+                leftOut.Add(BsonHelpers.GetString(normalize(read[readLimit]), "createdAt"));
+            }
+
+            events.AddRange(read.Take(readLimit).Select(normalize));
+        }
+
+        if (GetApplicationAuditEventsCollection() is { } appCollection)
+        {
+            await ReadAsync(appCollection, NormalizeApplicationAuditEvent);
         }
 
         if (GetPassportAuditEventsCollection() is { } passportCollection)
         {
-            var passportEvents = await passportCollection
-                .Find(Builders<BsonDocument>.Filter.Empty)
-                .Sort(Builders<BsonDocument>.Sort.Descending("createdAt"))
-                .Limit(readLimit)
-                .ToListAsync(cancellationToken);
-            events.AddRange(passportEvents.Select(NormalizePassportAuditEvent));
+            await ReadAsync(passportCollection, NormalizePassportAuditEvent);
         }
 
         if (GetBatteryAuditEventsCollection() is { } batteryCollection)
         {
-            var batteryEvents = await batteryCollection
-                .Find(Builders<BsonDocument>.Filter.Empty)
-                .Sort(Builders<BsonDocument>.Sort.Descending("createdAt"))
-                .Limit(readLimit)
-                .ToListAsync(cancellationToken);
-            events.AddRange(batteryEvents.Select(NormalizeBatteryAuditEvent));
+            await ReadAsync(batteryCollection, NormalizeBatteryAuditEvent);
         }
 
-        return events
+        var matching = events
             .Where(document => MatchesFilter(document, filter))
             .OrderByDescending(document => BsonHelpers.GetString(document, "createdAt"), StringComparer.OrdinalIgnoreCase)
             .ThenByDescending(document => BsonHelpers.GetString(document, "eventId"), StringComparer.OrdinalIgnoreCase)
-            .Take(readLimit)
             .ToList();
+        if (matching.Count > readLimit)
+        {
+            leftOut.Add(BsonHelpers.GetString(matching[readLimit], "createdAt"));
+        }
+
+        if (leftOut.Count > 0)
+        {
+            cutOff(leftOut.Max(StringComparer.OrdinalIgnoreCase)!);
+        }
+
+        return matching.Take(readLimit).ToList();
     }
 
     public static BsonDocument NormalizeApplicationAuditEvent(BsonDocument document)

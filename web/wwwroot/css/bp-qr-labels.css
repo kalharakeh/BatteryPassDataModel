@@ -1,0 +1,139 @@
+/*
+ * The "Print labels" page of the Battery IDs (decision 96), modelled on the labels made by hand on 24 Nov 2026. The page
+ * is a sheet of its own, always black on white, and is laid out in paper units so that it prints at actual size.
+ */
+
+@page {
+  size: A4;
+  margin: 10mm;
+}
+
+body {
+  margin: 0;
+  background: #fff;
+  color: #000;
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.15;
+}
+
+.bp-labels-sheet {
+  width: 186mm;
+  margin: 0 auto;
+}
+
+.bp-labels-sheet h1 {
+  margin: 0 0 1.5mm;
+  font-size: 12pt;
+}
+
+.bp-labels-note {
+  margin: 0 0 3mm;
+  color: #333;
+  font-size: 8.5pt;
+}
+
+.bp-label-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3mm 3mm;
+}
+
+.bp-label {
+  padding: 2mm;
+  border: 0.3mm dashed #777;
+  text-align: center;
+  break-inside: avoid;
+}
+
+.bp-label-code {
+  width: 45mm;
+  height: 45mm;
+  margin: 0 auto;
+}
+
+/* The code itself, not the little battery drawn inside it, which is sized in per cent of the code. */
+.bp-label-code > svg {
+  display: block;
+  width: 45mm;
+  height: 45mm;
+}
+
+.bp-label-serial {
+  margin-top: 1mm;
+  font-size: 13pt;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+.bp-label-model {
+  font-size: 9pt;
+}
+
+.bp-label-address {
+  margin-top: 0.8mm;
+  color: #333;
+  font-size: 5.5pt;
+  overflow-wrap: anywhere;
+}
+
+.bp-label-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8.5pt;
+  break-before: page;
+}
+
+.bp-label-table th,
+.bp-label-table td {
+  padding: 1mm 2mm;
+  border: 0.2mm solid #999;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.bp-label-table tr {
+  break-inside: avoid;
+}
+
+/* On screen only: the way back, the print button, and what was left out. */
+.bp-labels-screen {
+  width: 186mm;
+  margin: 0 auto;
+  padding-top: 6mm;
+  font-size: 10pt;
+}
+
+.bp-labels-actions,
+.bp-labels-parts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4mm;
+}
+
+.bp-labels-screen button {
+  padding: 2mm 4mm;
+  border: 0;
+  border-radius: 2mm;
+  background: #041e42;
+  color: #fff;
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.bp-labels-parts a[aria-current="page"] {
+  font-weight: bold;
+}
+
+@media screen {
+  .bp-labels-sheet {
+    padding: 4mm 0 10mm;
+  }
+}
+
+@media print {
+  .bp-labels-screen {
+    display: none !important;
+  }
+}

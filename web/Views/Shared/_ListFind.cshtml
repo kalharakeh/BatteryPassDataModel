@@ -1,0 +1,14 @@
+@using BatteryPassWeb.Dpp.Pages
+@model ListFindView
+@* A list's search (finding U10): sent with the button or Enter, so it looks through every page. *@
+<form method="get" action="@Model.Action" class="bp-list-find" role="search">
+    @if (Model.Tab is { } tab)
+    {
+        <input type="hidden" name="tab" value="@tab" />
+    }
+    <label class="bp-list-search">
+        <span class="visually-hidden">@Model.Label</span>
+        <input type="search" name="q" value="@Model.Query" placeholder="@Model.Placeholder" />
+    </label>
+    <button type="submit" class="bp-secondary-button">Search</button>
+</form>

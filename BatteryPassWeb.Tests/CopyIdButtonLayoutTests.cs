@@ -29,35 +29,23 @@ public sealed class CopyIdButtonLayoutTests
     [Fact]
     public void PassportReports_ShouldRenderCopyButtonsForPassportAndBatteryIds()
     {
-        var summary = File.ReadAllText(RepoFile("web", "Views", "Passport", "Summary.cshtml"));
-        var detail = File.ReadAllText(RepoFile("web", "Views", "Passport", "Detail.cshtml"));
-        var combined = summary + Environment.NewLine + detail;
+        var hero = File.ReadAllText(RepoFile("web", "Views", "Passport", "_PassportHero.cshtml"));
 
-        Assert.Contains("Passport ID:", summary);
-        Assert.Contains("Battery ID:", summary);
-        Assert.Contains("Passport ID:", detail);
-        Assert.Contains("Battery ID:", detail);
-        Assert.True(CountOccurrences(combined, "_CopyIdButton") >= 4);
-        Assert.True(CountOccurrences(combined, "bp-id-copy-row") >= 4);
+        Assert.Contains("Passport ID</span>", hero);
+        Assert.Contains("Battery ID</span>", hero);
+        // Both IDs go through _IdValue (owner, 7 Dec 2026: the short form), whose every branch has the row and its button.
+        Assert.Equal(2, CountOccurrences(hero, "@await Html.PartialAsync(\"_IdValue\""));
+        var idValue = File.ReadAllText(RepoFile("web", "Views", "Shared", "_IdValue.cshtml"));
+        Assert.Equal(3, CountOccurrences(idValue, "@await Html.PartialAsync(\"_CopyIdButton\", Model)"));
+        Assert.Equal(3, CountOccurrences(idValue, "<span class=\"bp-id-copy-row"));
     }
 
     [Fact]
     public void AdminAndRegistryIdSurfaces_ShouldRenderInlineCopyButtons()
     {
-        var sharedBatteryTable = File.ReadAllText(RepoFile("web", "Views", "Shared", "_BatteryTable.cshtml"));
-        Assert.Contains("_CopyIdButton", sharedBatteryTable);
-        Assert.Contains("bp-id-copy-row", sharedBatteryTable);
-
         var files = new[]
         {
-            RepoFile("web", "Views", "Passport", "Battery.cshtml"),
-            RepoFile("web", "Views", "Admin", "Clusters.cshtml"),
-            RepoFile("web", "Views", "Admin", "BatteryPassports.cshtml"),
-            RepoFile("web", "Views", "Admin", "Conformance.cshtml"),
-            RepoFile("web", "Views", "Admin", "Audit.cshtml"),
-            RepoFile("web", "Views", "Admin", "Revisions.cshtml"),
-            RepoFile("web", "Views", "Admin", "EditPassport.cshtml"),
-            RepoFile("web", "Views", "ClusterAdmin", "BatteryPassports.cshtml"),
+            RepoFile("web", "Views", "Shared", "_ApiTokenList.cshtml"),
             RepoFile("web", "Views", "Help", "Index.cshtml")
         };
 
