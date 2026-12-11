@@ -142,6 +142,10 @@ public static class ValueWords
     public static string Time(DateTime utc) =>
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZoneInfo.Local).ToString("d MMM yyyy, HH:mm", English);
 
+    /// <summary>A moment's day in words, in the server's time zone as <see cref="Time"/>: "7 Dec 2026".</summary>
+    public static string Date(DateTime utc) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZoneInfo.Local).ToString("d MMM yyyy", English);
+
     /// <summary>A day kept as yyyy-MM-dd (a repair's), in words: "20 Oct 2026"; the text itself when it isn't one.</summary>
     public static string Day(string day) =>
         DateOnly.TryParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)

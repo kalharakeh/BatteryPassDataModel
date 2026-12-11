@@ -103,13 +103,11 @@ public sealed class PassportTidyUpTests
         Assert.Contains("value.Lines.Count == 1 && value.Lines[0] is { Label: null, Href: null } line && line.Text.Length > 160;", tabs, StringComparison.Ordinal);
         Assert.Contains("private static bool IsDocument(ShownValue value) => value.Lines.Count == 1 && value.Lines[0].Href is not null;", tabs, StringComparison.Ordinal);
         Assert.Contains("<details class=\"bp-fold-row\" id=\"@KeyFigures.Anchor(value.Attribute.Number)\">", tabs, StringComparison.Ordinal);
-        Assert.Contains("<li id=\"@KeyFigures.Anchor(value.Attribute.Number)\">", tabs, StringComparison.Ordinal);
+        Assert.Contains("<li id=\"@KeyFigures.Anchor(value.Attribute.Number)\" data-origin-value=", tabs, StringComparison.Ordinal);
         Assert.Contains("<div id=\"@KeyFigures.Anchor(value.Attribute.Number)\">", tabs, StringComparison.Ordinal); // every value keeps its anchor
 
-        // The "Entered … typed in the app" line: once when every value agrees, else beside each value as before.
-        Assert.Contains("var commonOrigin = origins.Length > 0 && origins.All(words => words is not null && words == origins[0]) ? origins[0] : null;", tabs, StringComparison.Ordinal);
-        Assert.Contains("All values in this section: ", tabs, StringComparison.Ordinal);
-        Assert.Contains("@if (commonOrigin is null && value.Origin is { } origin)", tabs, StringComparison.Ordinal);
+        // The "Entered … typed in the app" line sits behind each value's own ⓘ since decision 129 (CalmerSourceLineTests).
+        Assert.Contains("@{ OriginNote(value); }", tabs, StringComparison.Ordinal);
 
         // Subtitles only when a tab has more than one kind; Circularity's say what they hold.
         Assert.Contains("@if (groups > 1)", tabs, StringComparison.Ordinal);

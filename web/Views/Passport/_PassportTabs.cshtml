@@ -92,7 +92,7 @@
                             @* Each entry has an id, where the key figures' links land (redesign R5). *@
                             <div id="@KeyFigures.Anchor(value.Attribute.Number)">
                                 <dt>@Name(value)</dt>
-                                <dd>
+                                <dd data-origin-value="@OriginFlag(value)" tabindex="@OriginTab(value)">
                                     @{ ValueLines(value); }
                                     @if (value.Histogram is not null && LiveTrends.Chart(value) is { } bars)
                                     {
@@ -102,10 +102,7 @@
                                             <partial name="_HistogramBars" model="bars" />
                                         </details>
                                     }
-                                    @if (value.Origin is { } origin)
-                                    {
-                                        <span class="d-block small text-secondary">@OriginWords(origin)</span>
-                                    }
+                                    @{ OriginNote(value); }
                                 </dd>
                             </div>
                         }
@@ -114,11 +111,12 @@
                 else
                 {
                     @* Symbols, Materials and Circularity (owner, 7 Dec 2026): the same plain grid for short values, documents as a list,
-                       records as cards, long texts as rows that fold open. When every value came the same way at the same time, that
-                       line shows once, under the title. *@
-                    var origins = tab.Values.Select(value => value.Origin is { } origin ? OriginWords(origin) : null).ToArray();
-                    var commonOrigin = origins.Length > 0 && origins.All(words => words is not null && words == origins[0]) ? origins[0] : null;
-                    var documents = tab.Values.Where(IsDocument).ToArray();
+                       records as cards, long texts as rows that fold open. *@
+                    // A calmer source line (decision 129): no "All values in this section" line any more; each value keeps its
+                    // detail behind its own ⓘ, shown while the mouse is over it.
+                    // #23 shows the crossed-out wheeled bin as a picture, its document as a link under it (decision 126).
+                    var collectionSymbol = tab.Values.FirstOrDefault(value => value.Attribute.Number == 23);
+                    var documents = tab.Values.Where(value => IsDocument(value) && !ReferenceEquals(value, collectionSymbol)).ToArray();
                     var texts = tab.Values.Where(value => !IsDocument(value) && IsLongText(value)).ToArray();
                     // The symbols' text shows as the label's symbols instead of a folded text (owner, 7 Dec 2026).
                     var symbolGroups = Symbols(texts);
@@ -126,12 +124,11 @@
                     texts = texts.Where(value => !ReferenceEquals(value, symbolText)).ToArray();
                     var records = tab.Values.Where(value => !IsDocument(value) && !IsLongText(value) && IsRecords(value)).ToArray();
                     var shortValues = tab.Values.Where(value => !IsDocument(value) && !IsLongText(value) && !IsRecords(value)).ToArray();
-                    var groups = (shortValues.Length > 0 ? 1 : 0) + records.Length + (documents.Length > 0 ? 1 : 0) + (texts.Length > 0 ? 1 : 0) + (symbolText is null ? 0 : 1);
+                    texts = texts.Where(value => !ReferenceEquals(value, collectionSymbol)).ToArray();
+                    records = records.Where(value => !ReferenceEquals(value, collectionSymbol)).ToArray();
+                    shortValues = shortValues.Where(value => !ReferenceEquals(value, collectionSymbol)).ToArray();
+                    var groups = (shortValues.Length > 0 ? 1 : 0) + records.Length + (documents.Length > 0 ? 1 : 0) + (texts.Length > 0 ? 1 : 0) + (symbolText is null ? 0 : 1) + (collectionSymbol is null ? 0 : 1);
                     var names = GroupNames(tab.Key);
-                    if (commonOrigin is not null)
-                    {
-                        <p class="bp-tab-origin"><svg class="bp-i" aria-hidden="true"><use href="#i-history" /></svg>All values in this section: @(char.ToLowerInvariant(commonOrigin[0]) + commonOrigin[1..]).</p>
-                    }
                     <div class="bp-tab-groups">
                         @if (shortValues.Length > 0)
                         {
@@ -146,7 +143,7 @@
                                     {
                                         <div id="@KeyFigures.Anchor(value.Attribute.Number)">
                                             <dt>@Name(value)</dt>
-                                            <dd>@{ TileValue(value); }@if (commonOrigin is null && value.Origin is { } origin) {<span class="d-block small text-secondary">@OriginWords(origin)</span>}</dd>
+                                            <dd data-origin-value="@OriginFlag(value)" tabindex="@OriginTab(value)">@{ TileValue(value); }@{ OriginNote(value); }</dd>
                                         </div>
                                     }
                                 </dl>
@@ -156,7 +153,7 @@
                         {
                             @* A list of records (the hazardous substances, #44): one card each, its first part the card's title. *@
                             var items = Records(value);
-                            <section class="bp-tab-group bp-record-group" id="@KeyFigures.Anchor(value.Attribute.Number)">
+                            <section class="bp-tab-group bp-record-group" id="@KeyFigures.Anchor(value.Attribute.Number)" data-origin-value="@OriginFlag(value)" tabindex="@OriginTab(value)">
                                 <h3 class="bp-section-subtitle">@Name(value) <span class="bp-count">@items.Count</span></h3>
                                 <ul class="bp-record-list">
                                     @foreach (var item in items)
@@ -196,10 +193,32 @@
                                         </li>
                                     }
                                 </ul>
-                                @if (commonOrigin is null && value.Origin is { } origin)
-                                {
-                                    <p class="small text-secondary mt-2 mb-0">@OriginWords(origin)</p>
-                                }
+                                @{ OriginNote(value); }
+                            </section>
+                        }
+                        @if (collectionSymbol is not null)
+                        {
+                            @* The symbol of the regulation, drawn in the app (decision 126); the uploaded document stays as a link under it. *@
+                            <section class="bp-tab-group bp-collection-symbol" id="@KeyFigures.Anchor(23)" data-origin-value="@OriginFlag(collectionSymbol)" tabindex="@OriginTab(collectionSymbol)">
+                                <h3 class="bp-section-subtitle">@Name(collectionSymbol)</h3>
+                                <div class="bp-collection-symbol-body">
+                                    <img src="~/images/symbols/crossed-out-wheeled-bin.svg" width="72" height="94" alt="Crossed-out wheeled bin" asp-append-version="true" />
+                                    <span>
+                                        <span class="d-block">Don't throw the battery away with household or unsorted waste: it is collected separately.</span>
+                                        @foreach (var line in collectionSymbol.Lines)
+                                        {
+                                            if (line.Href is not null)
+                                            {
+                                                <a class="d-inline-block small mt-1" href="@line.Href" target="_blank" rel="noreferrer" title="@line.Href">@line.Text<svg class="bp-i bp-doc-open" aria-hidden="true"><use href="#i-external" /></svg><span class="visually-hidden"> (opens in a new tab)</span></a>
+                                            }
+                                            else
+                                            {
+                                                <span class="d-block small text-secondary mt-1">@(line.Label is null ? line.Text : $"{line.Label}: {line.Text}")</span>
+                                            }
+                                        }
+                                        @{ OriginNote(collectionSymbol); }
+                                    </span>
+                                </div>
                             </section>
                         }
                         @if (symbolText is not null)
@@ -235,7 +254,7 @@
                                     {
                                         var link = value.Lines[0];
                                         @* One row per document (owner, 7 Dec 2026): what it is in small grey above, only when its title doesn't say so already. *@
-                                        <li id="@KeyFigures.Anchor(value.Attribute.Number)">
+                                        <li id="@KeyFigures.Anchor(value.Attribute.Number)" data-origin-value="@OriginFlag(value)" tabindex="@OriginTab(value)">
                                             <svg class="bp-i" aria-hidden="true"><use href="#i-doc" /></svg>
                                             <span>
                                                 @if (!link.Text.Contains(Name(value), StringComparison.OrdinalIgnoreCase))
@@ -243,10 +262,7 @@
                                                     <span class="bp-doc-name">@Name(value)</span>
                                                 }
                                                 <a href="@link.Href" target="_blank" rel="noreferrer" title="@link.Href">@link.Text<svg class="bp-i bp-doc-open" aria-hidden="true"><use href="#i-external" /></svg><span class="visually-hidden"> (opens in a new tab)</span></a>
-                                                @if (commonOrigin is null && value.Origin is { } origin)
-                                                {
-                                                    <span class="d-block small text-secondary">@OriginWords(origin)</span>
-                                                }
+                                                @{ OriginNote(value); }
                                             </span>
                                         </li>
                                     }
@@ -264,7 +280,7 @@
                                 {
                                     <details class="bp-fold-row" id="@KeyFigures.Anchor(value.Attribute.Number)">
                                         <summary><span>@FoldTitle(value)</span><svg class="bp-i bp-fold-chevron" aria-hidden="true"><use href="#i-arrow" /></svg></summary>
-                                        <div class="bp-fold-body">@{ ValueLines(value); }@if (commonOrigin is null && value.Origin is { } origin) {<span class="d-block small text-secondary mt-2">@OriginWords(origin)</span>}</div>
+                                        <div class="bp-fold-body" data-origin-value="@OriginFlag(value)" tabindex="@OriginTab(value)">@{ ValueLines(value); }@{ OriginNote(value); }</div>
                                     </details>
                                 }
                             </section>
@@ -331,6 +347,33 @@
 
     private static string OriginWords(ValueOrigin origin) =>
         $"{(origin.Measured ? "Measured" : "Entered")} {ValueWords.Time(origin.GeneratedAtUtc)} · {PassportPages.SourceWord(origin.Source)}";
+
+    // A calmer source line (decision 129): a value that changes (live values, the status, the fades, #81) keeps a short
+    // date; a fixed value has none. The full line sits behind a small ⓘ that shows while the mouse is over the value (or
+    // the value has focus: keyboard, or a tap on a phone); screen readers read it where it stands.
+    private static bool Changes(ShownValue value) =>
+        value.Attribute.Change is BatteryPassWeb.Dpp.Catalog.ChangeRule.Live or BatteryPassWeb.Dpp.Catalog.ChangeRule.OnStatusChange or BatteryPassWeb.Dpp.Catalog.ChangeRule.RestatedOnStatusChange;
+
+    private static string? OriginFlag(ShownValue value) => value.Origin is null ? null : string.Empty;
+
+    private static string? OriginTab(ShownValue value) => value.Origin is null ? null : "0";
+
+    private void OriginNote(ShownValue value)
+    {
+        if (value.Origin is not { } origin)
+        {
+            return;
+        }
+
+        <span class="bp-origin@(Changes(value) ? string.Empty : " bp-origin-inline")">
+            @if (Changes(value))
+            {
+                <span class="bp-origin-date">@(origin.Measured ? "Measured" : "Entered") @ValueWords.Date(origin.GeneratedAtUtc)</span>
+            }
+            <span class="bp-origin-info" aria-hidden="true">ⓘ</span>
+            <span class="bp-origin-detail">@OriginWords(origin)</span>
+        </span>
+    }
 
     private static (string? Values, string Documents, string Texts) GroupNames(string key) => key switch
     {
