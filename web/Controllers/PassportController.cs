@@ -320,8 +320,7 @@ public sealed class PassportController(DppReaders readers, PassportPages pages) 
 
         // Finding R11: a reader who sees restricted sections is told how the data may be used, and the first opening of the
         // battery's restricted data today is logged (the team's own reads and a cluster admin's own batteries are not).
-        var restrictedSections = page.Audiences.Where(section => section.Values.Count > 0).Select(section => section.Key)
-            .Concat(page.Modules is { Count: > 0 } ? ["modules"] : []).ToArray();
+        var restrictedSections = page.Audiences.Where(section => section.Values.Count > 0).Select(section => section.Key).ToArray();
         if (restricted is not null && store is not null && restrictedSections.Length > 0
             && await RestrictedReads.RoleForAsync(readers, User, (await store.GetAsync<BatteryPassWeb.Dpp.Store.BatteryPack>(page.Version.PackId, cancellationToken))?.ClusterId, cancellationToken) is { } role)
         {

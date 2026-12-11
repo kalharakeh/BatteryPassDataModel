@@ -6,24 +6,19 @@
     var tabs = Model.Audiences.Select(section => (Section: section, Restricted: true))
         .Concat(Model.Sections.Select(section => (Section: section, Restricted: false)))
         .ToArray();
-    // Live values and Modules are tabs too (redesign R5, the owner's item 8), after the audiences' tabs, each only for a
-    // reader it has something for: the live history is cut for the reader, the modules are null for those who may not see them.
+    // Live values is a tab too (redesign R5, the owner's item 8), after the audiences' tabs, only for a reader it has
+    // something for: the live history is cut for the reader. No Modules tab (decision 122): the module IDs stay on the
+    // battery page.
     // Live values: whenever this reader may see one on the battery's latest passport (redesign R6), with the last week's
     // readings when there are any; an older version leads to the current one instead.
     var liveValues = Model.Audiences.SelectMany(section => section.Values).Where(value => value.Attribute.Change == BatteryPassWeb.Dpp.Catalog.ChangeRule.Live).ToArray();
     var live = Model.Current is null && liveValues.Length > 0
         ? new LiveTab(liveValues, ViewData["LiveHistory"] as IReadOnlyList<BatteryPassWeb.Dpp.Api.LiveHistoryEntry> ?? [], ViewData["LiveWeekEnd"] as DateTime?)
         : null;
-    var modules = Model.Modules is { Count: > 0 } listed ? listed : null;
     var extra = new List<(string Key, string Tab)>();
     if (live is not null)
     {
         extra.Add(("live", "Live values"));
-    }
-
-    if (modules is not null)
-    {
-        extra.Add(("modules", "Modules"));
     }
 
     var buttons = tabs.Take(Model.Audiences.Count).Select(tab => (tab.Section.Key, tab.Section.Tab, Restricted: true))
@@ -54,29 +49,6 @@
             <div class="tab-pane fade@(buttons[0].Key == "live" ? " show active" : string.Empty)" id="tab-live" role="tabpanel">
                 <partial name="_RestrictedNotice" />
                 <partial name="_LiveHistory" model="live" />
-            </div>
-        }
-        @if (modules is not null)
-        {
-            <div class="tab-pane fade@(buttons[0].Key == "modules" ? " show active" : string.Empty)" id="tab-modules" role="tabpanel">
-                <partial name="_RestrictedNotice" />
-                <h2 class="bp-section-title"><span class="bp-title-icon"><svg class="bp-i" aria-hidden="true"><use href="#i-modules" /></svg></span>@Words.Count(modules.Count, "module")</h2>
-                <p class="bp-help-text">Seen only by the battery's customer, market surveillance and the manufacturer's team.</p>
-                <div class="bp-table-scroll">
-                    <table class="table align-middle bp-console-table bp-mobile-card-table mb-0">
-                        <thead><tr><th>Position</th><th>Serial number</th><th>Connectivity ID</th></tr></thead>
-                        <tbody>
-                            @foreach (var module in modules)
-                            {
-                                <tr>
-                                    <td data-label="Position">@module.Position</td>
-                                    <td data-label="Serial number">@(module.SerialNumber ?? "-")</td>
-                                    <td data-label="Connectivity ID">@(module.ConnectivityId ?? "-")</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
             </div>
         }
         @for (var index = 0; index < tabs.Length; index++)

@@ -87,9 +87,6 @@ public sealed record PassportPage(
     /// <summary>The model's module description (decision 31); null when not typed.</summary>
     public string? ModuleDescription { get; init; }
 
-    /// <summary>The battery's modules with their IDs, on the detail page for the battery's purchaser's readers; null otherwise.</summary>
-    public IReadOnlyList<BatteryModule>? Modules { get; init; }
-
     /// <summary>
     /// The battery's repair history, newest first, on the detail page for those who may see its status (design 7.9);
     /// null otherwise. Not part of the signed passport.
@@ -372,7 +369,6 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
                 : [],
             ModuleCount = sources.Pack.Modules.Count,
             ModuleDescription = sources.Model.ModuleDescription,
-            Modules = detail && AudienceRules.MaySeePurchaserData(who, clusters) ? sources.Pack.Modules : null,
             Repairs = detail && AudienceRules.MaySeePurchaserData(who, clusters) ? sources.Pack.Repairs.AsEnumerable().Reverse().ToArray() : null,
             Notice = await NoticeAsync(version, sources.Pack, detail, detail && AudienceRules.MaySee(who, AttributeCatalog.ByNumber(22), clusters), cancellationToken),
             MarkReason = detail && sources.Pack.Mark is { Reason: { } reason } mark && version.DppStatus == mark.Status

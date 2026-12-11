@@ -128,7 +128,7 @@ public sealed class ModuleDataTests(MongoFixture mongo)
     }
 
     [Fact]
-    public async Task ThePassportPages_ShouldShowTheCountToEveryoneAndTheIdsToTheTeam()
+    public async Task ThePassportPages_ShouldShowTheCountToEveryone_AndTheIdsToNobody()
     {
         var rig = await PublicationTesting.PublishedRigAsync(mongo);
         await BatteryTesting.Pages(rig).ImportModulesAsync("team@example.com", rig.PackId, ModuleListTests.Export(Serial(rig)));
@@ -142,9 +142,9 @@ public sealed class ModuleDataTests(MongoFixture mongo)
 
         Assert.Equal(2, summary.ModuleCount);
         Assert.Equal("2 lithium-ion modules", summary.ModuleDescription);
-        Assert.Null(summary.Modules); // the summary is public data only
-        Assert.Null(outsider.Modules);
-        Assert.Equal(2, team.Modules!.Count);
+        // No module IDs on the passport for anyone (decision 122): the team keeps them on the battery page.
+        Assert.Equal(2, outsider.ModuleCount);
+        Assert.Equal(2, team.ModuleCount);
     }
 
     [Fact]

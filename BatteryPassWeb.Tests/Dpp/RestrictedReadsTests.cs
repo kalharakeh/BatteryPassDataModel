@@ -130,7 +130,7 @@ public sealed class RestrictedReadsTests(MongoFixture mongo)
         var strip = tabs[tabs.IndexOf("<ul class=\"nav nav-tabs", StringComparison.Ordinal)..tabs.IndexOf("</ul>", StringComparison.Ordinal)];
 
         Assert.DoesNotContain("_RestrictedNotice", strip, StringComparison.Ordinal);
-        Assert.Equal(3, tabs.Split("_RestrictedNotice", StringSplitOptions.None).Length - 1); // live values, modules and each audience section
+        Assert.Equal(2, tabs.Split("_RestrictedNotice", StringSplitOptions.None).Length - 1); // live values and each audience section (no Modules tab, decision 122)
     }
 
     [Fact]
