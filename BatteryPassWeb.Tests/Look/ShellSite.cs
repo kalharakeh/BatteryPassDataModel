@@ -47,7 +47,8 @@ internal sealed class ShellSite : IAsyncDisposable
     /// <summary>A site on <paramref name="context"/>, in Production (the error page is on) unless said otherwise.</summary>
     /// <param name="throwOn">An address that throws, to show the error page.</param>
     /// <param name="readLimit">The public read limit per minute, as the app sets it with rate limiting on; none when null.</param>
-    public static async Task<ShellSite> StartAsync(MongoContext context, bool demoData = true, string environment = "Production", string? throwOn = null, int? readLimit = null)
+    /// <param name="softwareVersions">The DPP_SOFTWARE_VERSIONS setting (package SVS); missing, so off, when null.</param>
+    public static async Task<ShellSite> StartAsync(MongoContext context, bool demoData = true, string environment = "Production", string? throwOn = null, int? readLimit = null, string? softwareVersions = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -58,6 +59,11 @@ internal sealed class ShellSite : IAsyncDisposable
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
         builder.Configuration["DPP_PASSPORT_CHECK"] = "off";
+        if (softwareVersions is not null)
+        {
+            builder.Configuration[BatteryPassWeb.Dpp.SoftwareVersionsSwitch.Setting] = softwareVersions;
+        }
+
         var options = new BatteryPassOptions { AppBaseUrl = DocumentTesting.BaseUrl, DemoAdminEmail = string.Empty, DemoUsersPassword = DemoRig.Password, ExternalApiEncryptionKey = "shell-test-key-for-the-token-hashes-0000" };
         var services = builder.Services;
         services.AddSingleton(Options.Create(options));
