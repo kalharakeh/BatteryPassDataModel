@@ -35,6 +35,9 @@ public sealed class DppApiController(ExternalApiRepository tokens, ClusterReposi
     public const string LiveValuesBody = "Send a JSON object with 'values' (live values by key, e.g. stateOfChargeSoC) and, optionally, 'measuredAt' (ISO 8601 with its offset, e.g. 2026-10-27T10:02:59Z).";
     public const string CreateBody = "Send a JSON object with batchId, operatorId, optionally clusterId and softwareVersion, and values (batterySerialNumber is required).";
 
+    /// <summary>The same, while the software versions are hidden (decision 127): as before SV1.</summary>
+    public const string CreateBodyWithoutVersions = "Send a JSON object with batchId, operatorId, optionally clusterId, and values (batterySerialNumber is required).";
+
     [HttpGet("clusters")]
     [EnableRateLimiting(SecurityRateLimitPolicyNames.ExternalApiRead)]
     public async Task<IActionResult> Clusters(CancellationToken cancellationToken)
@@ -483,7 +486,7 @@ public sealed class DppApiController(ExternalApiRepository tokens, ClusterReposi
 
         if (body.ValueKind != JsonValueKind.Object)
         {
-            return Envelope(StatusCodes.Status400BadRequest, CreateBody);
+            return Envelope(StatusCodes.Status400BadRequest, writing.SoftwareVersions.IsOn ? CreateBody : CreateBodyWithoutVersions);
         }
 
         var values = body.TryGetProperty("values", out var valuesElement) && valuesElement.ValueKind == JsonValueKind.Object

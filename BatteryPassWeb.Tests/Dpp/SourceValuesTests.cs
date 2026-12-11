@@ -128,12 +128,11 @@ public sealed partial class SourceValuesTests(MongoFixture mongo)
     /// </summary>
     private static readonly Dictionary<string, (int Uses, string Why)> AllowedModelValueReaders = new(StringComparer.Ordinal)
     {
-        ["Controllers/ProductDataController.cs"] = (1, "the model editor's own record; the save pipeline refuses Performance keys on a model"),
         ["Dpp/Demo/DemoDataService.cs"] = (2, "splits the demo catalogue's model values into the model's and the version's"),
         ["Dpp/Editing/SavePipeline.cs"] = (1, "the model record a save targets"),
         ["Dpp/Loading/ProductDataLoader.cs"] = (1, "the loader's model rows, which hold no Performance row"),
         ["Dpp/Pages/BatteryPages.cs"] = (1, "the model's uploaded documents; no Performance value is a document"),
-        ["Dpp/Pages/ProductDataPages.cs"] = (5, "counts over the model editor's own attributes; one non-Performance branch"),
+        ["Dpp/Pages/ProductDataPages.cs"] = (6, "counts over the model editor's own attributes; one non-Performance branch; the model editor's own record, with its Performance keys split off while the versions are hidden (SVS)"),
     };
 
     [Fact]

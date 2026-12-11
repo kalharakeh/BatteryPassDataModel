@@ -32,11 +32,13 @@ internal sealed class DemoRig(ServiceProvider services, IMongoDatabase database)
         return options;
     }
 
-    public static async Task<DemoRig> StartAsync(MongoFixture mongo, string? password = Password, string? appBaseUrl = DocumentTesting.BaseUrl, bool dunsIds = false, bool demoData = true)
+    /// <param name="configuration">The app's settings, as the host gives them (package SVS: DPP_SOFTWARE_VERSIONS is off when
+    /// a configuration lacks it); none, so SV1 as it is, when null.</param>
+    public static async Task<DemoRig> StartAsync(MongoFixture mongo, string? password = Password, string? appBaseUrl = DocumentTesting.BaseUrl, bool dunsIds = false, bool demoData = true, Microsoft.Extensions.Configuration.IConfiguration? configuration = null)
     {
         var context = mongo.NewContext();
         var options = new BatteryPassOptions { AppBaseUrl = appBaseUrl ?? string.Empty, DemoUsersPassword = password };
-        var services = Build(context, dunsIds ? WithDunsIds(options) : options, demoData);
+        var services = Build(context, dunsIds ? WithDunsIds(options) : options, demoData, configuration);
         await services.GetRequiredService<DppStore>().EnsureIndexesAsync();
         await services.GetRequiredService<DocumentStore>().EnsureIndexesAsync();
         return new DemoRig(services, context.Database!);
@@ -46,8 +48,8 @@ internal sealed class DemoRig(ServiceProvider services, IMongoDatabase database)
     public static DemoRig Over(DemoRig rig, bool demoData) =>
         new(Build(rig.Services.GetRequiredService<MongoContext>(), rig.Services.GetRequiredService<IOptions<BatteryPassOptions>>().Value, demoData), rig.Database);
 
-    private static ServiceProvider Build(MongoContext context, BatteryPassOptions options, bool demoData) =>
-        new ServiceCollection()
+    private static ServiceProvider Build(MongoContext context, BatteryPassOptions options, bool demoData, Microsoft.Extensions.Configuration.IConfiguration? configuration = null) =>
+        WithConfiguration(new ServiceCollection(), configuration)
             .AddSingleton(Options.Create(options))
             .AddSingleton(context)
             .AddSingleton(new DemoDataSwitch(demoData))
@@ -59,6 +61,9 @@ internal sealed class DemoRig(ServiceProvider services, IMongoDatabase database)
             .AddDpp()
             .AddSingleton<DemoDataService>()
             .BuildServiceProvider();
+
+    private static IServiceCollection WithConfiguration(IServiceCollection services, Microsoft.Extensions.Configuration.IConfiguration? configuration) =>
+        configuration is null ? services : services.AddSingleton(configuration);
 
     public Task<long> Count(string collection, FilterDefinition<BsonDocument>? filter = null) =>
         Database.GetCollection<BsonDocument>(collection).CountDocumentsAsync(filter ?? FilterDefinition<BsonDocument>.Empty);

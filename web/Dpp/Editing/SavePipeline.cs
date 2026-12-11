@@ -78,7 +78,8 @@ public sealed class SavePipeline(
     ApplicationAuditService audit,
     TimeProvider clock,
     DppLinks links,
-    IEnumerable<IPackChangeListener> listeners)
+    IEnumerable<IPackChangeListener> listeners,
+    SoftwareVersionsSwitch? softwareVersions = null)
 {
     public const string AuditEventType = "dpp.change";
 
@@ -655,7 +656,7 @@ public sealed class SavePipeline(
 
         if (!BelongsTo(attribute.Storage, target))
         {
-            return (KeyOutcome.Rejected, $"{attribute.Label} is stored on the {RecordName(attribute.Storage)}, not on the {target.ToString().ToLowerInvariant()}", null);
+            return (KeyOutcome.Rejected, NotStoredHere(attribute, target), null);
         }
 
         var throughStatusChange = target == TargetKind.Pack && attribute.Change is ChangeRule.OnStatusChange or ChangeRule.RestatedOnStatusChange;
@@ -711,6 +712,18 @@ public sealed class SavePipeline(
         (StorageLocation.Operator, TargetKind.Operator) => true,
         _ => false,
     };
+
+    /// <summary>
+    /// The refusal of a value sent to a record that doesn't hold it. Decision 127: with the software versions hidden a
+    /// Performance value is the model's again in the words, as before SV1 (the model's page saves it).
+    /// </summary>
+    private string NotStoredHere(AttributeDefinition attribute, TargetKind target)
+    {
+        var versionsHidden = (softwareVersions ?? SoftwareVersionsSwitch.On).IsOff;
+        var holder = versionsHidden && attribute.Storage is StorageLocation.Version or StorageLocation.VersionWithPackOverride ? "model" : RecordName(attribute.Storage);
+        var sentTo = target.ToString().ToLowerInvariant();
+        return holder == sentTo ? $"{attribute.Label} is saved on the model's page" : $"{attribute.Label} is stored on the {holder}, not on the {sentTo}";
+    }
 
     private static string RecordName(StorageLocation storage) => storage switch
     {

@@ -114,7 +114,8 @@ public sealed class PublicationService(
     TimeProvider clock,
     BatteryIdPool? pool = null,
     ILogger<PublicationService>? logger = null,
-    PassportRemoval? removal = null) : IPackChangeListener
+    PassportRemoval? removal = null,
+    SoftwareVersionsSwitch? softwareVersions = null) : IPackChangeListener
 {
     public const string PublishedEvent = "dpp.published";
     public const string BlockedEvent = "dpp.publish-blocked";
@@ -560,8 +561,14 @@ public sealed class PublicationService(
     /// <summary>Package SV1: a battery runs a software version of its model before it is published; its Performance values are the version's.</summary>
     public const string NoSoftwareVersion = "Software version is missing";
 
-    private static PublicationReport WithDemoRule(PassportSources sources, PublicationReport report, int versionNumber) =>
-        WithDemoDataRule(sources, sources.Version is null ? report with { Blocking = [NoSoftwareVersion, .. report.Blocking] } : report, versionNumber);
+    /// <summary>
+    /// The same blocker while the software versions are hidden (decision 127): only a battery of a model the update's
+    /// one-off step couldn't finish has none (every new battery gets its model's), and the step goes on at the next start.
+    /// </summary>
+    public const string PerformanceValuesNotReady = "The model's Performance and durability values aren't ready yet: the update's one-off step didn't finish for this model. It goes on at the app's next start";
+
+    private PublicationReport WithDemoRule(PassportSources sources, PublicationReport report, int versionNumber) =>
+        WithDemoDataRule(sources, sources.Version is null ? report with { Blocking = [(softwareVersions ?? SoftwareVersionsSwitch.On).IsOn ? NoSoftwareVersion : PerformanceValuesNotReady, .. report.Blocking] } : report, versionNumber);
 
     /// <summary>
     /// A real battery ID on demo product data blocks the first publication (U16). A battery already published, made before

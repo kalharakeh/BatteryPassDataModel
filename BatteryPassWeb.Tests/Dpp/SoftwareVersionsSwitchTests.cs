@@ -53,13 +53,25 @@ public sealed class SoftwareVersionsSwitchTests(MongoFixture mongo)
         Assert.Equal(on, Registered(configuration).IsOn);
     }
 
-    [Fact]
-    public void TheAppsRegistration_ShouldBeOff_WhenTheSettingIsMissing_AndReachTheServices()
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("on", true)]
+    public async Task TheAppsRegistration_ShouldBeOff_WhenTheSettingIsMissing_AndReachTheServices(string? setting, bool on)
     {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>()).Build();
+        var values = new Dictionary<string, string?>();
+        if (setting is not null)
+        {
+            values[SoftwareVersionsSwitch.Setting] = setting;
+        }
 
-        Assert.True(Registered(configuration).IsOff);
+        using var rig = await Demo.DemoRig.StartAsync(mongo, configuration: new ConfigurationBuilder().AddInMemoryCollection(values).Build());
+
         Assert.Equal("DPP_SOFTWARE_VERSIONS", SoftwareVersionsSwitch.Setting);
+        Assert.Equal(on, rig.Services.GetRequiredService<SoftwareVersionsSwitch>().IsOn);
+        Assert.Equal(on, rig.Services.GetRequiredService<RecordEditor>().SoftwareVersions.IsOn);
+        Assert.Equal(on, rig.Services.GetRequiredService<PackCreationService>().SoftwareVersions.IsOn);
+        Assert.Equal(on, rig.Services.GetRequiredService<BatteryPassWeb.Dpp.Api.BatteryApi>().SoftwareVersions.IsOn);
+        Assert.Equal(on, (await rig.Services.GetRequiredService<BatteryPages>().NewAsync()).ShowsSoftwareVersions);
         Assert.True(Registered(null).IsOn); // services built without any configuration (tests) keep SV1 as it is
     }
 
@@ -82,17 +94,29 @@ public sealed class SoftwareVersionsSwitchTests(MongoFixture mongo)
         Assert.Contains("of software version 01.32.07", shown.Text, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task AVersionMadeByTheDemoReset_ShouldReadAsSettingUpTheModelsValues_WhenHidden()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheDemoResetAndClear_ShouldNameNoSoftwareVersion_WhenHidden(bool on)
     {
-        var rig = await PublicationTesting.RigAsync(mongo);
-        var modelId = (await Pages(rig, SoftwareVersionsSwitch.On).CreateModelAsync(Who, "family-test", "C7M-9"))!;
-        await Pages(rig, SoftwareVersionsSwitch.On).CreateVersionAsync(Who, modelId, "01.32.07");
-        var events = await new ApplicationAuditService(rig.Context).ListApplicationAuditEventsAsync(new ApplicationAuditFilter());
+        var values = new Dictionary<string, string?>();
+        if (on)
+        {
+            values[SoftwareVersionsSwitch.Setting] = "on";
+        }
 
-        var line = Assert.Single(await Audit(rig).DescribeAsync(events), line => line.EventType == ProductDataPages.CreatedEvent && line.Text.Contains("Performance", StringComparison.Ordinal));
+        using var rig = await Demo.DemoRig.StartAsync(mongo, configuration: new ConfigurationBuilder().AddInMemoryCollection(values).Build());
 
-        Assert.EndsWith(" set up the Performance and durability values of model C7M-9", line.Text, StringComparison.Ordinal);
+        var reset = await rig.Demo.ResetAsync(Demo.DemoRig.Who);
+        var cleared = await rig.Demo.ClearAsync(Demo.DemoRig.Who);
+        var events = await new ApplicationAuditService(rig.Services.GetRequiredService<MongoContext>()).ListApplicationAuditEventsAsync(new ApplicationAuditFilter());
+        var lines = await rig.Services.GetRequiredService<AuditLines>().DescribeAsync(events);
+
+        Assert.True(await rig.Count(DppStore.SoftwareVersions) == 0, "the clear removes the demo's versions in both positions");
+        var said = reset.Done.Concat(reset.Notes).Concat(cleared.Done).Concat(cleared.Notes).ToArray();
+        Assert.Equal(on, said.Any(line => line.Contains("software version", StringComparison.OrdinalIgnoreCase)));
+        Assert.Equal(on, lines.Any(line => line.Text.Contains("oftware version", StringComparison.Ordinal)));
+        Assert.Equal(!on, lines.Any(line => line.EventType == ProductDataPages.CreatedEvent && line.Text.Contains(" set up the Performance and durability values of model ", StringComparison.Ordinal)));
     }
 
     [Fact]

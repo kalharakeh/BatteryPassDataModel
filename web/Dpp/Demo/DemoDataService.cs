@@ -763,6 +763,9 @@ public sealed class DemoDataService(
     /// </summary>
     private async Task ClearSoftwareVersionsAsync(List<string> notes, Action<string> count, CancellationToken cancellationToken)
     {
+        // Decision 127: with the software versions hidden the clear goes on the same way but names none of them, neither
+        // in its "removed" line nor in a note (every demo model has one, so the line would come with every clear).
+        var hidden = packCreation.SoftwareVersions.IsOff;
         foreach (var record in await Collection(DppStore.SoftwareVersions).Find(Builders<BsonDocument>.Filter.Eq(Mark, true)).ToListAsync(cancellationToken))
         {
             var id = record["_id"].AsString;
@@ -771,7 +774,7 @@ public sealed class DemoDataService(
             if (used > 0 || modelKept)
             {
                 await Unmark(DppStore.SoftwareVersions, id, cancellationToken);
-                if (used > 0)
+                if (used > 0 && !hidden)
                 {
                     notes.Add($"Kept software version {record.GetValue(nameof(SoftwareVersion.Number), id)}: {used} real batteries run it, so it is no longer marked as demo data.");
                 }
@@ -780,7 +783,10 @@ public sealed class DemoDataService(
             }
 
             await store.DeleteAsync<SoftwareVersion>(id, cancellationToken);
-            count("software versions");
+            if (!hidden)
+            {
+                count("software versions");
+            }
         }
     }
 

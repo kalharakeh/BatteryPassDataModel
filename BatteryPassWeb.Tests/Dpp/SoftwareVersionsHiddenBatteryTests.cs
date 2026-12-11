@@ -40,13 +40,40 @@ public sealed class SoftwareVersionsHiddenBatteryTests(MongoFixture mongo)
     public async Task CreateBattery_ShouldGiveTheModelsNewestVersion_WithoutAsking_WhenHidden()
     {
         var rig = await PublicationTesting.RigAsync(mongo).WithClustersAsync();
-        await SoftwareVersionChangeTests.InsertVersionAsync(rig, "version-other", "01.33.00", _ => { });
+        await Version(rig, "version-older", "01.40.00", new DateTime(2026, 1, 5, 0, 0, 0, DateTimeKind.Utc)); // a higher number, made earlier
+        await Version(rig, "version-newest", "01.20.00", new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc));
 
         var (result, _) = await Batteries(rig).CreateAsync(Who, rig.Seed.Sources.Batch.Id, rig.Seed.Sources.Operator.Id, null, Form("VPC9-8001"));
 
         Assert.Null(result.Problem);
-        Assert.Equal((await rig.Store.ListSoftwareVersionsAsync("model-test"))[0].Id, result.Pack!.SoftwareVersionId);
+        Assert.Equal("version-newest", result.Pack!.SoftwareVersionId); // the seed's 01.32.07 is from 28 Oct 2026
         Assert.Equal(PackCreationService.VersionSetAtCreation, Assert.Single(result.Pack.SoftwareHistory).Note);
+    }
+
+    private static Task Version(PublicationRig rig, string id, string number, DateTime madeAtUtc) =>
+        rig.Store.InsertAsync(new SoftwareVersion { Id = id, ModelId = "model-test", Number = number, Values = rig.Seed.Sources.Version!.Values, CreatedAtUtc = madeAtUtc });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheApisCreateAnswer_ShouldLeaveTheSoftwareVersionOut_WhenHidden(bool on)
+    {
+        var rig = await PublicationTesting.RigAsync(mongo).WithClustersAsync();
+        var token = (await DppApiControllerTests.Repository(rig).CreateTokenAsync("global-write", ExternalTokenAccessMode.ReadWrite, [], false, true, "test")).PlainToken;
+        var controller = ApiController(rig, token, on ? SoftwareVersionsSwitch.On : SoftwareVersionsSwitch.Off);
+        var body = System.Text.Json.JsonDocument.Parse($$"""{ "batchId": "{{rig.Seed.Sources.Batch.Id}}", "operatorId": "{{rig.Seed.Sources.Operator.Id}}", "clusterId": "{{BatteryTesting.South}}", "values": { "batterySerialNumber": "VPC9-5001" } }""").RootElement;
+
+        var answer = Assert.IsType<ObjectResult>(await controller.CreateBattery(body, CancellationToken.None));
+        var refused = Assert.IsType<ObjectResult>(await controller.CreateBattery(System.Text.Json.JsonDocument.Parse("[]").RootElement, CancellationToken.None));
+
+        Assert.Equal(StatusCodes.Status201Created, answer.StatusCode);
+        var created = DppApiControllerTests.Json(answer).GetProperty("data");
+        Assert.Equal(on, created.TryGetProperty("softwareVersion", out _));
+        Assert.Equal("VPC9-5001", created.GetProperty("serialNumber").GetString());
+        Assert.EndsWith("/publish", created.GetProperty("publishPath").GetString());
+        Assert.Equal(StatusCodes.Status400BadRequest, refused.StatusCode);
+        Assert.Equal(on ? DppApiController.CreateBody : DppApiController.CreateBodyWithoutVersions, DppApiControllerTests.Json(refused).GetProperty("message").GetString());
+        Assert.Equal(on, DppApiControllerTests.Json(refused).GetProperty("message").GetString()!.Contains("softwareVersion", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -104,7 +104,14 @@ public sealed record Completeness(int Filled, int Total, int Missing)
     public static (bool Done, string Words) OfModel(BatteryModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
-        var missing = RecordEditor.CountMissing(TargetKind.Model, model.Values, model.Answers());
+        return OfModel(model, RecordEditor.CountMissing(TargetKind.Model, model.Values, model.Answers()));
+    }
+
+    /// <summary>The same, with the model's missing count worked out by the caller (package SVS: with the software versions
+    /// hidden it includes the model's version's Performance values, as before SV1).</summary>
+    public static (bool Done, string Words) OfModel(BatteryModel model, int missing)
+    {
+        ArgumentNullException.ThrowIfNull(model);
         return missing > 0 ? (false, $"{missing} missing")
             : !model.Answers().AllAnswered ? (false, "Questions to answer")
             : (true, "Complete");
@@ -173,6 +180,9 @@ public sealed record SoftwareVersionPage(SoftwareVersion Version, BatteryModel M
 
 public sealed record BatchPage(ProductionBatch Batch, BatteryModel Model, BatteryFamily Family, ManufacturingSite Site, RecordEditorView Editor)
 {
+    /// <summary>The model's state in a line, as its chip on the family page says it (round two, B; package SVS).</summary>
+    public (bool Done, string Words) ModelState { get; init; } = Completeness.OfModel(Model);
+
     /// <summary>What is still the demo's example in this batch (decision 70).</summary>
     public IReadOnlyList<ExampleGroup> Examples { get; init; } = [];
 }
@@ -220,13 +230,35 @@ public sealed partial class ProductDataPages(
             }
 
             var counts = (await store.CountPacksByBatchAsync(batches.Select(batch => batch.Id), cancellationToken)).Values;
-            var missing = models.Sum(model => RecordEditor.CountMissing(TargetKind.Model, model.Values, model.Answers()))
-                + batches.Sum(batch => RecordEditor.CountMissing(TargetKind.Batch, batch.Values, ModelAnswers.NotAnswered));
+            var missing = 0;
+            foreach (var model in models)
+            {
+                missing += await ModelMissingAsync(model, cancellationToken);
+            }
+
+            missing += batches.Sum(batch => RecordEditor.CountMissing(TargetKind.Batch, batch.Values, ModelAnswers.NotAnswered));
             var unanswered = models.Count(model => !model.Answers().AllAnswered);
             rows.Add(new FamilyRow(family, models.Count, batches.Count, counts.Sum(count => count.Packs), counts.Sum(count => count.Published), missing, unanswered));
         }
 
         return new FamiliesPage(rows);
+    }
+
+    /// <summary>
+    /// How many values a model still needs by Feb 2027. Decision 127: with the software versions hidden the model's
+    /// Performance values are its own again, so its one version's missing ones count (none yet counts them all), as
+    /// before SV1; the family chip, the batch page and the families list say the same.
+    /// </summary>
+    private async Task<int> ModelMissingAsync(BatteryModel model, CancellationToken cancellationToken)
+    {
+        var missing = RecordEditor.CountMissing(TargetKind.Model, model.Values, model.Answers());
+        if (editor.SoftwareVersions.IsOn)
+        {
+            return missing;
+        }
+
+        var version = await ModelSoftwareVersion.CurrentAsync(store, model.Id, cancellationToken);
+        return missing + RecordEditor.CountMissing(TargetKind.Version, version?.Values ?? new Dictionary<string, AttributeValue>(StringComparer.Ordinal), model.Answers());
     }
 
     /// <summary>A family with its models; the selected model (the first one if none is asked for) with its batches and editor.</summary>
@@ -250,7 +282,7 @@ public sealed partial class ProductDataPages(
                 model,
                 RecordEditor.CountFilled(TargetKind.Model, model.Values) + (version is null ? 0 : RecordEditor.CountFilled(TargetKind.Version, version.Values)),
                 total,
-                RecordEditor.CountMissing(TargetKind.Model, model.Values, model.Answers()) + (hidden ? RecordEditor.CountMissing(TargetKind.Version, version?.Values ?? new Dictionary<string, AttributeValue>(), model.Answers()) : 0)));
+                await ModelMissingAsync(model, cancellationToken)));
         }
 
         var selected = models.FirstOrDefault(model => model.Id == modelId) ?? models.FirstOrDefault();
@@ -450,7 +482,7 @@ public sealed partial class ProductDataPages(
 
         var href = $"/admin/batches/{Uri.EscapeDataString(batch.Id)}";
         var view = await EditorAsync(TargetKind.Batch, batch.Id, $"Batch {batch.Year} · {site.Name}", batch.Values, href, href, state, cancellationToken);
-        return new BatchPage(batch, model, family, site, view) { Examples = batch.IsDemo ? [] : ExampleGroup.Of($"Batch {batch.Year} · {site.Name}", Editing.ExampleValues.Of(batch.Values, batch.ExampleDocumentIds)) };
+        return new BatchPage(batch, model, family, site, view) { ModelState = Completeness.OfModel(model, await ModelMissingAsync(model, cancellationToken)), Examples = batch.IsDemo ? [] : ExampleGroup.Of($"Batch {batch.Year} · {site.Name}", Editing.ExampleValues.Of(batch.Values, batch.ExampleDocumentIds)) };
     }
 
     /// <summary>The site and operator lists, with the editor of the one asked for (a site wins over an operator).</summary>

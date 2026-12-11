@@ -4,7 +4,7 @@
 @model BatchPage
 @{
     ViewData["Title"] = $"Batch {Model.Batch.Year} · {Model.Site.Name} · {Model.Model.Name}";
-    var modelState = Completeness.OfModel(Model.Model); // round two, B: the model's missing count, or its questions
+    var modelState = Model.ModelState; // round two, B: the model's missing count, or its questions (as its chip says, SVS)
     var siteMissing = RecordEditor.CountMissing(TargetKind.Site, Model.Site.Values, ModelAnswers.NotAnswered);
 }
 
