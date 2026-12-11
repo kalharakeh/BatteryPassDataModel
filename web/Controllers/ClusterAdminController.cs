@@ -305,7 +305,9 @@ public class ClusterAdminController : Controller
                 cancellationToken);
         }
 
-        return Redirect("/cluster-admin/api-tokens");
+        return Redirect(string.IsNullOrWhiteSpace(tokenValue)
+            ? "/cluster-admin/api-tokens"
+            : $"/cluster-admin/api-tokens?openToken={Uri.EscapeDataString(tokenId)}"); // the row comes back open (finding U10)
     }
 
     /// <summary>What "Add user" says when the address already has an account (finding R19).</summary>

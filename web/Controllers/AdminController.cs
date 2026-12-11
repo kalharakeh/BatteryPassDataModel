@@ -1002,7 +1002,7 @@ public class AdminController : Controller
             cancellationToken);
         TempData["StatusMessage"] = $"Replaced. The old token is switched off; the new one is shown once.";
         TempData["GeneratedCredential"] = value;
-        return Redirect("/admin/clusters?tab=api-tokens");
+        return Redirect($"/admin/clusters?tab=api-tokens&openToken={Uri.EscapeDataString(BsonHelpers.GetString(replacement, "tokenId"))}"); // the new row comes back open (finding U10)
     }
 
     private static string AccessModeValueOf(ExternalTokenAccessMode mode) => mode switch
@@ -1101,7 +1101,9 @@ public class AdminController : Controller
                 cancellationToken);
         }
 
-        return Redirect("/admin/clusters?tab=api-tokens");
+        return Redirect(string.IsNullOrWhiteSpace(newToken)
+            ? "/admin/clusters?tab=api-tokens"
+            : $"/admin/clusters?tab=api-tokens&openToken={Uri.EscapeDataString(tokenId)}"); // the row comes back open (finding U10)
     }
 
     [HttpPost("api/tokens/generate-per-cluster")]
