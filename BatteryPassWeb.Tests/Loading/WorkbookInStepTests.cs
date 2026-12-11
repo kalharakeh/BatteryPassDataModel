@@ -18,10 +18,11 @@ public sealed class WorkbookInStepTests
     /// <summary>
     /// SHA-256 of "Core family - data to fill.xlsx": as it was sent to the owner on 13 November 2026, with the rows of the
     /// EU's values added by package R1 (decision 94), and the public documents' "How it is sent" and the Read me's
-    /// Documents line saying a public document may be a file (package D5, decision 101; only those two sheets changed).
+    /// Documents line saying a public document may be a file (package D5, decision 101; only those two sheets changed),
+    /// and #70's three row names reading "Power limit" (package ET; the row keys are unchanged).
     /// The file as sent is kept with the tests (OldWorkbookTests).
     /// </summary>
-    private const string SentSha256 = "b02972d445b3201052e4eb1048196996f6b8fa0b1ee5da562203b6c7ef7ae7ee";
+    private const string SentSha256 = "4980b79864641fc97480baf4738774315b446251f54b875d0bf1040cb5bdef18";
 
     private static readonly LoadFields Fields = new(AttributeFormsTests.Forms);
 

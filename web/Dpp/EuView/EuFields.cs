@@ -55,7 +55,7 @@ public static class EuFields
         new("nominalVoltage", Pub, true, [66], "Nominal voltage", s => Voltage(s, 66)),
         new("maximumVoltage", Pub, true, [65], "Maximum voltage", s => Voltage(s, 65)),
         new("originalPowerCapability", Pub, true, [67], "Original power capability", s => Fixed(s, 67, "wattValueAt80PercentStateOfCharge", "watt")),
-        new("powerLimit", Pub, true, [70], "Maximum permitted battery power", PowerLimit),
+        new("powerLimit", Pub, true, [70], "Power limit", PowerLimit),
         new("notInUseTemperatureRange", Pub, true, [IdleTest, 88, 89], "Temperature range when not in use", NotInUseTemperatureRange),
         new("commercialWarrantyPeriod", Pub, false, [19], "Commercial warranty (months)", Warranty),
         new("internalCellResistance", Pub, true, [78], "Internal resistance of a cell", s => Resistance(s, "ohmValueForBatteryCell")),

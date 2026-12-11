@@ -46,7 +46,8 @@ public sealed partial class LongListComplianceTests
         var row = Rows.Value.Single(r => r.No == number);
         var attribute = AttributeCatalog.ByNumber(number);
 
-        Assert.Equal(Normalize(row.Attribute), attribute.Name);
+        // #70 reads "Power limit", the EU format's name (package ET, Jessica's test comments of 10 Dec 2026).
+        Assert.Equal(number == 70 ? "Power limit" : Normalize(row.Attribute), attribute.Name);
         Assert.Equal(ExpectedAudience(row.Access), attribute.Audience);
         Assert.Equal(ExpectedSharedWith(row.Access), attribute.SharedWith);
         Assert.Equal(ExpectedLevel(number, row.Granularity), attribute.Level);

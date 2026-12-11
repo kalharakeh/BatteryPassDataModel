@@ -90,7 +90,7 @@ public static class AttributeCatalog
         new(66, "Nominal voltage", Performance, "nominalVoltage", L.Model, A.Public, G.None, E.Team, C.Fixed, "V", R.Mandatory, true),
         new(67, "Original power capability", Performance, "originalPowerCapability", L.Model, A.Public, G.None, E.Team, C.Fixed, "W", R.Mandatory, true),
         new(69, "Power fade", Performance, "powerFade", L.ModelRestatedPerPack, A.Purchaser, G.None, PurchaserEditors, C.RestatedOnStatusChange, "%", R.Mandatory, true),
-        new(70, "Maximum permitted battery power", Performance, "maximumPermittedBatteryPower", L.Model, A.Public, G.None, E.Team, C.Fixed, "W", R.Mandatory, true),
+        new(70, "Power limit", Performance, "maximumPermittedBatteryPower", L.Model, A.Public, G.None, E.Team, C.Fixed, "W", R.Mandatory, true),
         new(71, "Initial round trip energy efficiency", Performance, "initialRoundTripEnergyEfficiency", L.Model, A.Public, G.None, E.Team, C.Fixed, "%", R.Conditional, true),
         new(72, "Round trip energy efficiency at 50% of cycle life", Performance, "roundTripEnergyEfficiencyAt50PerCentOfCycleLife", L.Model, A.Public, G.None, E.Team, C.Fixed, "%", R.Conditional, true),
         new(74, "Energy round trip efficiency fade", Performance, "energyRoundTripEfficiencyFade", L.ModelRestatedPerPack, A.Purchaser, G.None, PurchaserEditors, C.RestatedOnStatusChange, "%", R.Conditional, true),
