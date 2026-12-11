@@ -793,6 +793,7 @@ th .bp-status-help-words {
 .bp-live-tile { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; min-width: 0; margin: 0; padding: 14px 16px; border: 1px solid var(--bp-border); border-radius: 10px; background: var(--bp-surface); }
 .bp-live-tile figcaption { color: var(--bp-muted); font-size: 0.82rem; }
 .bp-live-tile-value { display: block; font-size: 1.75rem; font-weight: 600; line-height: 1.2; margin: 2px 0; overflow-wrap: anywhere; }
+.bp-live-tile-note { display: block; margin: -2px 0 2px; color: var(--bp-muted); font-size: 0.75rem; }
 .bp-live-tile-side { display: grid; justify-items: end; gap: 2px; text-align: right; }
 .bp-live-tile-side small { color: var(--bp-muted); font-size: 0.78rem; max-width: 9rem; }
 .bp-live-spark { width: 128px; height: 48px; overflow: visible; }

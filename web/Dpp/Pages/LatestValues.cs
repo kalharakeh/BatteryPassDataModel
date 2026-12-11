@@ -12,7 +12,8 @@ namespace BatteryPassWeb.Dpp.Pages;
 /// in those 7 days.
 /// </summary>
 /// <param name="Change">"+27 in the last 7 days"; null without a reading 7 days back to compare with.</param>
-public sealed record LatestCard(string Title, string Shown, ValueOrigin? Origin, LiveTile? Trend, string? Change = null);
+/// <param name="Combined">A cycle tile whose newest reading had only the combined count (#83), as the list marks it.</param>
+public sealed record LatestCard(string Title, string Shown, ValueOrigin? Origin, LiveTile? Trend, string? Change = null, bool Combined = false);
 
 /// <summary>
 /// One reading time of the history: one export, feed call or save, with what it brought, by column, and the reading
@@ -110,7 +111,8 @@ public static class LatestValues
             newest.Cells[column].Replace(CombinedMark, string.Empty, StringComparison.Ordinal),
             new ValueOrigin(reading.MeasuredAtUtc, reading.Source, true),
             column == Charge ? Trend(column, readings.Select(row => row.From[column]).ToArray()) : null,
-            column is Charging or Discharging ? Growth(readings.Select(row => row.From[column]).ToArray()) : null);
+            column is Charging or Discharging ? Growth(readings.Select(row => row.From[column]).ToArray()) : null,
+            column is Charging or Discharging && reading.Attribute.Property == AttributeCatalog.FullCycles);
     }
 
     /// <summary>

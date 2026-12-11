@@ -82,6 +82,10 @@
             <div class="bp-live-tile-main">
                 <figcaption>@card.Title</figcaption>
                 <strong class="bp-live-tile-value">@card.Shown</strong>
+                @if (card.Combined)
+                {
+                    <small class="bp-live-tile-note">combined count</small>
+                }
                 @if (card.Origin is { } origin)
                 {
                     Origin(origin, ValueWords.Date(origin.GeneratedAtUtc));

@@ -108,6 +108,7 @@ public sealed class LatestValuesTests(MongoFixture mongo)
         var cards = LatestValues.Cards(latest, LatestValues.Rows(history, Words));
 
         Assert.Null(cards[0].Change); // 13 of its own against 4 combined: not the same count
+        Assert.Equal([false, true], cards.Select(card => card.Combined));
         Assert.Equal("+8 in the last 7 days", cards[1].Change); // combined against combined
     }
 
@@ -156,6 +157,7 @@ public sealed class LatestValuesTests(MongoFixture mongo)
         var cards = LatestValues.Cards(latest, LatestValues.Rows([Entry(Number(83), JsonValue.Create(411), Monday)], Words));
 
         Assert.Equal(["411", "411"], cards.Select(card => card.Shown)); // the table says "411 (combined)"
+        Assert.All(cards, card => Assert.True(card.Combined)); // "combined count" under the number
     }
 
     [Fact]

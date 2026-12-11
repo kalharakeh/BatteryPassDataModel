@@ -86,7 +86,7 @@ public static class UploadSamples
             {
                 ["remainingCapacityAh"] = Value(131, "131.0 Ah"),
                 ["productionDate"] = Value(produced, "2026-07"),
-                ["equivalentChargeAndDischargeCycles"] = Value(418.6, "418.6"),
+                ["equivalentChargeAndDischargeCycles"] = Value(411.6, "411.6"), // fits DEMO-C7M-0001's own readings (411, then 412)
                 ["timeSpentInExtremeHighTemperature"] = Value(0, "0.000 s"),
                 ["timeSpentInExtremeLowTemperature"] = Value(0, "0.000 s"),
                 ["timeSpentChargingInExtremeTemperature"] = Value(0, "0.000 s"),
