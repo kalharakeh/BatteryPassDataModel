@@ -32,7 +32,7 @@ public sealed class SavePipelineTests(MongoFixture mongo)
     {
         var (store, context, _) = await DppStoreTesting.SeededStoreAsync(mongo);
         await new ClusterRepository(context).AuthoriseAsync(BatteryTesting.North); // finding R20
-        var measured = new DateTime(2026, 10, 27, 10, 2, 59, DateTimeKind.Utc);
+        var measured = new DateTime(2026, 10, 28, 10, 2, 59, DateTimeKind.Utc); // after the seed's reading: an older one stays in the history only
         var change = new ChangeSet(TargetKind.Pack, PackId, Values(("stateOfChargeSoC", "55")), "feed", measured);
 
         var result = await SavePipelineTesting.Pipeline(store, context).SaveAsync(ChangeSender.Feed("bms-feed", "cluster-test"), change);

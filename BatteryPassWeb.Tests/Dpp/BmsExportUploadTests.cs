@@ -109,6 +109,14 @@ public sealed class BmsExportUploadTests(MongoFixture mongo)
     {
         var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
         var tokens = await DppApiWritingTests.TokensAsync(rig);
+        // The battery's stored readings are older than the export, so its values replace them (an older export goes into
+        // the history only: OlderLiveReadingTests).
+        foreach (var property in new[] { "stateOfChargeSoC", "numberOfFullChargingAndDischargingCycles" })
+        {
+            await rig.Context.Database!.GetCollection<MongoDB.Bson.BsonDocument>(DppStore.Packs).UpdateOneAsync(
+                MongoDB.Driver.Builders<MongoDB.Bson.BsonDocument>.Filter.Eq("_id", rig.PackId),
+                MongoDB.Driver.Builders<MongoDB.Bson.BsonDocument>.Update.Set($"Values.{property}.GeneratedAtUtc", new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc)));
+        }
 
         var answer = Assert.IsType<ObjectResult>(await DppApiControllerTests.Controller(rig, tokens["north-write"])
             .Upload(JsonDocument.Parse(Export(UploadServiceTests.Serial(rig)).ToJsonString()).RootElement.Clone(), false, CancellationToken.None));

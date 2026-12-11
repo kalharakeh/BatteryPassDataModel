@@ -25,7 +25,8 @@ public sealed class LiveTrendsTests(MongoFixture mongo)
         {
             var pack = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!;
             var written = await api.WriteLiveValuesAsync(PublicationTesting.Team, pack, new Dictionary<string, JsonNode?>(StringComparer.Ordinal) { ["stateOfChargeSoC"] = level }, now.AddHours(-hoursAgo), preview: false);
-            Assert.True(written.Saved, $"{hoursAgo}h: {string.Join("; ", written.Keys.Select(key => $"{key.Key}:{key.Outcome} {key.Message}"))}");
+            // Readings measured before the seed's go into the history only (the manager's fix, 11 Dec 2026): the line still has them.
+            Assert.True(written.Saved || written.Keys.All(key => key.Outcome == KeyOutcome.HistoryOnly), $"{hoursAgo}h: {string.Join("; ", written.Keys.Select(key => $"{key.Key}:{key.Outcome} {key.Message}"))}");
         }
 
         var sources = (await rig.Store.LoadSourcesAsync(rig.PackId))!;

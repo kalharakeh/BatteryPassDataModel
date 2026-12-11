@@ -38,6 +38,12 @@ public enum KeyOutcome
 
     /// <summary>A stored value the team removed (or would remove, in a preview).</summary>
     Removed,
+
+    /// <summary>
+    /// A live reading measured before the saved one (an export uploaded late): kept in the change log, so the history
+    /// has it, but not as the battery's current value (or, in a preview, would be).
+    /// </summary>
+    HistoryOnly,
 }
 
 public sealed record KeyResult(string Key, KeyOutcome Outcome, string Message);
@@ -63,7 +69,8 @@ public sealed record ChangeSet(
 public sealed record SaveResult(bool Found, bool Saved, IReadOnlyList<KeyResult> Keys);
 
 /// <summary>The keys of a change set, judged one by one, and the accepted values in the schema's own form.</summary>
-public sealed record Evaluation(IReadOnlyList<KeyResult> Results, IReadOnlyDictionary<string, JsonNode> Accepted);
+/// <param name="History">The older live readings that go only into the change log (<see cref="KeyOutcome.HistoryOnly"/>).</param>
+public sealed record Evaluation(IReadOnlyList<KeyResult> Results, IReadOnlyDictionary<string, JsonNode> Accepted, IReadOnlyDictionary<string, JsonNode>? History = null);
 
 /// <summary>
 /// The one save path for passport data (design 6.2). For each key: is it a catalogue attribute of this record kind,
@@ -172,6 +179,7 @@ public sealed class SavePipeline(
         {
             evaluation = await CheckPackRulesAsync(changes.TargetId, evaluation, statusChange && !target.Values.ContainsKey(AddedByCorrection), statusChange && correctsDate, cancellationToken);
             evaluation = KeepNewerHistograms(evaluation, target.Values, changes.MeasuredAtUtc?.ToUniversalTime() ?? clock.GetUtcNow().UtcDateTime);
+            evaluation = KeepNewerReadings(evaluation, target.Values, changes.MeasuredAtUtc?.ToUniversalTime() ?? clock.GetUtcNow().UtcDateTime);
         }
         else if (changes.Target == TargetKind.Batch)
         {
@@ -186,7 +194,8 @@ public sealed class SavePipeline(
         var removals = await EvaluateRemovalsAsync(sender, changes, target, cancellationToken);
         var results = evaluation.Results.Concat(removals).ToArray();
         var removed = removals.Where(result => result.Outcome == KeyOutcome.Removed).Select(result => result.Key).ToArray();
-        if (preview || (evaluation.Accepted.Count == 0 && removed.Length == 0)
+        var history = evaluation.History ?? new Dictionary<string, JsonNode>(StringComparer.Ordinal);
+        if (preview || (evaluation.Accepted.Count == 0 && removed.Length == 0 && history.Count == 0)
             || (statusChange && results.Any(result => result.Outcome != KeyOutcome.Saved)))
         {
             return new SaveResult(true, false, results);
@@ -197,6 +206,11 @@ public sealed class SavePipeline(
             entry => entry.Key,
             entry => new AttributeValue { Value = entry.Value, GeneratedAtUtc = generatedAt, Source = changes.Source, Who = sender.Who },
             StringComparer.Ordinal);
+        var logged = history.ToDictionary(
+            entry => entry.Key,
+            entry => new AttributeValue { Value = entry.Value, GeneratedAtUtc = generatedAt, Source = changes.Source, Who = sender.Who },
+            StringComparer.Ordinal);
+        var writes = stored.Count > 0 || removed.Length > 0;
         // Round five, the rule: a static value about to be written can make published passports differ from their saved
         // data, so every published battery it reaches is marked FIRST, before the write. From that write onward nothing
         // runs on the request's cancellation token: the write, the re-mark, the audit entry and the publishing.
@@ -207,14 +221,29 @@ public sealed class SavePipeline(
 
         // A correction that adds the warranty writes only while the battery still has none (round two, F).
         var addsWarranty = statusChange && changes.Target == TargetKind.Pack && stored.ContainsKey(AddedByCorrection);
-        var saved = addsWarranty
+        var saved = writes && (addsWarranty
             ? await store.SetValuesIfMissingAsync<BatteryPack>(changes.TargetId, stored, AddedByCorrection, none)
-            : await ApplyAsync(changes.Target, changes.TargetId, stored, removed, none);
+            : await ApplyAsync(changes.Target, changes.TargetId, stored, removed, none));
         if (!saved && addsWarranty)
         {
             return new SaveResult(true, false, results
                 .Select(result => result.Key == AddedByCorrection ? result with { Outcome = KeyOutcome.Rejected, Message = FixedOncePublished } : result)
                 .ToArray());
+        }
+
+        // Older live readings alone write nothing to the battery, but still go into its change log: the history.
+        if (!writes && logged.Count > 0)
+        {
+            await audit.AppendApplicationAuditEventAsync(
+                AuditEventType,
+                sender.Who,
+                sender.Kind.ToString(),
+                changes.Source,
+                $"{logged.Count} older reading(s) kept in the history only on {changes.Target} {changes.TargetId}",
+                AuditMetadata(results, target.Values, stored, logged),
+                entityType: $"dpp-{changes.Target.ToString().ToLowerInvariant()}",
+                entityId: changes.TargetId,
+                cancellationToken: none);
         }
 
         if (saved)
@@ -228,10 +257,11 @@ public sealed class SavePipeline(
                 sender.Who,
                 sender.Kind.ToString(),
                 changes.Source,
-                removed.Length == 0
+                (removed.Length == 0
                     ? $"{stored.Count} value(s) saved on {changes.Target} {changes.TargetId}"
-                    : $"{stored.Count} value(s) saved and {removed.Length} removed on {changes.Target} {changes.TargetId}",
-                AuditMetadata(results, target.Values, stored),
+                    : $"{stored.Count} value(s) saved and {removed.Length} removed on {changes.Target} {changes.TargetId}")
+                    + (logged.Count == 0 ? string.Empty : $"; {logged.Count} older reading(s) kept in the history only"),
+                AuditMetadata(results, target.Values, stored, logged),
                 entityType: $"dpp-{changes.Target.ToString().ToLowerInvariant()}",
                 entityId: changes.TargetId,
                 cancellationToken: none);
@@ -489,6 +519,42 @@ public sealed class SavePipeline(
                 : result;
         }).ToArray();
         return new Evaluation(results, accepted ?? evaluation.Accepted);
+    }
+
+    /// <summary>The live values whose newest reading wins (the manager's fix, 11 Dec 2026), besides the histograms.</summary>
+    public static readonly IReadOnlySet<string> NewestReadingWins = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "stateOfChargeSoC", AttributeCatalog.FullCycles, AttributeCatalog.ChargingCycles, AttributeCatalog.DischargingCycles,
+    };
+
+    /// <summary>What a live reading measured before the saved one gets, in plain words (the check, the API, the change log).</summary>
+    public static string OlderThanSaved(DateTime savedUtc) =>
+        $"Older than the saved reading ({BatteryPassWeb.Dpp.Pages.ValueWords.Time(savedUtc)}): kept in the history only";
+
+    /// <summary>
+    /// State of charge and the cycle counts (#63, #83, E23, E24): a reading measured before the stored one (an export
+    /// uploaded late) doesn't replace it, on every route (page upload, API, feed); it goes into the change log, so the
+    /// history has it (<see cref="KeyOutcome.HistoryOnly"/>). One of the same time or newer replaces it, as before.
+    /// </summary>
+    private static Evaluation KeepNewerReadings(Evaluation evaluation, IReadOnlyDictionary<string, AttributeValue> stored, DateTime measuredAtUtc)
+    {
+        Dictionary<string, JsonNode>? accepted = null;
+        Dictionary<string, JsonNode>? history = null;
+        var results = evaluation.Results.Select(result =>
+        {
+            if (result.Outcome != KeyOutcome.Saved || !NewestReadingWins.Contains(result.Key)
+                || stored.GetValueOrDefault(result.Key) is not { } before || measuredAtUtc >= before.GeneratedAtUtc // both UTC
+                || evaluation.Accepted.GetValueOrDefault(result.Key) is not { } value)
+            {
+                return result;
+            }
+
+            accepted ??= new Dictionary<string, JsonNode>(evaluation.Accepted, StringComparer.Ordinal);
+            accepted.Remove(result.Key);
+            (history ??= new Dictionary<string, JsonNode>(evaluation.History ?? new Dictionary<string, JsonNode>(), StringComparer.Ordinal))[result.Key] = value;
+            return result with { Outcome = KeyOutcome.HistoryOnly, Message = OlderThanSaved(before.GeneratedAtUtc) };
+        }).ToArray();
+        return accepted is null ? evaluation : new Evaluation(results, accepted, history);
     }
 
     /// <summary>A batch's label (E8) is refused when another batch of the same model has it (O4).</summary>
@@ -785,7 +851,8 @@ public sealed class SavePipeline(
     private static BsonDocument AuditMetadata(
         IReadOnlyList<KeyResult> results,
         IReadOnlyDictionary<string, AttributeValue> before,
-        IReadOnlyDictionary<string, AttributeValue> after) => new()
+        IReadOnlyDictionary<string, AttributeValue> after,
+        IReadOnlyDictionary<string, AttributeValue>? history = null) => new()
     {
         ["keys"] = new BsonArray(results.Select(result =>
         {
@@ -802,7 +869,8 @@ public sealed class SavePipeline(
                     : BsonNull.Value;
             }
 
-            if (result.Outcome == KeyOutcome.Saved && after.TryGetValue(result.Key, out var value) && value.Value is not null)
+            // An older reading kept in the history only has its value and time too: the history reads them (BatteryApi).
+            if ((result.Outcome == KeyOutcome.Saved ? after : result.Outcome == KeyOutcome.HistoryOnly ? history : null)?.TryGetValue(result.Key, out var value) == true && value.Value is not null)
             {
                 entry["value"] = value.Value.ToJsonString();
                 entry["generatedAt"] = value.GeneratedAtUtc.ToString("O", System.Globalization.CultureInfo.InvariantCulture);

@@ -212,7 +212,7 @@ public sealed class UploadService(
                 await store.SetRemainingCapacityAsync(pack.Id, new RemainingCapacityReading { Ah = remaining, MeasuredAtUtc = entry.MeasuredAtUtc ?? clock.GetUtcNow().UtcDateTime }, cancellationToken);
             }
 
-            var outcome = statusWords is not null || result.Keys.Any(key => key.Outcome == KeyOutcome.Saved) || modules is { Changed: true } ? Saved : NothingSaved;
+            var outcome = statusWords is not null || result.Keys.Any(key => key.Outcome is KeyOutcome.Saved or KeyOutcome.HistoryOnly) || modules is { Changed: true } ? Saved : NothingSaved;
             var sent = values.ToDictionary(pair => pair.Key, pair => pair.Value?.ToJsonString(), StringComparer.Ordinal);
             foreach (var (key, value) in restatedSent)
             {

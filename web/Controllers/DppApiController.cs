@@ -356,7 +356,7 @@ public sealed class DppApiController(ExternalApiRepository tokens, ClusterReposi
         }
 
         var result = await writing.WriteLiveValuesAsync(sender, target.Pack!, Values(valuesElement), measuredAt, preview, cancellationToken);
-        var accepted = result.Keys.Any(key => key.Outcome == KeyOutcome.Saved);
+        var accepted = result.Keys.Any(key => key.Outcome is KeyOutcome.Saved or KeyOutcome.HistoryOnly);
         return Envelope(
             accepted ? StatusCodes.Status200OK : StatusCodes.Status422UnprocessableEntity,
             !accepted ? "No value was saved; see each key." : preview ? "Preview only: nothing was saved." : "Live values saved.",
@@ -612,7 +612,7 @@ public sealed class DppApiController(ExternalApiRepository tokens, ClusterReposi
         return token is null ? (null, error) : (DppReaders.For(token), null);
     }
 
-    /// <summary>What happened to each key, in the order sent: saved, kept (empty), ignored or rejected, and why.</summary>
+    /// <summary>What happened to each key, in the order sent: saved, kept (empty), ignored, history (an older reading, kept in the history only) or rejected, and why.</summary>
     private static object[] Keys(IEnumerable<KeyResult> keys) => keys.Select(key => (object)new
     {
         key = key.Key,
@@ -623,6 +623,7 @@ public sealed class DppApiController(ExternalApiRepository tokens, ClusterReposi
             KeyOutcome.KeptEmpty => "kept",
             KeyOutcome.Ignored => "ignored",
             KeyOutcome.Removed => "removed",
+            KeyOutcome.HistoryOnly => "history",
             _ => "rejected",
         },
         message = string.IsNullOrEmpty(key.Message) ? null : key.Message,

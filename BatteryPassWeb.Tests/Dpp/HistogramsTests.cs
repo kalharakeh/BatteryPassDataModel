@@ -619,14 +619,14 @@ public sealed class HistogramsStoreTests(MongoFixture mongo)
             var charge = Assert.Single(values, value => value.Key == Histograms.StateOfChargeProperty);
             Assert.Equal((KeyOutcome.Rejected, Kept), (temperature.Outcome, temperature.Message));
             Assert.Equal((KeyOutcome.Rejected, Kept), (charge.Outcome, charge.Message));
-            Assert.Equal(KeyOutcome.Saved, Assert.Single(values, value => value.Key == "stateOfChargeSoC").Outcome); // other live values as before
+            Assert.Equal(KeyOutcome.HistoryOnly, Assert.Single(values, value => value.Key == "stateOfChargeSoC").Outcome); // older too: the history only (the manager's fix, 11 Dec 2026)
         }
 
         var stored = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values;
         Assert.True(JsonNode.DeepEquals(HistogramsTests.TemperatureSeconds(), stored[Histograms.TemperatureProperty].Value));
         Assert.True(JsonNode.DeepEquals(HistogramsTests.ChargeSeconds(), stored[Histograms.StateOfChargeProperty].Value));
         Assert.Equal(Exported, stored[Histograms.TemperatureProperty].GeneratedAtUtc);
-        Assert.Equal(new DateTime(2026, 10, 27, 7, 0, 0, DateTimeKind.Utc), stored["stateOfChargeSoC"].GeneratedAtUtc);
+        Assert.NotEqual(new DateTime(2026, 10, 27, 7, 0, 0, DateTimeKind.Utc), stored["stateOfChargeSoC"].GeneratedAtUtc); // the older reading went into the history only
         var keys = await LastKeysAsync(rig);
         Assert.Equal((nameof(KeyOutcome.Rejected), Kept), (keys[Histograms.TemperatureProperty]["outcome"].AsString, keys[Histograms.TemperatureProperty]["message"].AsString));
     }

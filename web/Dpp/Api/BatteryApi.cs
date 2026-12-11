@@ -276,7 +276,7 @@ public sealed class BatteryApi(
             var keys = change.GetValue("metadata", new BsonDocument()).AsBsonDocument.GetValue("keys", new BsonArray()).AsBsonArray;
             foreach (var key in keys.OfType<BsonDocument>())
             {
-                if (key.GetValue("outcome", string.Empty) != KeyOutcome.Saved.ToString()
+                if (key.GetValue("outcome", string.Empty).ToString() is not (nameof(KeyOutcome.Saved) or nameof(KeyOutcome.HistoryOnly))
                     || !visible.TryGetValue(key.GetValue("key", string.Empty).ToString()!, out var attribute)
                     || key.GetValue("value", BsonNull.Value) is not BsonString text
                     || JsonNode.Parse(text.Value) is not { } value)

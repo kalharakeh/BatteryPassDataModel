@@ -397,6 +397,7 @@ public sealed class AuditLines(DppStore store, DocumentStore documents, Attribut
             {
                 nameof(KeyOutcome.Saved) => new AuditValueRow(label, Format(key, "previous"), key.Contains("value") ? Format(key, "value") : "Not recorded", "Saved", false),
                 nameof(KeyOutcome.Removed) => new AuditValueRow(label, Format(key, "previous"), "—", "Removed", false),
+                nameof(KeyOutcome.HistoryOnly) => new AuditValueRow(label, string.Empty, key.Contains("value") ? Format(key, "value") : "Not recorded", detail, false),
                 nameof(KeyOutcome.Rejected) => new AuditValueRow(label, string.Empty, string.Empty, $"Refused: {detail}", true),
                 _ => new AuditValueRow(label, string.Empty, string.Empty, detail.Length > 0 ? $"Not changed: {detail}" : "Not changed", false),
             };

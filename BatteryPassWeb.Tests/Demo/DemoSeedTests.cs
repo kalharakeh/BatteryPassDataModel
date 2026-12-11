@@ -171,7 +171,8 @@ public sealed class DemoSeedTests(MongoFixture mongo)
             [("api", "BatterySystemFeed", "BMS2_ACO 01.32.07", "saved"), ("page", "ClusterAdmin", "dpp-v3-upload/1", "saved")],
             uploads.Select(upload => (upload["Channel"].AsString, upload["SentAs"].AsString, upload["Format"].AsString, upload["Batteries"][0]["Outcome"].AsString)));
         Assert.All(uploads, upload => Assert.Equal(pack["_id"].AsString, upload["Batteries"].AsBsonArray.Single()["PackId"].AsString));
-        Assert.Equal(71, pack["Values"]["stateOfChargeSoC"]["Value"]["percentageValue"].ToInt32()); // the file came last
+        // The file came last but was measured before the export: kept in the history only (the manager's fix, 11 Dec 2026).
+        Assert.Equal(76, pack["Values"]["stateOfChargeSoC"]["Value"]["percentageValue"].ToInt32());
         Assert.Equal(7, pack["Modules"].AsBsonArray.Count); // the export names the seed's modules: none added
     }
 

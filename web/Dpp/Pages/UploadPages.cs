@@ -311,21 +311,27 @@ public sealed class UploadPages(UploadService uploads, AttributeForms forms, Att
         return battery.Status is { } status ? $"Saved. {status}{passport}" : $"Saved: {Words.Count(saved, "value")}{modules}.{passport}";
     }
 
+    /// <summary>What "Check before saving" and the upload's report say about one value.</summary>
+    public static string ResultWords(KeyOutcome outcome, string message, bool preview, bool kept) =>
+        kept && outcome == KeyOutcome.Saved ? "Kept: the battery's current value" : outcome switch
+        {
+            // A saved value with a note: a histogram smaller than the stored one (package HI, "smaller than before: reset?").
+            KeyOutcome.Saved when !string.IsNullOrEmpty(message) => $"{(preview ? "Will be saved" : "Saved")} ({message})",
+            KeyOutcome.Saved => preview ? "Will be saved" : "Saved",
+            KeyOutcome.KeptEmpty => "Kept: empty in the file",
+            KeyOutcome.Ignored => "Ignored: not in the attribute list",
+            // An older live reading: "Older than the saved reading (11 Dec 2026, 14:44): kept in the history only".
+            KeyOutcome.HistoryOnly => message,
+            _ => $"Not saved: {message}",
+        };
+
     private UploadValueRow[] Rows(BatteryPack pack, IEnumerable<(string Key, KeyOutcome Outcome, string Message, string? Sent, bool Kept)> values, bool preview, bool forTeam) =>
         values.Select(value =>
         {
             var attribute = AttributeCatalog.FindByProperty(value.Key);
             var label = attribute is null ? value.Key : $"{attribute.Label} {attribute.Name}";
             var sent = value.Sent is null ? null : JsonNode.Parse(value.Sent);
-            var result = value.Kept && value.Outcome == KeyOutcome.Saved ? "Kept: the battery's current value" : value.Outcome switch
-            {
-                // A saved value with a note: a histogram smaller than the stored one (package HI, "smaller than before: reset?").
-                KeyOutcome.Saved when !string.IsNullOrEmpty(value.Message) => $"{(preview ? "Will be saved" : "Saved")} ({value.Message})",
-                KeyOutcome.Saved => preview ? "Will be saved" : "Saved",
-                KeyOutcome.KeptEmpty => "Kept: empty in the file",
-                KeyOutcome.Ignored => "Ignored: not in the attribute list",
-                _ => $"Not saved: {value.Message}",
-            };
+            var result = ResultWords(value.Outcome, value.Message, preview, value.Kept);
             // #87 isn't sent (decision 120): "Now" is what the passport carries, and what the file sent is shown as sent.
             var temperature = attribute?.Property == AttributeCatalog.TemperatureInformation;
             return new UploadValueRow(
@@ -335,7 +341,7 @@ public sealed class UploadPages(UploadService uploads, AttributeForms forms, Att
                 attribute is null || temperature ? sent?.ToJsonString() ?? string.Empty : Text(attribute, sent is null ? null : normalizer.Normalize(attribute, sent)),
                 result,
                 value.Outcome == KeyOutcome.Rejected,
-                value.Outcome is KeyOutcome.Ignored or KeyOutcome.KeptEmpty || value.Kept);
+                value.Outcome is KeyOutcome.Ignored or KeyOutcome.KeptEmpty or KeyOutcome.HistoryOnly || value.Kept);
         }).ToArray();
 
     /// <summary>

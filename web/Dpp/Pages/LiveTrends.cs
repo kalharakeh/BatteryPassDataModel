@@ -310,7 +310,7 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
             foreach (var key in keys.OfType<BsonDocument>())
             {
                 var property = key.GetValue("key", string.Empty).ToString()!;
-                if (key.GetValue("outcome", string.Empty) != KeyOutcome.Saved.ToString() || !wanted.Contains(property)
+                if (key.GetValue("outcome", string.Empty).ToString() is not (nameof(KeyOutcome.Saved) or nameof(KeyOutcome.HistoryOnly)) || !wanted.Contains(property)
                     || key.GetValue("value", BsonNull.Value) is not BsonString text || Number(JsonNode.Parse(text.Value)) is not { } value)
                 {
                     continue;
