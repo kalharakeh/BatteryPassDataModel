@@ -43,7 +43,7 @@ public static class PassportNeeds
     /// </summary>
     public static IReadOnlyDictionary<int, string> NeverBlocking { get; } = new Dictionary<int, string>
     {
-        [87] = "The app makes it from the battery system's extreme-temperature times (E1–E4); until the export brings them it is simply absent (the owner's decision of 7 Dec 2026, T87).",
+        [87] = "The pages show the battery system's temperature histogram (E21) here; nobody types it, and until the export brings the histogram it is simply absent (decision 120).",
     };
 
     /// <summary>A mandatory value due by February 2027: the list's mark, or one of <see cref="RequiredBeyondTheList"/>.</summary>

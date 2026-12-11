@@ -41,11 +41,11 @@ public sealed class ModelQuestionsTests
     }
 
     [Fact]
-    public void RecycledContentAndTheExtensions_ShouldStayOptionalWhateverTheAnswers()
+    public void RecycledContentAndTheHistograms_ShouldStayOptionalWhateverTheAnswers()
     {
-        var optional = AttributeCatalog.All.Where(attribute => attribute.Number is >= 49 and <= 52 || AttributeCatalog.TemperatureTimes.Contains(attribute)).ToArray();
+        var optional = AttributeCatalog.All.Where(attribute => attribute.Number is >= 49 and <= 52 || AttributeCatalog.HistogramValues.Contains(attribute)).ToArray();
 
-        Assert.Equal(8, optional.Length);
+        Assert.Equal(6, optional.Length); // E1–E4 are no longer kept (decision 120)
         foreach (var answers in new[] { ModelAnswers.NotAnswered, new ModelAnswers(true, true, true), new ModelAnswers(false, false, false) })
         {
             Assert.All(optional, attribute => Assert.Equal(Need.Optional, PassportNeeds.NeedOf(attribute, answers)));

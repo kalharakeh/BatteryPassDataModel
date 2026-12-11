@@ -38,8 +38,6 @@ public sealed partial class BmsExportFormat : IUploadAdapter
 
     private const string TakenFromTheExport = "the manufacturing date was taken from the export's date, ";
 
-    public const string ChargingAboveZero = "the export's time spent charging in extreme temperatures is above zero and can't be split into above and below the boundary, so E3 and E4 are left as they are";
-
     public bool Reads(JsonObject file) => file["metadata"] is JsonObject metadata && metadata["mappingName"] is JsonValue;
 
     public UploadDocument Read(JsonObject file)
@@ -100,30 +98,7 @@ public sealed partial class BmsExportFormat : IUploadAdapter
             values["numberOfFullChargingAndDischargingCycles"] = (int)Math.Floor(cycles);
         }
 
-        // E1 and E2: seconds, as whole minutes completed (decision 28).
-        if (Raw(exportValues, "timeSpentInExtremeHighTemperature") is { } high)
-        {
-            values["timeSpentInExtremeTemperaturesAboveBoundary"] = Minutes(high);
-        }
-
-        if (Raw(exportValues, "timeSpentInExtremeLowTemperature") is { } low)
-        {
-            values["timeSpentInExtremeTemperaturesBelowBoundary"] = Minutes(low);
-        }
-
-        // E3 and E4: one charging time that is always zero (charging in extreme temperatures is prevented).
-        if (Raw(exportValues, "timeSpentChargingInExtremeTemperature") is { } charging)
-        {
-            if (charging == 0)
-            {
-                values["timeSpentChargingDuringExtremeTemperaturesAboveBoundary"] = 0;
-                values["timeSpentChargingDuringExtremeTemperaturesBelowBoundary"] = 0;
-            }
-            else
-            {
-                notes.Add(ChargingAboveZero);
-            }
-        }
+        // The export's extreme-temperature times (timeSpentInExtreme…) are no longer read: E1–E4 aren't kept (decision 120).
 
         // E21 and E22 (package HI): the two histograms, kept as received, one number per band. A list of the wrong length
         // or with a number below zero is left out with a note, as a state of charge that isn't a percentage is. An entry that
@@ -210,8 +185,6 @@ public sealed partial class BmsExportFormat : IUploadAdapter
 
     private static bool Believable(string month, string latest) =>
         string.CompareOrdinal(month, EarliestProductionMonth) >= 0 && string.CompareOrdinal(month, latest) <= 0;
-
-    private static int Minutes(double seconds) => (int)Math.Floor(seconds / 60);
 
     private static string? Formatted(JsonObject values, string name) => Text(values[name]?["formatted"]);
 

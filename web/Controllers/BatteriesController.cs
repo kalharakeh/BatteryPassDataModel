@@ -266,10 +266,10 @@ public sealed class BatteriesController(BatteryPages pages, DocumentService docu
         SaveAsync(packId, liveValues: true, confirmed: true, cancellationToken);
 
     /// <summary>What the live values card says once the team has removed an old typed temperature (T87 review, 3).</summary>
-    public const string OldTemperatureRemoved = "The old temperature reading was removed. #87 now comes from the extreme-temperature times (E1–E4), or stays empty until they arrive.";
+    public const string OldTemperatureRemoved = "The old temperature reading was removed. #87 now shows the battery system's temperature histogram (E21), or stays empty until it arrives.";
 
     /// <summary>
-    /// Removes a temperature typed in #87 before it was made from E1–E4 (package T87), for the team: a wrong old reading
+    /// Removes a temperature typed in #87 before the export filled it (packages T87 and ET), for the team: a wrong old reading
     /// can be cleared, through the one save path, logged as any removal. Nothing can be written to #87.
     /// </summary>
     [HttpPost("{packId}/live/old-temperature")]

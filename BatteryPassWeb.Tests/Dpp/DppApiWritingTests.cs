@@ -58,6 +58,26 @@ public sealed class DppApiWritingTests(MongoFixture mongo)
         Assert.Equal(new DateTime(2026, 10, 29, 6, 30, 0, DateTimeKind.Utc), stored.GeneratedAtUtc);
     }
 
+    [Fact]
+    public async Task ABatterySystemStillSendingTheExtremeTemperatureTimes_ShouldHaveTheRestSaved_AndBeToldTheyAreNoLongerKept()
+    {
+        // Decision 120: E1–E4 are no longer kept; a battery system that still sends them isn't refused.
+        var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
+        var tokens = await TokensAsync(rig);
+
+        var answer = await Write(rig, tokens["north-write"], Serial(rig), """{ "measuredAt": "2026-10-29T07:00:00Z", "values": { "stateOfChargeSoC": 62, "timeSpentInExtremeTemperaturesAboveBoundary": 120 } }""");
+
+        var data = Data(answer, StatusCodes.Status200OK);
+        Assert.True(data.GetProperty("saved").GetBoolean());
+        var values = data.GetProperty("values").EnumerateArray().ToArray();
+        Assert.Equal(["saved", "ignored"], values.Select(value => value.GetProperty("outcome").GetString()));
+        Assert.Equal(JsonValueKind.Null, values[1].GetProperty("attribute").ValueKind);
+        Assert.Equal(BatteryPassWeb.Dpp.Catalog.AttributeCatalog.RetiredTemperatureTimesNote, values[1].GetProperty("message").GetString());
+        var stored = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values;
+        Assert.Equal(62, stored["stateOfChargeSoC"].Value!["percentageValue"]!.GetValue<int>());
+        Assert.False(stored.ContainsKey("timeSpentInExtremeTemperaturesAboveBoundary"));
+    }
+
     [Theory]
     [InlineData("north-read", StatusCodes.Status403Forbidden, "Token does not have write access.")]
     [InlineData("south-write", StatusCodes.Status403Forbidden, DppApiController.NotYours)]
@@ -84,8 +104,8 @@ public sealed class DppApiWritingTests(MongoFixture mongo)
         var rig = await PublicationTesting.RigAsync(mongo).WithClustersAsync();
         var tokens = await TokensAsync(rig);
 
-        var cluster = Assert.IsType<ObjectResult>(await Write(rig, tokens["north-write"], Serial(rig), """{ "values": { "timeSpentInExtremeTemperaturesAboveBoundary": 22 } }"""));
-        var team = await Write(rig, tokens["global-write"], Serial(rig), """{ "values": { "timeSpentInExtremeTemperaturesAboveBoundary": 22 } }""");
+        var cluster = Assert.IsType<ObjectResult>(await Write(rig, tokens["north-write"], Serial(rig), """{ "values": { "stateOfChargeSoC": 22 } }"""));
+        var team = await Write(rig, tokens["global-write"], Serial(rig), """{ "values": { "stateOfChargeSoC": 22 } }""");
 
         Assert.Equal(StatusCodes.Status404NotFound, cluster.StatusCode);
         Assert.Equal(DppApiController.NoBattery, DppApiControllerTests.Json(cluster).GetProperty("message").GetString());
@@ -129,17 +149,17 @@ public sealed class DppApiWritingTests(MongoFixture mongo)
     {
         var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
         var tokens = await TokensAsync(rig);
-        await Write(rig, tokens["north-write"], Serial(rig), """{ "measuredAt": "2026-10-29T07:00:00Z", "values": { "stateOfChargeSoC": 64, "timeSpentInExtremeTemperaturesBelowBoundary": 30 } }""");
+        await Write(rig, tokens["north-write"], Serial(rig), """{ "measuredAt": "2026-10-29T07:00:00Z", "values": { "stateOfChargeSoC": 64, "numberOfFullChargingAndDischargingCycles": 430 } }""");
 
         var own = Data(await DppApiControllerTests.Controller(rig, tokens["north-read"]).LiveValueHistory(Serial(rig), 24, CancellationToken.None), StatusCodes.Status200OK);
         var other = Data(await DppApiControllerTests.Controller(rig, tokens["south-write"]).LiveValueHistory(Serial(rig), null, CancellationToken.None), StatusCodes.Status200OK);
         var tooLong = Assert.IsType<ObjectResult>(await DppApiControllerTests.Controller(rig, tokens["north-read"]).LiveValueHistory(Serial(rig), 169, CancellationToken.None));
 
         var values = own.GetProperty("values").EnumerateArray().ToArray();
-        Assert.Equal(["#63", "E2"], values.Select(value => value.GetProperty("attribute").GetString()).Order());
+        Assert.Equal(["#63", "#83"], values.Select(value => value.GetProperty("attribute").GetString()).Order());
         Assert.All(values, value => Assert.Equal("2026-10-29T07:00:00Z", value.GetProperty("measuredAt").GetString()));
         Assert.All(values, value => Assert.Equal("battery system", value.GetProperty("source").GetString()));
-        Assert.Equal(AttributeCatalog.TemperatureTimes[1].Unit, values.Single(value => value.GetProperty("attribute").GetString() == "E2").GetProperty("unit").GetString());
+        Assert.Equal(430, values.Single(value => value.GetProperty("attribute").GetString() == "#83").GetProperty("value").GetInt32());
         Assert.Equal(168, other.GetProperty("hours").GetInt32());
         Assert.Empty(other.GetProperty("values").EnumerateArray());
         Assert.Equal(StatusCodes.Status400BadRequest, tooLong.StatusCode);

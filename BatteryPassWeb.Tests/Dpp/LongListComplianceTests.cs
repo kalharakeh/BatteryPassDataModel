@@ -54,9 +54,9 @@ public sealed partial class LongListComplianceTests
         Assert.Equal(ExpectedChange(number, row.StaticDynamic, row.UpdateRequirement), attribute.Change);
         Assert.Equal(ExpectedRequirement(row.Oi), attribute.Requirement);
         Assert.Equal(ExpectedFeb2027(row.Feb27), attribute.MandatoryFromFeb2027);
-        // #87 is the four extreme-temperature times in minutes, as the BatteryPass data model has it, not the file's °C
-        // (the owner's decision of 7 Dec 2026, package T87).
-        Assert.Equal(number == 87 ? "min" : ExpectedUnit(row.Unit), attribute.Unit);
+        // #87 shows the battery system's temperature histogram (E21, hours per band; decision 120), so it has no unit of
+        // its own, not the file's °C.
+        Assert.Equal(number == 87 ? null : ExpectedUnit(row.Unit), attribute.Unit);
     }
 
     private static Audience ExpectedAudience(string access)

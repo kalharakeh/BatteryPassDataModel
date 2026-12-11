@@ -29,7 +29,7 @@ public sealed record BatteryCards(
     string? Locked = null)
 {
     /// <summary>
-    /// A temperature typed in #87 before it was made from E1–E4 (package T87), which the team may remove from its page
+    /// A temperature typed in #87 before the owner's decision of 7 Dec 2026, which the team may remove from its page
     /// while the passport can change (T87 review, 3); null otherwise, and always on the cluster admin's page.
     /// </summary>
     public Values.AttributeValue? OldTemperature =>

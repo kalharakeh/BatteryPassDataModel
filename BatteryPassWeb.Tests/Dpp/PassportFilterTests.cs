@@ -76,24 +76,19 @@ public sealed class PassportFilterTests
     [InlineData("other-cluster", false)]
     [InlineData("commission", false)]
     [InlineData("anonymous", false)]
-    public void E1ToE4_ShouldFollowTemperature(string kind, bool sees)
+    public void TheHistograms_ShouldFollowTemperature(string kind, bool sees)
     {
         var cut = PassportFilter.Cut(FullPassport(), AudienceRulesTests.ReaderFor(kind), [OwnCluster]);
         var performance = cut["batteryPassportData"]?["performanceAndDurability"]?.AsObject();
 
         Assert.Equal(sees, performance?.ContainsKey("temperatureInformation") == true);
-        Assert.All(AttributeCatalog.TemperatureTimes, extension => Assert.Equal(sees, performance?.ContainsKey(extension.Property) == true));
+        Assert.All(AttributeCatalog.HistogramValues, histogram => Assert.Equal(sees, performance?.ContainsKey(histogram.Property) == true));
     }
 
-    /// <summary>The seed passport with E1–E4 added, so every attribute of the catalogue is present.</summary>
+    /// <summary>The seed passport with the histograms added, so every attribute of the catalogue is present.</summary>
     private static JsonObject FullPassport()
     {
         var seed = DppTestSeed.Load();
-        foreach (var extension in AttributeCatalog.TemperatureTimes)
-        {
-            seed.Sources.Pack.Values[extension.Property] = DppStoreTesting.Value(JsonValue.Create(3600));
-        }
-
         HistogramsTests.WithStoredHistograms(seed.Sources); // E21, E22 (package HI)
 
         return PassportAssembler.Assemble(seed.Sources, seed.Header);

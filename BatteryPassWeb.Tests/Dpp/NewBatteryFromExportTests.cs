@@ -49,7 +49,7 @@ public sealed class NewBatteryFromExportTests(MongoFixture mongo)
         Assert.Equal(12, pack.Values["numberOfFullChargingAndDischargingCycles"].Value!.GetValue<int>());
         Assert.Equal("2026-03", pack.Values["manufacturingDate"].Value!.GetValue<string>());
         Assert.False(pack.Values.ContainsKey("temperatureInformation"));
-        Assert.True(BatteryPassWeb.Dpp.Assembly.TemperatureInformation.IsTimes(BatteryPassWeb.Dpp.Assembly.TemperatureInformation.Of(pack.Values)?.Value)); // #87 from E1–E4 (T87)
+        Assert.DoesNotContain(pack.Values.Keys, key => BatteryPassWeb.Dpp.Catalog.AttributeCatalog.RetiredTemperatureTimes.Contains(key)); // E1–E4 no longer read (decision 120)
         var blocking = (await rig.Publication.CheckAsync(packId))!.Blocking;
         Assert.DoesNotContain(blocking, item => item.StartsWith("#63 ", StringComparison.Ordinal));
         Assert.DoesNotContain(blocking, item => item.StartsWith("#87 ", StringComparison.Ordinal) || item.Contains("temperatureInformation", StringComparison.Ordinal));

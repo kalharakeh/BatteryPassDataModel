@@ -30,7 +30,7 @@ public sealed partial class SourceValuesTests(MongoFixture mongo)
     [Fact]
     public void TheLiveValues_ShouldStayOnTheBattery()
     {
-        foreach (var label in new[] { "#63", "#83", "#87", "#92", "E1", "E2", "E3", "E4", "E21", "E22" })
+        foreach (var label in new[] { "#63", "#83", "#87", "#92", "E21", "E22" })
         {
             Assert.Equal(StorageLocation.Pack, AttributeCatalog.All.Single(attribute => attribute.Label == label).Storage);
         }

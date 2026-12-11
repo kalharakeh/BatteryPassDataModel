@@ -268,9 +268,9 @@ public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, Dp
         .ToArray();
 
     /// <summary>
-    /// The live values (#63, #83, E1–E4): the battery system feeds them, and the team types them too, for example the
+    /// The live values (#63, #83): the battery system feeds them, and the team types them too, for example the
     /// end-of-line values a draft needs before publication (design 7.1). They change in place, without a new version. #87
-    /// isn't among them: the app makes it from E1–E4 (package T87). Nor are the histograms E21 and E22: nobody types 24
+    /// isn't among them: the pages show the temperature histogram E21 there (decision 120). Nor are the histograms E21 and E22: nobody types 24
     /// numbers, they come with the battery system's export (package HI).
     /// </summary>
     public static IReadOnlyList<AttributeDefinition> LiveAttributes { get; } = AttributeCatalog.All

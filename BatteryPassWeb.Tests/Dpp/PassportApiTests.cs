@@ -93,11 +93,12 @@ public sealed class PassportApiTests(MongoFixture mongo)
     [InlineData("63", 63)]
     [InlineData("batteryPassportData.performanceAndDurability.stateOfChargeSoC", 63)]
     [InlineData("dppHeader.uniqueProductIdentifier", 6)]
-    [InlineData("E1", 1001)]
-    [InlineData("e4", 1004)]
+    [InlineData("E21", 1021)]
+    [InlineData("e22", 1022)]
     public void AValue_ShouldBeNamedByKeyNumberCodeOrPath(string request, int number)
     {
         Assert.Equal(number, PassportApi.AttributeNamed(request)?.Number);
+        Assert.Null(PassportApi.AttributeNamed("E1")); // no longer kept (decision 120)
     }
 
     [Theory]
@@ -148,17 +149,20 @@ public sealed class PassportApiTests(MongoFixture mongo)
     }
 
     [Fact]
-    public async Task TheUnitsOfE1ToE4_ShouldComeFromTheCatalogue()
+    public async Task TheUnitOfAHistogram_ShouldComeFromTheCatalogue_AndE1ToE4BeGone()
     {
         var rig = await PublicationTesting.PublishedRigAsync(mongo);
-        await rig.Pipeline.SaveAsync(
+        var saved = await rig.Pipeline.SaveAsync(
             PublicationTesting.Team,
-            new ChangeSet(TargetKind.Pack, rig.PackId, new Dictionary<string, JsonNode?> { ["timeSpentInExtremeTemperaturesAboveBoundary"] = JsonValue.Create(7200) }, "form"));
+            new ChangeSet(TargetKind.Pack, rig.PackId, new Dictionary<string, JsonNode?> { ["timeSpentInExtremeTemperaturesAboveBoundary"] = JsonValue.Create(7200), ["temperatureHistogram"] = HistogramsTests.TemperatureSeconds() }, "form"));
+        var passport = (await Api(rig).ReadAsync(OwnCluster, Serial(rig)))!;
 
-        var value = PassportApi.Values((await Api(rig).ReadAsync(OwnCluster, Serial(rig)))!, ["E1"]).Single();
+        var value = PassportApi.Values(passport, ["E21"]).Single();
 
         Assert.NotNull(value.Value);
-        Assert.Equal(AttributeCatalog.TemperatureTimes[0].Unit, value.Attribute!.Unit);
+        Assert.Equal(HistogramsTests.TemperatureAttribute.Unit, value.Attribute!.Unit);
+        Assert.Equal(KeyOutcome.Ignored, saved.Keys.Single(key => key.Key == "timeSpentInExtremeTemperaturesAboveBoundary").Outcome); // decision 120
+        Assert.Null(AttributeCatalog.FindByProperty("timeSpentInExtremeTemperaturesAboveBoundary"));
     }
 
     [Fact]

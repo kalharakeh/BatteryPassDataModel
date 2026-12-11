@@ -23,8 +23,8 @@ public sealed record PassportSources(
 
 /// <summary>
 /// Builds the v2.0.1 passport JSON for one pack (design section 3). Each attribute is read from the record the
-/// catalogue names, through <see cref="SourceValues"/>; stored values are copied as they are, and missing ones are left out. #87 is made from E1–E4
-/// (<see cref="TemperatureInformation"/>).
+/// catalogue names, through <see cref="SourceValues"/>; stored values are copied as they are, and missing ones are left out. #87 is an old typed
+/// temperature at most (<see cref="TemperatureInformation"/>); the pages show the temperature histogram (E21) as #87.
 /// </summary>
 public static class PassportAssembler
 {

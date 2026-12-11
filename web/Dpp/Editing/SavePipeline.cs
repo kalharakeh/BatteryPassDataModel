@@ -625,12 +625,18 @@ public sealed class SavePipeline(
     private (KeyOutcome Outcome, string Message, JsonNode? Value) EvaluateKey(
         ChangeSender sender, TargetKind target, string? packClusterId, string key, JsonNode? raw, bool statusChange, bool byTheApp, bool checkValue = true, bool correctsDate = false)
     {
+        // E1–E4 are no longer kept (decision 120): a feed, call or file that still sends them saves the rest, with a note.
+        if (AttributeCatalog.RetiredTemperatureTimes.Contains(key))
+        {
+            return (KeyOutcome.Ignored, AttributeCatalog.RetiredTemperatureTimesNote, null);
+        }
+
         if (AttributeCatalog.FindByProperty(key) is not { } attribute)
         {
             return (KeyOutcome.Ignored, "not in the attribute list", null);
         }
 
-        // #87 is made from E1–E4 (package T87): a value sent for it is refused, whoever sends it; an empty one changes nothing.
+        // #87 shows the temperature histogram (E21; decision 120): a value sent for it is refused, whoever sends it; an empty one changes nothing.
         // A battery's own #87 is only ever a temperature typed before; removing it is judged as any removal (only the team
         // removes values), so the team can clear a wrong old reading (T87 review, 3).
         if (attribute.Property == AttributeCatalog.TemperatureInformation)

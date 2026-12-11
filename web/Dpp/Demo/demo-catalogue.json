@@ -1011,11 +1011,7 @@
           "percentUnit": "%",
           "percentageValue": 76
         },
-        "numberOfFullChargingAndDischargingCycles": 412,
-        "timeSpentInExtremeTemperaturesAboveBoundary": 45,
-        "timeSpentInExtremeTemperaturesBelowBoundary": 12,
-        "timeSpentChargingDuringExtremeTemperaturesAboveBoundary": 0,
-        "timeSpentChargingDuringExtremeTemperaturesBelowBoundary": 0
+        "numberOfFullChargingAndDischargingCycles": 412
       },
       "publish": true,
       "newVersion": {
@@ -1049,11 +1045,7 @@
           "percentUnit": "%",
           "percentageValue": 81
         },
-        "numberOfFullChargingAndDischargingCycles": 96,
-        "timeSpentInExtremeTemperaturesAboveBoundary": 50,
-        "timeSpentInExtremeTemperaturesBelowBoundary": 14,
-        "timeSpentChargingDuringExtremeTemperaturesAboveBoundary": 0,
-        "timeSpentChargingDuringExtremeTemperaturesBelowBoundary": 0
+        "numberOfFullChargingAndDischargingCycles": 96
       },
       "publish": true,
       "modules": 7,
@@ -1075,11 +1067,7 @@
           "percentUnit": "%",
           "percentageValue": 95
         },
-        "numberOfFullChargingAndDischargingCycles": 3,
-        "timeSpentInExtremeTemperaturesAboveBoundary": 55,
-        "timeSpentInExtremeTemperaturesBelowBoundary": 16,
-        "timeSpentChargingDuringExtremeTemperaturesAboveBoundary": 0,
-        "timeSpentChargingDuringExtremeTemperaturesBelowBoundary": 0
+        "numberOfFullChargingAndDischargingCycles": 3
       }
     },
     {
@@ -1096,11 +1084,7 @@
           "percentUnit": "%",
           "percentageValue": 64
         },
-        "numberOfFullChargingAndDischargingCycles": 655,
-        "timeSpentInExtremeTemperaturesAboveBoundary": 60,
-        "timeSpentInExtremeTemperaturesBelowBoundary": 18,
-        "timeSpentChargingDuringExtremeTemperaturesAboveBoundary": 0,
-        "timeSpentChargingDuringExtremeTemperaturesBelowBoundary": 0
+        "numberOfFullChargingAndDischargingCycles": 655
       },
       "publish": true,
       "history": true,
@@ -1140,11 +1124,7 @@
           "percentUnit": "%",
           "percentageValue": 90
         },
-        "numberOfFullChargingAndDischargingCycles": 0,
-        "timeSpentInExtremeTemperaturesAboveBoundary": 65,
-        "timeSpentInExtremeTemperaturesBelowBoundary": 20,
-        "timeSpentChargingDuringExtremeTemperaturesAboveBoundary": 0,
-        "timeSpentChargingDuringExtremeTemperaturesBelowBoundary": 0
+        "numberOfFullChargingAndDischargingCycles": 0
       }
     },
     {
@@ -1161,11 +1141,7 @@
           "percentUnit": "%",
           "percentageValue": 58
         },
-        "numberOfFullChargingAndDischargingCycles": 1210,
-        "timeSpentInExtremeTemperaturesAboveBoundary": 70,
-        "timeSpentInExtremeTemperaturesBelowBoundary": 22,
-        "timeSpentChargingDuringExtremeTemperaturesAboveBoundary": 0,
-        "timeSpentChargingDuringExtremeTemperaturesBelowBoundary": 0
+        "numberOfFullChargingAndDischargingCycles": 1210
       },
       "publish": true,
       "history": true,
@@ -1185,11 +1161,7 @@
           "percentUnit": "%",
           "percentageValue": 88
         },
-        "numberOfFullChargingAndDischargingCycles": 0,
-        "timeSpentInExtremeTemperaturesAboveBoundary": 75,
-        "timeSpentInExtremeTemperaturesBelowBoundary": 24,
-        "timeSpentChargingDuringExtremeTemperaturesAboveBoundary": 0,
-        "timeSpentChargingDuringExtremeTemperaturesBelowBoundary": 0
+        "numberOfFullChargingAndDischargingCycles": 0
       }
     },
     {
@@ -1206,11 +1178,7 @@
           "percentUnit": "%",
           "percentageValue": 0
         },
-        "numberOfFullChargingAndDischargingCycles": 2950,
-        "timeSpentInExtremeTemperaturesAboveBoundary": 80,
-        "timeSpentInExtremeTemperaturesBelowBoundary": 26,
-        "timeSpentChargingDuringExtremeTemperaturesAboveBoundary": 0,
-        "timeSpentChargingDuringExtremeTemperaturesBelowBoundary": 0
+        "numberOfFullChargingAndDischargingCycles": 2950
       },
       "publish": true,
       "modules": 10,

@@ -56,8 +56,8 @@ public static class ValueWords
             return [new ValueLine(null, Time(updated))];
         }
 
-        // #87 (package T87): the four extreme-temperature times, each with its label as E1–E4 read on their own; a
-        // temperature typed before the owner's decision of 7 Dec 2026 reads as the old reading it is.
+        // #87: a temperature typed before the owner's decision of 7 Dec 2026 reads as the old reading it is; the pages show
+        // the temperature histogram (E21) as #87 otherwise (decision 120), and the four times of T87 are no longer kept.
         if (form.Attribute.Property == AttributeCatalog.TemperatureInformation)
         {
             return TemperatureInformationLines(value);
@@ -132,25 +132,11 @@ public static class ValueWords
         }
     }
 
-    /// <summary>#87 in words: "E1 Time spent in extreme temperatures above boundary", "120 minutes", and so on; an old reading in °C.</summary>
-    private static IReadOnlyList<ValueLine> TemperatureInformationLines(JsonNode value)
-    {
-        if (TemperatureInformation.IsOldReading(value))
-        {
-            return Decimal(value["celsiusValue"]) is { } celsius ? [new ValueLine(TemperatureInformation.OldReadingLabel, $"{Number(celsius)} °C")] : [];
-        }
-
-        if (value is not JsonObject times)
-        {
-            return [];
-        }
-
-        return TemperatureInformation.Parts
-            .Select(part => (part.Time, Minutes: Decimal(times[part.Part])))
-            .Where(part => part.Minutes is not null)
-            .Select(part => new ValueLine($"{part.Time.Label} {part.Time.Name}", $"{Number(part.Minutes!.Value)} minutes"))
-            .ToArray();
-    }
+    /// <summary>#87 stored on its own: an old reading in °C; nothing else (decision 120).</summary>
+    private static IReadOnlyList<ValueLine> TemperatureInformationLines(JsonNode value) =>
+        TemperatureInformation.IsOldReading(value) && Decimal(value["celsiusValue"]) is { } celsius
+            ? [new ValueLine(TemperatureInformation.OldReadingLabel, $"{Number(celsius)} °C")]
+            : [];
 
     /// <summary>A time on the passport pages, in the app's time zone: "28 Oct 2026, 10:30".</summary>
     public static string Time(DateTime utc) =>

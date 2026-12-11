@@ -154,8 +154,7 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
     [
         (63, "State of charge", "%"),
         (83, "Full cycles", ""),
-        (1001, "Time in extreme heat", "min"), // E1, in place of the typed temperature (#87 is the four times now, package T87)
-        (59, "Capacity fade", "%"),
+        (59, "Capacity fade", "%"), // no temperature tile: E1–E4 are no longer kept (decision 120)
     ];
 
     /// <summary>
@@ -220,12 +219,11 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
             .ToDictionary(chart => chart.Property, StringComparer.Ordinal);
         var order = AttributeCatalog.All.Select((attribute, index) => (attribute.Number, index)).ToDictionary(pair => pair.Number, pair => pair.index);
         return latest
-            .Where(value => value.Attribute.Change == ChangeRule.Live && !Catalog.Histograms.IsHistogram(value.Attribute.Property)) // bars of their own (package HI)
-            .SelectMany(TimesApart)
+            .Where(value => value.Attribute.Change == ChangeRule.Live && !Catalog.Histograms.IsHistogram(value.Attribute.Property) && value.Histogram is null) // bars of their own (package HI; #87, decision 120)
             .OrderBy(value => order.GetValueOrDefault(value.Attribute.Number, int.MaxValue))
             .Select(value =>
             {
-                // #87 reaches here only as an old typed temperature, whose words carry their own unit (package T87).
+                // #87 reaches here only as an old typed temperature, whose words carry their own unit (packages T87 and ET).
                 var unit = value.Attribute.Property == AttributeCatalog.TemperatureInformation ? string.Empty : value.Attribute.Unit ?? string.Empty;
                 var name = value.Attribute.IsExtension ? $"{value.Attribute.Label} {value.Attribute.Name}" : value.Attribute.Name;
                 var note = value.Origin is { } origin
@@ -249,24 +247,6 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
     }
 
     /// <summary>
-    /// #87 made from the four times (package T87) as the four values it is made of, E1–E4, each with its own chart and its
-    /// own measurement time (T87 review, 1), as before #87 was made from them: so the tab shows the times once. Every other
-    /// value as it is.
-    /// </summary>
-    private static IEnumerable<ShownValue> TimesApart(ShownValue value)
-    {
-        if (value.Attribute.Property != AttributeCatalog.TemperatureInformation || value.Lines.Any(line => line.Label == TemperatureInformation.OldReadingLabel))
-        {
-            return [value];
-        }
-
-        return TemperatureInformation.Parts
-            .Select((part, index) => (part.Time, Line: value.Lines.FirstOrDefault(line => line.Label == $"{part.Time.Label} {part.Time.Name}"), Origin: value.PartOrigins is { } origins ? origins[index] : value.Origin))
-            .Where(part => part.Line is not null)
-            .Select(part => new ShownValue(part.Time, [part.Line! with { Label = null }], part.Origin));
-    }
-
-    /// <summary>
     /// The Live values tab's histograms (package HI): E21 and E22 as this reader may see them (<paramref name="latest"/>,
     /// from their passport tabs), each band a plain bar as long as its time beside the longest band's, with its time in
     /// hours. The bands are the ones assumed in <see cref="Catalog.Histograms"/>.
@@ -275,22 +255,35 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
     {
         ArgumentNullException.ThrowIfNull(latest);
         return Catalog.Histograms.All
-            .Select(shape => (Shape: shape, Value: latest.FirstOrDefault(value => value.Attribute.Property == shape.Property)))
-            .Where(pair => pair.Value?.Histogram is { } seconds && seconds.Count == pair.Shape.Bands.Count)
-            .Select(pair =>
-            {
-                var seconds = pair.Value!.Histogram!;
-                var longest = seconds.Max();
-                var bars = pair.Shape.Bands
-                    .Select((band, index) => new HistogramBar(band.Label, longest == 0 ? 0 : Math.Round(seconds[index] / longest * 100, 2), Catalog.Histograms.HoursWords(seconds[index])))
-                    .ToArray();
-                var attribute = pair.Value.Attribute;
-                var note = pair.Value.Origin is { } origin
-                    ? $"{(origin.Measured ? "Measured" : "Entered")} {ValueWords.Time(origin.GeneratedAtUtc)} · {PassportPages.SourceWord(origin.Source)}"
-                    : "When it was measured isn't known";
-                return new HistogramChart(attribute.Property, $"{attribute.Label} {attribute.Name}", bars, $"{Catalog.Histograms.HoursWords(seconds.Sum())} in all", note);
-            })
+            .Select(shape => latest.FirstOrDefault(value => value.Attribute.Property == shape.Property || (shape == Catalog.Histograms.Temperature && value.Attribute.Property == AttributeCatalog.TemperatureInformation && value.Histogram is not null)))
+            .Select(value => value is null ? null : Chart(value))
+            .OfType<HistogramChart>()
             .ToArray();
+    }
+
+    /// <summary>
+    /// One histogram as bars (package HI): E21 or E22, or #87 showing E21 (decision 120, titled "#87 Temperature
+    /// information"); null for a value that isn't one, or whose bands don't match the assumed ones.
+    /// </summary>
+    public static HistogramChart? Chart(ShownValue value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        var shape = value.Attribute.Property == AttributeCatalog.TemperatureInformation ? Catalog.Histograms.Temperature : Catalog.Histograms.Of(value.Attribute.Property);
+        if (shape is null || value.Histogram is not { } seconds || seconds.Count != shape.Bands.Count)
+        {
+            return null;
+        }
+
+        var longest = seconds.Max();
+        var bars = shape.Bands
+            .Select((band, index) => new HistogramBar(band.Label, longest == 0 ? 0 : Math.Round(seconds[index] / longest * 100, 2), Catalog.Histograms.HoursWords(seconds[index])))
+            .ToArray();
+        var attribute = value.Attribute;
+        var note = value.Origin is { } origin
+            ? $"{(origin.Measured ? "Measured" : "Entered")} {ValueWords.Time(origin.GeneratedAtUtc)} · {PassportPages.SourceWord(origin.Source)}"
+            : "When it was measured isn't known";
+        var title = attribute.IsExtension ? $"{attribute.Label} {attribute.Name}" : $"{attribute.Name}: time at each temperature";
+        return new HistogramChart(attribute.Property, title, bars, $"{Catalog.Histograms.HoursWords(seconds.Sum())} in all", note);
     }
 
     /// <param name="sources">The battery's records: its own values, and its software version for #59 until it re-states it (SV1).</param>

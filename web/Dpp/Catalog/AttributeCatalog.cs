@@ -8,9 +8,10 @@ using R = BatteryPassWeb.Dpp.Catalog.Requirement;
 namespace BatteryPassWeb.Dpp.Catalog;
 
 /// <summary>
-/// The 73 attributes of the V3 file (design Appendix A) with their v2.0.1 schema names, and the four extreme-temperature
-/// times added beyond the file by decision 28 (E1–E4). LongListComplianceTests keeps <see cref="FileAttributes"/> in
-/// step with the file, SchemaCoverageTests with the schema.
+/// The 73 attributes of the V3 file (design Appendix A) with their v2.0.1 schema names, and the values added beyond the
+/// file (the EU's values and the histograms). LongListComplianceTests keeps <see cref="FileAttributes"/> in step with the
+/// file, SchemaCoverageTests with the schema. The four extreme-temperature times of decision 28 (E1–E4) are no longer
+/// kept (decision 120): see <see cref="RetiredTemperatureTimes"/>.
 /// </summary>
 public static class AttributeCatalog
 {
@@ -101,33 +102,35 @@ public static class AttributeCatalog
         new(83, "Number of full charging and discharging cycles", Performance, "numberOfFullChargingAndDischargingCycles", L.Pack, A.Purchaser, G.None, Live, C.Live, null, R.Conditional, true),
         new(84, "Cycle-life reference test", Performance, "cycleLifeReferenceTest", L.Model, A.Public, G.None, E.Team, C.Fixed, null, R.Conditional, true),
         new(85, "C-rate of relevant cycle-life test", Performance, "cRateOfRelevantCycleLifeTest", L.Model, A.Public, G.None, E.Team, C.Fixed, "A/Ah", R.Conditional, true),
-        // #87 is the four extreme-temperature times E1–E4, in minutes, and when they were measured, as the BatteryPass data
-        // model has it: the app makes it from them, nobody types it (the owner's decision of 7 Dec 2026, package T87). Still
-        // live, so outside the signed part; the list's requirement stays, PassportNeeds says it never blocks.
-        new(87, "Temperature information", Performance, TemperatureInformation, L.Pack, A.Purchaser, G.None, E.System, C.Live, "min", R.Mandatory, true),
+        // #87 shows the battery system's temperature histogram (E21) on the pages (decision 120, package ET); nobody types it.
+        // Still live, so outside the signed part; the list's requirement stays, PassportNeeds says it never blocks.
+        new(87, "Temperature information", Performance, TemperatureInformation, L.Pack, A.Purchaser, G.None, E.System, C.Live, null, R.Mandatory, true),
         new(88, "Temperature range idle state, lower boundary", Performance, "temperatureRangeIdleStateLowerBoundary", L.Model, A.Public, G.None, E.Team, C.Fixed, "°C", R.Mandatory, true),
         new(89, "Temperature range idle state, upper boundary", Performance, "temperatureRangeIdleStateUpperBoundary", L.Model, A.Public, G.None, E.Team, C.Fixed, "°C", R.Mandatory, true),
         new(92, "Information on accidents", Performance, "informationOnAccidents", L.Pack, A.Purchaser, G.None, PurchaserEditors, C.Live, null, R.Mandatory, true),
     ];
 
     /// <summary>
-    /// Decision 28: the extreme-temperature times of the Polarion dynamic attribute list (DIN DKE 99100, 6.7.7.5–6.7.7.8),
-    /// added beyond the file. Live pack values from the BMS, seen by the purchaser and market surveillance; #87 is made of them.
-    /// Whole minutes (decision 28, amended). They never block publication. Numbers 1001–1004 only keep them apart; pages show E1–E4.
+    /// The four extreme-temperature times decision 28 added (E1–E4, numbers 1001–1004), no longer kept (decision 120, the
+    /// owner's decision of 10 Dec 2026): neither the regulation's passport list nor the EU format has them. Values stored
+    /// before stay in the database and are never read; a value sent for them is left out with <see cref="RetiredTemperatureTimesNote"/>.
     /// </summary>
-    public static IReadOnlyList<AttributeDefinition> TemperatureTimes { get; } =
-    [
-        new(1001, "Time spent in extreme temperatures above boundary", Performance, "timeSpentInExtremeTemperaturesAboveBoundary", L.Pack, A.Purchaser, G.None, Live, C.Live, "min", R.Conditional, false, "E1"),
-        new(1002, "Time spent in extreme temperatures below boundary", Performance, "timeSpentInExtremeTemperaturesBelowBoundary", L.Pack, A.Purchaser, G.None, Live, C.Live, "min", R.Conditional, false, "E2"),
-        new(1003, "Time spent charging during extreme temperatures above boundary", Performance, "timeSpentChargingDuringExtremeTemperaturesAboveBoundary", L.Pack, A.Purchaser, G.None, Live, C.Live, "min", R.Conditional, false, "E3"),
-        new(1004, "Time spent charging during extreme temperatures below boundary", Performance, "timeSpentChargingDuringExtremeTemperaturesBelowBoundary", L.Pack, A.Purchaser, G.None, Live, C.Live, "min", R.Conditional, false, "E4"),
-    ];
+    public static IReadOnlySet<string> RetiredTemperatureTimes { get; } = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "timeSpentInExtremeTemperaturesAboveBoundary",
+        "timeSpentInExtremeTemperaturesBelowBoundary",
+        "timeSpentChargingDuringExtremeTemperaturesAboveBoundary",
+        "timeSpentChargingDuringExtremeTemperaturesBelowBoundary",
+    };
 
-    /// <summary>#87, which the app makes from E1–E4 (the owner's decision of 7 Dec 2026, package T87).</summary>
+    /// <summary>What a sender is told about a value sent for E1–E4.</summary>
+    public const string RetiredTemperatureTimesNote = "the extreme-temperature times (E1–E4) are no longer kept, so this value was left out";
+
+    /// <summary>#87, which the pages show as the battery system's temperature histogram (E21; decision 120).</summary>
     public const string TemperatureInformation = "temperatureInformation";
 
     /// <summary>Why a value sent for #87 is refused, whoever sends it.</summary>
-    public const string TemperatureInformationRefusal = "#87 is filled from the battery system's extreme-temperature times";
+    public const string TemperatureInformationRefusal = "#87 shows the battery system's temperature histogram (E21)";
 
     public const string ManufacturingCity = "manufacturingCity";
     public const string ManufacturingRegion = "manufacturingRegion";
@@ -186,8 +189,8 @@ public static class AttributeCatalog
         new(1022, "Time at each state of charge", Performance, Histograms.StateOfChargeProperty, L.Pack, A.Purchaser, G.None, Live, C.Live, Histograms.Unit, R.Conditional, false, "E22"),
     ];
 
-    /// <summary>The values added beyond the file: the temperature times (E1–E4), the EU's values (E5–E20), then the histograms (E21, E22).</summary>
-    public static IReadOnlyList<AttributeDefinition> Extensions { get; } = [.. TemperatureTimes, .. EuValues, .. HistogramValues];
+    /// <summary>The values added beyond the file: the EU's values (E5–E20), then the histograms (E21, E22). E1–E4 are no longer kept (decision 120).</summary>
+    public static IReadOnlyList<AttributeDefinition> Extensions { get; } = [.. EuValues, .. HistogramValues];
 
     /// <summary>Every attribute the app keeps: the file's, then the extensions.</summary>
     public static IReadOnlyList<AttributeDefinition> All { get; } = [.. FileAttributes, .. Extensions];
@@ -224,7 +227,7 @@ public static class AttributeCatalog
         [1006] = "Optional: the EU takes a region beside the city.",
     };
 
-    /// <summary>The condition of a conditional attribute of the file, or of an EU value; null for the others and for E1–E4.</summary>
+    /// <summary>The condition of a conditional attribute of the file, or of an EU value; null for the others.</summary>
     public static string? ConditionOf(AttributeDefinition attribute)
     {
         ArgumentNullException.ThrowIfNull(attribute);

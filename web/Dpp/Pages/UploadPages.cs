@@ -326,7 +326,7 @@ public sealed class UploadPages(UploadService uploads, AttributeForms forms, Att
                 KeyOutcome.Ignored => "Ignored: not in the attribute list",
                 _ => $"Not saved: {value.Message}",
             };
-            // #87 is made from E1–E4 (package T87): "Now" is what the passport shows, and what the file sent is shown as sent.
+            // #87 isn't sent (decision 120): "Now" is what the passport carries, and what the file sent is shown as sent.
             var temperature = attribute?.Property == AttributeCatalog.TemperatureInformation;
             return new UploadValueRow(
                 label,

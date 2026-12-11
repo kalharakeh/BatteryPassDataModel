@@ -262,23 +262,23 @@ public sealed class HistogramsTests
     }
 
     [Fact]
-    public void TheLiveValuesTab_ShouldKeepTheFourExtremeTemperatureRows_WithTheHistogramsBeside()
+    public void TheLiveValuesTab_ShouldDrawNumber87AsTheTemperatureBars_WithNoExtremeTemperatureRows()
     {
-        var times = JsonNode.Parse("""
-            {"timeExtremeHighTemp":120,"timeExtremeLowTemp":45,"timeExtremeHighTempCharging":0,"timeExtremeLowTempCharging":0,"lastUpdate":"2026-10-28T12:00:00Z"}
-            """);
+        // Decision 120: #87 shows E21's histogram, and E1–E4 are no longer kept, so no row draws the four times.
         var origin = new ValueOrigin(Measured, "feed", true);
         var temperature = AttributeCatalog.ByNumber(87);
+        var seconds = Histograms.SecondsPerBand(Histograms.Temperature, TemperatureSeconds());
         var latest = new[]
         {
-            new ShownValue(temperature, ValueWords.Lines(AttributeFormsTests.Forms.For(temperature), times), origin),
-            Shown(TemperatureAttribute, TemperatureSeconds(), origin),
+            new ShownValue(temperature, ValueWords.Lines(AttributeFormsTests.Forms.For(TemperatureAttribute), TemperatureSeconds()), origin) { Histogram = seconds },
         };
 
         var tiles = LiveTrends.ForTab(latest, [], Measured, _ => string.Empty);
+        var bars = Assert.Single(LiveTrends.Histograms(latest));
 
-        Assert.Equal(AttributeCatalog.TemperatureTimes.Select(time => time.Property), tiles.Select(tile => tile.Property));
-        Assert.Equal(["120 minutes", "45 minutes", "0 minutes", "0 minutes"], tiles.Select(tile => tile.Latest));
+        Assert.Empty(tiles);
+        Assert.Equal((AttributeCatalog.TemperatureInformation, "Temperature information: time at each temperature"), (bars.Property, bars.Title));
+        Assert.Equal(24, bars.Bars.Count);
     }
 
     [Fact]
@@ -289,6 +289,8 @@ public sealed class HistogramsTests
         Assert.Contains("var histograms = LiveTrends.Histograms(Model.Latest);", live, StringComparison.Ordinal); // the reader's own live values
         Assert.Contains("@foreach (var histogram in histograms)", live, StringComparison.Ordinal);
         Assert.Contains("<h3 class=\"bp-section-subtitle\">@histogram.Title</h3>", live, StringComparison.Ordinal); // the grid's grey capitals
+        Assert.Contains("<partial name=\"_HistogramBars\" model=\"histogram\" />", live, StringComparison.Ordinal); // the bars, shared with #87's tab
+        live = File.ReadAllText(DppTestFiles.RepoFile(["web", "Views", "Passport", "_HistogramBars.cshtml"])).Replace("\r\n", "\n", StringComparison.Ordinal);
         Assert.Contains("<th scope=\"row\" class=\"bp-fact-label fw-normal text-secondary text-nowrap\">@bar.Label</th>", live, StringComparison.Ordinal);
         Assert.Contains("style=\"width:@bar.Width.ToString(\"0.##\", System.Globalization.CultureInfo.InvariantCulture)%\"", live, StringComparison.Ordinal);
         Assert.Contains("<td class=\"text-end text-nowrap\">@bar.Hours</td>", live, StringComparison.Ordinal);
@@ -582,8 +584,9 @@ public sealed class HistogramsStoreTests(MongoFixture mongo)
         var team = (await pages.DetailAsync(Reader.With("team@example.com", ReaderRole.Team), PassportPagesTests.Identifier(rig)))!;
         var anyone = (await pages.DetailAsync(Reader.Anonymous, PassportPagesTests.Identifier(rig)))!;
 
-        var shown = team.Audiences.SelectMany(section => section.Values).Where(value => Histograms.IsHistogram(value.Attribute.Property)).ToArray();
-        Assert.Equal([HistogramsTests.TemperatureAttribute, HistogramsTests.ChargeAttribute], shown.Select(value => value.Attribute));
+        // #87 shows the temperature histogram (decision 120): E21 has no row of its own.
+        var shown = team.Audiences.SelectMany(section => section.Values).Where(value => value.Histogram is not null).ToArray();
+        Assert.Equal([AttributeCatalog.ByNumber(87), HistogramsTests.ChargeAttribute], shown.Select(value => value.Attribute));
         Assert.Equal(Enumerable.Range(1, 24).Select(band => band * 3600m), shown[0].Histogram!);
         Assert.Equal(Exported, shown[0].Origin!.GeneratedAtUtc);
         Assert.Equal(2, LiveTrends.Histograms(shown).Count);

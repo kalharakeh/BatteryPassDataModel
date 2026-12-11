@@ -15,7 +15,7 @@ namespace BatteryPassWeb.Tests.Dpp;
 
 /// <summary>
 /// The battery system's export, mapping BMS2_ACO (design 8.3, decisions 17, 18, 28 and 31; step 5b): the live values in
-/// the schema's units, E1-E4 in whole minutes, #17 for the team, and the module list, through the same upload engine.
+/// the schema's units (the extreme-temperature times no longer read, decision 120), #17 for the team, and the module list, through the same upload engine.
 /// The export here is made up, in the shape of the samples from 27 and 28 Oct 2026.
 /// </summary>
 [Collection(MongoCollection.Name)]
@@ -34,15 +34,11 @@ public sealed class BmsExportUploadTests(MongoFixture mongo)
             {
                 ["stateOfChargeSoC"] = "27",
                 ["numberOfFullChargingAndDischargingCycles"] = "12",
-                ["timeSpentInExtremeTemperaturesAboveBoundary"] = "59",
-                ["timeSpentInExtremeTemperaturesBelowBoundary"] = "121",
-                ["timeSpentChargingDuringExtremeTemperaturesAboveBoundary"] = "0",
-                ["timeSpentChargingDuringExtremeTemperaturesBelowBoundary"] = "0",
                 ["manufacturingDate"] = "\"2026-03\"",
             },
             entry.Values.ToDictionary(pair => pair.Key, pair => pair.Value!.ToJsonString()));
         Assert.Equal([(1, null, "MD-A1"), (2, "MD-2", "MD-A2")], entry.Modules!.Select(module => (module.Position, module.SerialNumber, module.ConnectivityId)));
-        Assert.Empty(entry.Notes!); // #87 is made from E1–E4 now: no note about a temperature (T87)
+        Assert.Empty(entry.Notes!); // the export's extreme-temperature times are no longer read, and nothing is said about them (decision 120)
         Assert.Equal(["manufacturingDate"], entry.FillOnly);
         Assert.Equal(126.0m, entry.RemainingCapacityAh);
     }
@@ -65,16 +61,16 @@ public sealed class BmsExportUploadTests(MongoFixture mongo)
     }
 
     [Fact]
-    public void ChargingInExtremeTemperatures_ShouldLeaveE3AndE4AsTheyAreAndSaySo()
+    public void TheExtremeTemperatureTimes_ShouldNoLongerBeRead_WhateverTheExportSays()
     {
+        // Decision 120: E1–E4 are no longer kept, so the export's three times fill nothing and need no note.
         var export = Export("VPC9-0003");
         export["values"]!["timeSpentChargingInExtremeTemperature"]!["raw"] = 30;
 
         var entry = Assert.Single(Read(export).Entries);
 
-        Assert.DoesNotContain("timeSpentChargingDuringExtremeTemperaturesAboveBoundary", entry.Values.Keys);
-        Assert.DoesNotContain("timeSpentChargingDuringExtremeTemperaturesBelowBoundary", entry.Values.Keys);
-        Assert.Contains(BmsExportFormat.ChargingAboveZero, entry.Notes!);
+        Assert.DoesNotContain(entry.Values.Keys, key => key.StartsWith("timeSpent", StringComparison.Ordinal));
+        Assert.Empty(entry.Notes!);
     }
 
     [Fact]
@@ -123,15 +119,15 @@ public sealed class BmsExportUploadTests(MongoFixture mongo)
         var battery = Assert.Single(data.GetProperty("batteries").EnumerateArray());
         var outcomes = battery.GetProperty("values").EnumerateArray().ToDictionary(value => value.GetProperty("key").GetString()!, value => value.GetProperty("outcome").GetString());
         Assert.DoesNotContain("manufacturingDate", outcomes.Keys); // the battery has one: left out, not refused (Q15)
-        Assert.Equal(6, outcomes.Count);
+        Assert.Equal(2, outcomes.Count); // #63 and #83; the extreme-temperature times are no longer read (decision 120)
         Assert.All(outcomes, pair => Assert.Equal("saved", pair.Value));
         Assert.Equal("the module list was set: 2 modules", battery.GetProperty("modules").GetString());
         Assert.Equal([BmsExportUploadTests.DateNotUsed], battery.GetProperty("notes").EnumerateArray().Select(note => note.GetString()));
 
         var pack = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!;
         Assert.Equal((27, "feed"), (pack.Values["stateOfChargeSoC"].Value!["percentageValue"]!.GetValue<int>(), pack.Values["stateOfChargeSoC"].Source));
-        Assert.Equal(59, pack.Values["timeSpentInExtremeTemperaturesAboveBoundary"].Value!.GetValue<int>());
-        Assert.Equal(new DateTime(2026, 10, 28, 7, 40, 26, 319, DateTimeKind.Utc), pack.Values["timeSpentInExtremeTemperaturesAboveBoundary"].GeneratedAtUtc);
+        Assert.Equal(new DateTime(2026, 10, 28, 7, 40, 26, 319, DateTimeKind.Utc), pack.Values["stateOfChargeSoC"].GeneratedAtUtc);
+        Assert.DoesNotContain(pack.Values.Keys, key => key.StartsWith("timeSpent", StringComparison.Ordinal));
         Assert.Equal(["MD-A1", "MD-A2"], pack.Modules.Select(module => module.ConnectivityId));
         var logged = Assert.Single(Assert.Single(await rig.Store.ListUploadsAsync(10)).Batteries);
         Assert.Equal("the module list was set: 2 modules", logged.Modules);

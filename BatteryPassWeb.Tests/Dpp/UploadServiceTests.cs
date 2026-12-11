@@ -31,7 +31,8 @@ public sealed class UploadServiceTests(MongoFixture mongo)
         Assert.Null(report.Problem);
         var battery = Assert.Single(report.Batteries);
         Assert.Equal((UploadService.Saved, rig.PackId, PassportPagesTests.Identifier(rig)), (battery.Outcome, battery.PackId, battery.BatteryId));
-        Assert.Equal([KeyOutcome.Saved, KeyOutcome.Saved, KeyOutcome.Rejected, KeyOutcome.Ignored], battery.Values.Select(value => value.Outcome));
+        Assert.Equal([KeyOutcome.Saved, KeyOutcome.Ignored, KeyOutcome.Rejected, KeyOutcome.Ignored], battery.Values.Select(value => value.Outcome)); // E1 is no longer kept (decision 120)
+        Assert.Equal(BatteryPassWeb.Dpp.Catalog.AttributeCatalog.RetiredTemperatureTimesNote, battery.Values[1].Message);
         var stored = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values["stateOfChargeSoC"];
         Assert.Equal((55, "upload", new DateTime(2026, 10, 29, 7, 0, 0, DateTimeKind.Utc)), (stored.Value!["percentageValue"]!.GetValue<int>(), stored.Source, stored.GeneratedAtUtc));
 
@@ -40,7 +41,7 @@ public sealed class UploadServiceTests(MongoFixture mongo)
         Assert.Equal(("team@example.com", "Team", "page", "batteries.json", NativeUploadFormat.Format), (logged.Who, logged.SentAs, logged.Channel, logged.FileName, logged.Format));
         var loggedBattery = Assert.Single(logged.Batteries);
         Assert.Equal((1, Serial(rig), UploadService.Saved), (loggedBattery.Entry, loggedBattery.NamedAs, loggedBattery.Outcome));
-        Assert.Equal(["Saved", "Saved", "Rejected", "Ignored"], loggedBattery.Values.Select(value => value.Outcome));
+        Assert.Equal(["Saved", "Ignored", "Rejected", "Ignored"], loggedBattery.Values.Select(value => value.Outcome));
         Assert.Equal("Upload of 1 battery: 1 saved, 0 with nothing saved, 0 refused", (await LastAsync(rig, UploadService.UploadedEvent))["message"].AsString);
     }
 

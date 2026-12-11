@@ -84,7 +84,7 @@ public sealed class EuViewNoExtraFieldsTests
 
     /// <summary>
     /// G34: carbon footprint, recycled content, due diligence, the identifiers the EU doesn't list (#1, #7, #12, #13), the
-    /// extreme-temperature times (E1–E4), the old document links the EU's texts replace (#54–#56), the symbol pictures
+    /// extreme-temperature times (E1–E4, no longer kept since decision 120), the old document links the EU's texts replace (#54–#56), the symbol pictures
     /// (#23, #24) and the live readings the EU wants as histograms (#63, #87) stay in the app's own format only.
     /// </summary>
     [Fact]
@@ -95,13 +95,13 @@ public sealed class EuViewNoExtraFieldsTests
         var combined = EuViewMapper.Map(passport, DppTestSeed.Answers).Combined();
         var strings = EuFieldsTests.Strings(combined).ToHashSet(StringComparer.Ordinal);
 
-        int[] kept = [1, 7, 12, 13, 23, 24, 25, 27, 30, 31, 32, 33, 34, 35, 36, 38, 47, 49, 50, 51, 52, 54, 55, 56, 63, 87, 1001, 1002, 1003, 1004];
+        int[] kept = [1, 7, 12, 13, 23, 24, 25, 27, 30, 31, 32, 33, 34, 35, 36, 38, 47, 49, 50, 51, 52, 54, 55, 56, 63, 87];
         foreach (var number in kept)
         {
             var attribute = AttributeCatalog.ByNumber(number);
             // #23 shares its name with the EU's field, which is a plain "true" in place of the app's link to the picture.
             Assert.True(number == 23 ? combined[attribute.Property]!.GetValue<bool>() : combined[attribute.Property] is null, attribute.Label);
-            Assert.True(Find(passport, attribute) is not null || number is 1001 or 1002 or 1003 or 1004, $"the seed holds {attribute.Label}");
+            Assert.True(Find(passport, attribute) is not null, $"the seed holds {attribute.Label}");
             if (Find(passport, attribute) is { } value)
             {
                 foreach (var text in EuFieldsTests.Strings(value).Where(text => text.Length > 3 && !Shared(text)))

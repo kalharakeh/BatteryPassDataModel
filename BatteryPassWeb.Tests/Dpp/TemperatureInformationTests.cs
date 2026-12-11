@@ -13,9 +13,10 @@ using MongoDB.Driver;
 namespace BatteryPassWeb.Tests.Dpp;
 
 /// <summary>
-/// #87 "Temperature information" as the BatteryPass data model has it (the owner's decision of 7 Dec 2026, package T87):
-/// the four extreme-temperature times E1–E4 and when they were measured, made by the app from the battery system's
-/// export. Nobody types it, it doesn't block publishing, and a typed °C kept from before stays shown as an old reading.
+/// #87 "Temperature information" since decision 120 (package ET): the pages show the battery system's temperature
+/// histogram (E21) as #87, and E21 isn't listed again on its own. The four extreme-temperature times of package T87
+/// (E1–E4) are no longer kept. Nobody types #87, it doesn't block publishing, and a typed °C kept from before stays shown
+/// as an old reading until the histogram comes.
 /// </summary>
 public sealed class TemperatureInformationTests
 {
@@ -24,10 +25,10 @@ public sealed class TemperatureInformationTests
     private static readonly AttributeDefinition TemperatureAttribute = AttributeCatalog.ByNumber(87);
 
     [Fact]
-    public void TheCatalogue_ShouldHaveTheAppMakeTemperatureInformation_WhenNobodyTypesIt()
+    public void TheCatalogue_ShouldLetNobodyType87_WhichHasNoUnitOfItsOwn()
     {
         Assert.Equal(AttributeEditors.System, TemperatureAttribute.Editors);
-        Assert.Equal("min", TemperatureAttribute.Unit);
+        Assert.Null(TemperatureAttribute.Unit); // no longer minutes: the histogram's hours are E21's
         Assert.Equal(ChangeRule.Live, TemperatureAttribute.Change); // still outside the signed part: old signatures hold
         Assert.Contains(TemperatureAttribute, PassportStaticCore.NotSigned);
     }
@@ -45,72 +46,30 @@ public sealed class TemperatureInformationTests
     }
 
     [Fact]
-    public void Assemble_ShouldFillTemperatureInformationFromTheFourTimes_WhenAllFourAreStored()
+    public void Assemble_ShouldKeepTheOldTypedTemperature_BesideATemperatureHistogram()
     {
-        var seed = DppTestSeed.Load();
-        StoreTimes(seed.Sources.Pack.Values, 120, 45, 0, 0);
-        seed.Sources.Pack.Values[AttributeCatalog.TemperatureTimes[1].Property] = Stored(45, Measured.AddMinutes(30));
+        // The v2.0.1 file requires #87: the old reading stays in the data, and the pages show E21 in its place.
+        var seed = DppTestSeed.Load(); // the seed pack holds a typed °C
+        HistogramsTests.WithStoredHistograms(seed.Sources);
 
         var passport = PassportAssembler.Assemble(seed.Sources, seed.Header);
 
-        // Dated by the oldest of the four: #87 never claims a freshness one of its parts doesn't have (T87 review, 1).
-        var expected = JsonNode.Parse("""
-            {"timeExtremeHighTemp":120,"timeExtremeLowTemp":45,"timeExtremeHighTempCharging":0,"timeExtremeLowTempCharging":0,"lastUpdate":"2026-10-28T12:00:00Z"}
-            """);
-        Assert.True(JsonNode.DeepEquals(expected, Temperature(passport)), Temperature(passport)?.ToJsonString());
+        Assert.True(TemperatureInformation.IsOldReading(Temperature(passport)));
+        Assert.NotNull(passport["batteryPassportData"]!["performanceAndDurability"]![Histograms.TemperatureProperty]); // E21 in its own place
+        Assert.Empty(DppStoreTesting.Schemas.CheckPassport(passport, feb2027Variant: false));
     }
 
     [Fact]
-    public void TemperatureInformation_ShouldBeDatedByTheOldestOfTheFourTimes_WhenTheExportsSentThemApart()
-    {
-        // An export may carry only some of the times (BmsExportFormat): E3 and E4 can be a month older than E1 and E2.
-        var values = new Dictionary<string, AttributeValue>(StringComparer.Ordinal);
-        StoreTimes(values, 120, 45, 0, 0);
-        var monthAgo = Measured.AddDays(-30);
-        values[AttributeCatalog.TemperatureTimes[2].Property] = new() { Value = JsonValue.Create(0), GeneratedAtUtc = monthAgo, Source = "upload", Who = "team@example.com" };
-        values[AttributeCatalog.TemperatureTimes[3].Property] = Stored(0, monthAgo.AddHours(1));
-
-        var made = TemperatureInformation.Of(values)!;
-
-        Assert.Equal("2026-09-28T12:00:00Z", made.Value["lastUpdate"]!.GetValue<string>());
-        Assert.Equal((monthAgo, "upload"), (made.GeneratedAtUtc, made.Source));
-    }
-
-    [Fact]
-    public void TheLiveValuesTab_ShouldDateEachOfTheFourTimesByItsOwnMeasurement()
-    {
-        var times = JsonNode.Parse("""
-            {"timeExtremeHighTemp":120,"timeExtremeLowTemp":45,"timeExtremeHighTempCharging":0,"timeExtremeLowTempCharging":0,"lastUpdate":"2026-09-28T12:00:00Z"}
-            """);
-        var lines = ValueWords.Lines(AttributeFormsTests.Forms.For(TemperatureAttribute), times);
-        var monthAgo = Measured.AddDays(-30);
-        var parts = new ValueOrigin?[] { new(Measured, "upload", true), new(Measured, "upload", true), new(monthAgo, "feed", true), new(monthAgo, "feed", true) };
-        var shown = new ShownValue(TemperatureAttribute, lines, new ValueOrigin(monthAgo, "feed", true)) { PartOrigins = parts };
-
-        var tiles = LiveTrends.ForTab([shown], [], Measured, _ => string.Empty);
-
-        Assert.Equal(AttributeCatalog.TemperatureTimes.Select(time => time.Property), tiles.Select(tile => tile.Property));
-        Assert.Equal(
-            [
-                $"Measured {ValueWords.Time(Measured)} · {PassportPages.SourceWord("upload")}",
-                $"Measured {ValueWords.Time(Measured)} · {PassportPages.SourceWord("upload")}",
-                $"Measured {ValueWords.Time(monthAgo)} · {PassportPages.SourceWord("feed")}",
-                $"Measured {ValueWords.Time(monthAgo)} · {PassportPages.SourceWord("feed")}",
-            ],
-            tiles.Select(tile => tile.Note));
-    }
-
-    [Fact]
-    public void Assemble_ShouldLeaveTemperatureInformationOut_WhenOneOfTheTimesIsMissing()
+    public void Assemble_ShouldNoLongerMakeTemperatureInformationFromStoredTimes()
     {
         var seed = DppTestSeed.Load();
         seed.Sources.Pack.Values.Remove(AttributeCatalog.TemperatureInformation);
         StoreTimes(seed.Sources.Pack.Values, 120, 45, 0, 0);
-        seed.Sources.Pack.Values.Remove(AttributeCatalog.TemperatureTimes[3].Property);
 
         var passport = PassportAssembler.Assemble(seed.Sources, seed.Header);
 
         Assert.Null(Temperature(passport));
+        Assert.Null(TemperatureInformation.Of(seed.Sources.Pack.Values));
     }
 
     [Fact]
@@ -125,30 +84,19 @@ public sealed class TemperatureInformationTests
     }
 
     [Fact]
-    public void Compose_ShouldFillTemperatureInformationFromTheFourTimes_WhenAllFourAreStored()
+    public void Compose_ShouldKeepTheOldTypedTemperature_AndLeaveStoredTimesOut()
     {
         var seed = DppTestSeed.Load();
         var core = PassportStaticCore.Extract(PassportAssembler.Assemble(seed.Sources, seed.Header));
         StoreTimes(seed.Sources.Pack.Values, 7, 8, 0, 0);
 
-        var passport = PassportStaticCore.Compose(core, "active", Measured, seed.Sources.Pack.Values);
+        var before = PassportStaticCore.Compose(core, "active", Measured, seed.Sources.Pack.Values);
+        HistogramsTests.WithStoredHistograms(seed.Sources);
+        var after = PassportStaticCore.Compose(core, "active", Measured, seed.Sources.Pack.Values);
 
-        Assert.Equal(7, Temperature(passport)!["timeExtremeHighTemp"]!.GetValue<int>());
-        Assert.Equal("2026-10-28T12:00:00Z", Temperature(passport)!["lastUpdate"]!.GetValue<string>());
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void APassportWithTheTimes_ShouldPassTheSchemaChecks(bool feb2027Variant)
-    {
-        var seed = DppTestSeed.Load();
-        StoreTimes(seed.Sources.Pack.Values, 120, 45, 0, 0);
-
-        var passport = PassportAssembler.Assemble(seed.Sources, seed.Header);
-
-        Assert.True(TemperatureInformation.IsTimes(Temperature(passport)));
-        Assert.Empty(DppStoreTesting.Schemas.CheckPassport(passport, feb2027Variant));
+        Assert.True(TemperatureInformation.IsOldReading(Temperature(before)));
+        Assert.True(TemperatureInformation.IsOldReading(Temperature(after)));
+        Assert.DoesNotContain("timeSpent", after.ToJsonString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -181,22 +129,14 @@ public sealed class TemperatureInformationTests
     }
 
     [Fact]
-    public void TheTimes_ShouldReadAsTheFourTimesWithTheirLabels()
+    public void FourTimesHeldIn87_ShouldReadAsNothing()
     {
+        // No passport of the app holds them any more: #87 made from E1–E4 was never stored nor signed (a live value).
         var value = JsonNode.Parse("""
             {"timeExtremeHighTemp":3600,"timeExtremeLowTemp":45,"timeExtremeHighTempCharging":0,"timeExtremeLowTempCharging":0,"lastUpdate":"2026-10-28T12:00:00Z"}
             """);
 
-        var lines = ValueWords.Lines(AttributeFormsTests.Forms.For(TemperatureAttribute), value);
-
-        Assert.Equal(
-            [
-                ("E1 Time spent in extreme temperatures above boundary", "3,600 minutes"),
-                ("E2 Time spent in extreme temperatures below boundary", "45 minutes"),
-                ("E3 Time spent charging during extreme temperatures above boundary", "0 minutes"),
-                ("E4 Time spent charging during extreme temperatures below boundary", "0 minutes"),
-            ],
-            lines.Select(line => (line.Label, line.Text)));
+        Assert.Empty(ValueWords.Lines(AttributeFormsTests.Forms.For(TemperatureAttribute), value));
     }
 
     [Fact]
@@ -209,9 +149,10 @@ public sealed class TemperatureInformationTests
 
     internal static void StoreTimes(Dictionary<string, AttributeValue> values, int above, int below, int chargingAbove, int chargingBelow)
     {
-        foreach (var (attribute, minutes) in AttributeCatalog.TemperatureTimes.Zip([above, below, chargingAbove, chargingBelow]))
+        // E1–E4 as a battery stored them before decision 120: left in the database, no longer read.
+        foreach (var (property, minutes) in AttributeCatalog.RetiredTemperatureTimes.Order().Zip([above, below, chargingAbove, chargingBelow]))
         {
-            values[attribute.Property] = Stored(minutes, Measured);
+            values[property] = Stored(minutes, Measured);
         }
     }
 
@@ -229,7 +170,7 @@ public sealed class TemperatureInformationStoreTests(MongoFixture mongo)
     private static readonly ChangeSender NorthFeed = ChangeSender.Feed("api-token:north", BatteryTesting.North);
 
     [Fact]
-    public async Task ABatteryWithoutTheTimes_ShouldPublish_WhenItHasNoTemperatureInformation()
+    public async Task ABatteryWithoutAHistogram_ShouldPublish_WhenItHasNoTemperatureInformation()
     {
         var rig = await PublicationTesting.RigAsync(mongo);
         await rig.Store.SetValuesAsync<BatteryPack>(rig.PackId, new Dictionary<string, AttributeValue>(), [AttributeCatalog.TemperatureInformation]);
@@ -244,19 +185,26 @@ public sealed class TemperatureInformationStoreTests(MongoFixture mongo)
     }
 
     [Fact]
-    public async Task ABatteryWithTheTimes_ShouldPublishWithTemperatureInformationMadeFromThem()
+    public async Task ABatteryWithAHistogram_ShouldPublish_AndItsPageShowTheHistogramAs87()
     {
         var rig = await PublicationTesting.RigAsync(mongo);
         await rig.Store.SetValuesAsync<BatteryPack>(rig.PackId, new Dictionary<string, AttributeValue>(), [AttributeCatalog.TemperatureInformation]);
-        await SaveTimesAsync(rig, PublicationTesting.Team);
+        await SaveHistogramAsync(rig, PublicationTesting.Team);
 
         var report = (await rig.Publication.CheckAsync(rig.PackId))!;
         var result = await rig.Publication.PublishAsync(PublicationTesting.Team, rig.PackId);
+        var page = (await PassportPagesTests.Pages(rig).DetailAsync(Reader.With("team@example.com", ReaderRole.Team), PassportPagesTests.Identifier(rig)))!;
 
         Assert.Empty(report.Blocking);
         Assert.Null(result.Problem);
         var passport = (await SigningTesting.Passports(rig.Store).CurrentAsync(rig.PackId))!.Passport;
-        Assert.Equal(90, passport["batteryPassportData"]!["performanceAndDurability"]!["temperatureInformation"]!["timeExtremeHighTemp"]!.GetValue<int>());
+        Assert.Null(passport["batteryPassportData"]!["performanceAndDurability"]!["temperatureInformation"]);
+        var temperature = Shown(page, 87);
+        Assert.Equal(24, temperature.Histogram!.Count);
+        Assert.Equal(new DateTime(2026, 10, 29, 7, 0, 0, DateTimeKind.Utc), temperature.Origin!.GeneratedAtUtc); // E21's own date
+        Assert.DoesNotContain(page.Audiences.SelectMany(section => section.Values), value => value.Attribute.Property == Histograms.TemperatureProperty);
+        Assert.Contains(page.Audiences.SelectMany(section => section.Values), value => value.Attribute.Property == Histograms.StateOfChargeProperty); // E22 keeps its row
+        Assert.Equal("Temperature information: time at each temperature", LiveTrends.Chart(temperature)!.Title);
     }
 
     [Fact]
@@ -269,7 +217,7 @@ public sealed class TemperatureInformationStoreTests(MongoFixture mongo)
         var typed = await rig.Pipeline.SaveAsync(PublicationTesting.Team, new ChangeSet(TargetKind.Pack, rig.PackId, BatteryApiTests.Values(("temperatureInformation", 19)), "form"));
 
         Assert.Equal(["stateOfChargeSoC:Saved", "temperatureInformation:Rejected"], fed.Keys.Select(key => $"{key.Key}:{key.Outcome}"));
-        Assert.Equal("#87 is filled from the battery system's extreme-temperature times", fed.Keys[1].Message);
+        Assert.Equal("#87 shows the battery system's temperature histogram (E21)", fed.Keys[1].Message);
         Assert.Equal(AttributeCatalog.TemperatureInformationRefusal, Assert.Single(typed.Keys).Message);
         Assert.Equal(KeyOutcome.Rejected, typed.Keys[0].Outcome);
         var stored = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values;
@@ -278,7 +226,7 @@ public sealed class TemperatureInformationStoreTests(MongoFixture mongo)
     }
 
     [Fact]
-    public async Task AnOldPassportWithATypedTemperature_ShouldStillReadAndVerify_AndTakeTheTimesOnceTheyCome()
+    public async Task AnOldPassportWithATypedTemperature_ShouldStillReadAndVerify_AndShowTheHistogramOnceItComes()
     {
         // The seed pack holds a typed °C (#87 before the owner's decision): published as it was then.
         var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
@@ -287,7 +235,7 @@ public sealed class TemperatureInformationStoreTests(MongoFixture mongo)
 
         var before = (await reader.CurrentAsync(rig.PackId))!;
         var oldPage = (await PassportPagesTests.Pages(rig).DetailAsync(team, PassportPagesTests.Identifier(rig)))!;
-        await SaveTimesAsync(rig, NorthFeed);
+        await SaveHistogramAsync(rig, NorthFeed);
         var after = (await reader.CurrentAsync(rig.PackId))!;
         var newPage = (await PassportPagesTests.Pages(rig).DetailAsync(team, PassportPagesTests.Identifier(rig)))!;
 
@@ -297,48 +245,23 @@ public sealed class TemperatureInformationStoreTests(MongoFixture mongo)
         Assert.Equal((TemperatureInformation.OldReadingLabel, "23 °C"), (old.Lines.Single().Label, old.Lines.Single().Text));
         Assert.NotNull(old.Origin);
 
-        Assert.True(TemperatureInformation.IsTimes(after.Passport["batteryPassportData"]!["performanceAndDurability"]!["temperatureInformation"]));
+        Assert.Equal(23, after.Passport["batteryPassportData"]!["performanceAndDurability"]!["temperatureInformation"]!["celsiusValue"]!.GetValue<int>()); // kept in the data
         Assert.True(SignedPartHolds(after));
-        // The times changed nothing that was signed: the signed part cut from the passport readers get now is the one
-        // cut before, byte for byte. This fails if #87 (or E1–E4) ever entered the signed part.
+        // The histogram changed nothing that was signed: the signed part cut from the passport readers get now is the one
+        // cut before, byte for byte. This fails if #87 or E21 ever entered the signed part.
         Assert.Equal(PassportStaticCore.Extract(before.Passport).ToJsonString(), PassportStaticCore.Extract(after.Passport).ToJsonString());
         Assert.Equal(before.Version.DigitalProductPassportId, after.Version.DigitalProductPassportId); // a live value: no new version
-        var times = Shown(newPage, 87);
-        Assert.Equal(["90 minutes", "30 minutes", "0 minutes", "0 minutes"], times.Lines.Select(line => line.Text));
-        Assert.Equal(new DateTime(2026, 10, 29, 7, 0, 0, DateTimeKind.Utc), times.Origin!.GeneratedAtUtc);
-        Assert.True(times.Origin.Measured);
+        var histogram = Shown(newPage, 87);
+        Assert.Equal(24, histogram.Histogram!.Count);
+        Assert.Equal(new DateTime(2026, 10, 29, 7, 0, 0, DateTimeKind.Utc), histogram.Origin!.GeneratedAtUtc);
+        Assert.True(histogram.Origin.Measured);
 
-        // The four times are #87's lines: the page doesn't list them again as E1–E4, and the Live values tab shows them once.
+        // #87 is E21's bars on the Live values tab, once: no E21 row beside it, and no chart line for either.
         var values = newPage.Audiences.SelectMany(section => section.Values).ToArray();
-        Assert.DoesNotContain(values, value => AttributeCatalog.TemperatureTimes.Contains(value.Attribute));
-        var tiles = LiveTrends.ForTab(values.Where(value => value.Attribute.Change == ChangeRule.Live).ToArray(), [], rig.Clock.Now.UtcDateTime, _ => string.Empty);
-        Assert.Equal(4, tiles.Count(tile => tile.Title.Contains("extreme temperatures", StringComparison.Ordinal)));
-        Assert.DoesNotContain(tiles, tile => tile.Property == AttributeCatalog.TemperatureInformation);
-    }
-
-    [Fact]
-    public async Task ThePassportAndItsLiveValuesTab_ShouldDateTheTimesApart_WhenE3AndE4AreAMonthOlder()
-    {
-        var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
-        var now = rig.Clock.Now.UtcDateTime;
-        var monthAgo = now.AddDays(-30);
-        await SaveTimesAsync(rig, NorthFeed, [0, 0, 5, 6], monthAgo);
-        await SaveTimesAsync(rig, NorthFeed, [90, 30], now.AddHours(-1));
-        var team = Reader.With("team@example.com", ReaderRole.Team);
-
-        var passport = (await SigningTesting.Passports(rig.Store).CurrentAsync(rig.PackId))!.Passport;
-        var page = (await PassportPagesTests.Pages(rig).DetailAsync(team, PassportPagesTests.Identifier(rig)))!;
-        var values = page.Audiences.SelectMany(section => section.Values).Where(value => value.Attribute.Change == ChangeRule.Live).ToArray();
-        var tiles = LiveTrends.ForTab(values, [], now, _ => string.Empty)
-            .Where(tile => AttributeCatalog.TemperatureTimes.Any(time => time.Property == tile.Property))
-            .ToArray();
-
-        var temperature = passport["batteryPassportData"]!["performanceAndDurability"]!["temperatureInformation"]!;
-        Assert.Equal(PassportAssembler.FormatTimestamp(monthAgo), temperature["lastUpdate"]!.GetValue<string>());
-        Assert.Equal(monthAgo, Shown(page, 87).Origin!.GeneratedAtUtc);
-        Assert.Equal(
-            new[] { now.AddHours(-1), now.AddHours(-1), monthAgo, monthAgo }.Select(at => $"Measured {ValueWords.Time(at)} · {PassportPages.SourceWord("feed")}"),
-            tiles.Select(tile => tile.Note));
+        Assert.DoesNotContain(values, value => value.Attribute.Property == Histograms.TemperatureProperty);
+        var live = values.Where(value => value.Attribute.Change == ChangeRule.Live).ToArray();
+        Assert.Equal([AttributeCatalog.TemperatureInformation, Histograms.StateOfChargeProperty], LiveTrends.Histograms(live).Select(chart => chart.Property));
+        Assert.DoesNotContain(LiveTrends.ForTab(live, [], rig.Clock.Now.UtcDateTime, _ => string.Empty), tile => tile.Property == AttributeCatalog.TemperatureInformation);
     }
 
     [Fact]
@@ -381,7 +304,7 @@ public sealed class TemperatureInformationStoreTests(MongoFixture mongo)
         Assert.Equal(now.AddHours(-3), old.MeasuredAtUtc);
         Assert.Contains(week, entry => entry.IsOldTemperatureReading);
         Assert.Equal(("State of Charge (SoC)", "%"), (history[0].Name, history[0].Unit));
-        // The week's charts leave the old reading out: it has no line to draw among the times.
+        // The week's charts leave the old reading out: it has no line to draw.
         Assert.DoesNotContain(LiveTrends.Charts(week, now, _ => string.Empty), chart => chart.Property == AttributeCatalog.TemperatureInformation);
     }
 
@@ -429,18 +352,13 @@ public sealed class TemperatureInformationStoreTests(MongoFixture mongo)
     private static bool SignedPartHolds(PublishedPassport passport) =>
         new BatteryPassWeb.Dpp.Signing.PassportSigner(SigningTesting.Keys).Check(PassportStaticCore.Extract(passport.Passport), passport.Version.Proof).Holds;
 
-    private static async Task SaveTimesAsync(PublicationRig rig, ChangeSender sender, int[] minutes, DateTime measured)
+    private static async Task SaveHistogramAsync(PublicationRig rig, ChangeSender sender)
     {
-        var values = AttributeCatalog.TemperatureTimes.Zip(minutes)
-            .ToDictionary(pair => pair.First.Property, pair => (JsonNode?)JsonValue.Create(pair.Second), StringComparer.Ordinal);
-        var result = await rig.Pipeline.SaveAsync(sender, new ChangeSet(TargetKind.Pack, rig.PackId, values, "feed", measured));
-        Assert.All(result.Keys, key => Assert.Equal(KeyOutcome.Saved, key.Outcome));
-    }
-
-    private static async Task SaveTimesAsync(PublicationRig rig, ChangeSender sender)
-    {
-        var values = AttributeCatalog.TemperatureTimes.Zip([90, 30, 0, 0])
-            .ToDictionary(pair => pair.First.Property, pair => (JsonNode?)JsonValue.Create(pair.Second), StringComparer.Ordinal);
+        var values = new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
+        {
+            [Histograms.TemperatureProperty] = HistogramsTests.TemperatureSeconds(),
+            [Histograms.StateOfChargeProperty] = HistogramsTests.ChargeSeconds(),
+        };
         var result = await rig.Pipeline.SaveAsync(sender, new ChangeSet(TargetKind.Pack, rig.PackId, values, "feed", new DateTime(2026, 10, 29, 7, 0, 0, DateTimeKind.Utc)));
         Assert.All(result.Keys, key => Assert.Equal(KeyOutcome.Saved, key.Outcome));
     }

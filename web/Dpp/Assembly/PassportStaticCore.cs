@@ -7,7 +7,7 @@ namespace BatteryPassWeb.Dpp.Assembly;
 
 /// <summary>
 /// The part of a passport a version signs (design 4.3): everything except #2 (DPP status), #4 (last update) and the
-/// live set (#63, #83, #87, #92, E1–E4 and the histograms E21 and E22), which change without a new version.
+/// live set (#63, #83, #87, #92 and the histograms E21 and E22), which change without a new version.
 /// </summary>
 public static class PassportStaticCore
 {
@@ -53,7 +53,7 @@ public static class PassportStaticCore
         header["lastUpdated"] = PassportAssembler.FormatTimestamp(lastUpdatedUtc);
         foreach (var attribute in NotSigned.Where(a => a.Change == ChangeRule.Live))
         {
-            // #87 is made from the live times E1–E4 (package T87), as the assembler makes it.
+            // #87: an old typed temperature at most (decision 120), as the assembler makes it.
             var value = attribute.Property == AttributeCatalog.TemperatureInformation
                 ? TemperatureInformation.Of(liveValues)
                 : liveValues?.GetValueOrDefault(attribute.Property);

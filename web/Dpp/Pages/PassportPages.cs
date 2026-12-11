@@ -17,12 +17,9 @@ public sealed record ValueOrigin(DateTime GeneratedAtUtc, string Source, bool Me
 public sealed record ShownValue(AttributeDefinition Attribute, IReadOnlyList<ValueLine> Lines, ValueOrigin? Origin)
 {
     /// <summary>
-    /// #87 made from E1–E4 (package T87): each time's own origin, in E1–E4 order, for the Live values tab, which dates each
-    /// time by its own measurement (T87 review, 1); null for every other value.
+    /// A histogram (E21, E22, package HI; #87 showing E21, decision 120): the seconds in each band, for the bars; null for
+    /// every other value.
     /// </summary>
-    public IReadOnlyList<ValueOrigin?>? PartOrigins { get; init; }
-
-    /// <summary>A histogram (E21, E22, package HI): the seconds in each band, for the Live values tab's bars; null for every other value.</summary>
     public IReadOnlyList<decimal>? Histogram { get; init; }
 }
 
@@ -455,12 +452,28 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
     private IReadOnlyList<ShownValue> Shown(JsonObject passport, PassportSources sources, bool detail, IEnumerable<AttributeDefinition> attributes)
     {
         var shown = new List<ShownValue>();
-        // #87 made from E1–E4 shows the four times as its lines (package T87): they aren't listed again on their own.
-        var timesInTemperature = TemperatureInformation.IsTimes(Find(passport, AttributeCatalog.ByNumber(87)));
+        // #87 shows the temperature histogram (E21; decision 120): E21 isn't listed again on its own.
+        var temperatureHistogram = AttributeCatalog.FindByProperty(Histograms.TemperatureProperty)!;
+        var histogramAs87 = Find(passport, temperatureHistogram) is not null;
         foreach (var attribute in attributes)
         {
-            if (timesInTemperature && AttributeCatalog.TemperatureTimes.Contains(attribute))
+            if (histogramAs87 && attribute == temperatureHistogram)
             {
+                continue;
+            }
+
+            if (histogramAs87 && attribute.Property == AttributeCatalog.TemperatureInformation)
+            {
+                var temperatures = Find(passport, temperatureHistogram);
+                var histogramLines = ValueWords.Lines(forms.For(temperatureHistogram), temperatures);
+                if (histogramLines.Count > 0)
+                {
+                    shown.Add(new ShownValue(attribute, histogramLines, detail ? Origin(temperatureHistogram, sources, temperatures) : null)
+                    {
+                        Histogram = Histograms.SecondsPerBand(Histograms.Temperature, temperatures),
+                    });
+                }
+
                 continue;
             }
 
@@ -473,9 +486,6 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
 
             shown.Add(new ShownValue(attribute, lines, detail ? Origin(attribute, sources, value) : null)
             {
-                PartOrigins = detail && timesInTemperature && attribute.Property == AttributeCatalog.TemperatureInformation
-                    ? TemperatureInformation.Parts.Select(part => Origin(part.Time, sources, Find(passport, part.Time))).ToArray()
-                    : null,
                 Histogram = Histograms.Of(attribute.Property) is { } histogram ? Histograms.SecondsPerBand(histogram, value) : null,
             });
         }
@@ -504,7 +514,7 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
     public static ValueOrigin? Origin(AttributeDefinition attribute, PassportSources sources, JsonNode? shown)
     {
         var stored = attribute.Property == AttributeCatalog.TemperatureInformation
-            ? TemperatureInformation.Of(sources.Pack.Values) // made from E1–E4 (T87)
+            ? TemperatureInformation.Of(sources.Pack.Values) // an old typed temperature (T87, decision 120)
             : SourceValues.Of(attribute, sources); // the software version's Performance values included (SV1)
         // Compared as the passport carries it: #42 and E9 are kept as the EU's addresses and published as words (R1 round two, L7).
         return stored is null || !FormValues.SameValue(PassportAssembler.Published(attribute, stored.Value), shown)

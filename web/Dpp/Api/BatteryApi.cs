@@ -41,7 +41,7 @@ public sealed record WriteTarget(BatteryPack? Pack, WriteRefusal Refusal)
 /// <summary>One saved live value from the change log, as a reader may see it.</summary>
 public sealed record LiveHistoryEntry(AttributeDefinition Attribute, JsonNode Value, DateTime MeasuredAtUtc, DateTime SavedAtUtc, string Source)
 {
-    /// <summary>A temperature typed in #87 before it was made from E1–E4 (package T87): an old reading, kept in the history.</summary>
+    /// <summary>A temperature typed in #87 before the owner's decision of 7 Dec 2026: an old reading, kept in the history.</summary>
     public bool IsOldTemperatureReading =>
         Attribute.Property == AttributeCatalog.TemperatureInformation && BatteryPassWeb.Dpp.Assembly.TemperatureInformation.IsOldReading(Value);
 
@@ -85,7 +85,7 @@ public sealed class BatteryApi(
 
     /// <summary>
     /// The live values (design 7.3): the attributes that change in place and that a battery system feeds, from the
-    /// catalogue. Today #63, #83, E1–E4 (decision 28) and the histograms E21 and E22 (package HI); #87 is made from E1–E4 (package T87).
+    /// catalogue. Today #63, #83 and the histograms E21 and E22 (package HI); E1–E4 are no longer kept and #87 shows E21 (decision 120).
     /// </summary>
     public static IReadOnlyList<AttributeDefinition> LiveSet { get; } = AttributeCatalog.All
         .Where(attribute => attribute.Change == ChangeRule.Live && attribute.Editors.HasFlag(AttributeEditors.BatterySystemFeed))
@@ -95,8 +95,8 @@ public sealed class BatteryApi(
     public static readonly TimeSpan ClockTolerance = TimeSpan.FromMinutes(5);
 
     /// <summary>
-    /// The values the live history lists: the live set, and #87, whose readings typed before it was made from E1–E4
-    /// (package T87) stay in the history as old temperature readings (T87 review, 2). Nothing new is saved in #87.
+    /// The values the live history lists: the live set, and #87, whose readings typed before the owner's decision of
+    /// 7 Dec 2026 stay in the history as old temperature readings (T87 review, 2). Nothing new is saved in #87.
     /// </summary>
     private static readonly IReadOnlyList<AttributeDefinition> HistorySet = [.. LiveSet, AttributeCatalog.ByNumber(87)];
 

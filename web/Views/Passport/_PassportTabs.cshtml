@@ -77,7 +77,7 @@
                 }
                 @if (tab.Key == "purchaser" && Model.Current is not null)
                 {
-                    <p class="bp-warning">The live values (state of charge, cycles, temperature, accidents and the extreme-temperature times) are on the <a href="@PassportPages.DetailHref(Model.Identifier)">current version</a>.</p>
+                    <p class="bp-warning">The live values (state of charge, cycles, the temperature histogram and accidents) are on the <a href="@PassportPages.DetailHref(Model.Identifier)">current version</a>.</p>
                 }
                 @if (tab.Values.Count == 0)
                 {
@@ -94,6 +94,14 @@
                                 <dt>@Name(value)</dt>
                                 <dd>
                                     @{ ValueLines(value); }
+                                    @if (value.Histogram is not null && LiveTrends.Chart(value) is { } bars)
+                                    {
+                                        @* #87 shows the temperature histogram (E21) since decision 120: its bars, folded. *@
+                                        <details class="mt-1">
+                                            <summary>Show the bars</summary>
+                                            <partial name="_HistogramBars" model="bars" />
+                                        </details>
+                                    }
                                     @if (value.Origin is { } origin)
                                     {
                                         <span class="d-block small text-secondary">@OriginWords(origin)</span>

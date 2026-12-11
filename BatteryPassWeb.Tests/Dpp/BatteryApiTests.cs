@@ -22,9 +22,9 @@ public sealed class BatteryApiTests(MongoFixture mongo)
     [Fact]
     public void TheLiveValues_ShouldBeTheCataloguesLiveSetThatABatterySystemFeeds()
     {
-        // #87 is made from E1–E4, so a battery system doesn't send it (package T87).
-        Assert.Equal(["#63", "#83", "E1", "E2", "E3", "E4", "E21", "E22"], BatteryApi.LiveSet.Select(attribute => attribute.Label)); // E21, E22: package HI
-        Assert.Equal("#63, #83, E1, E2, E3, E4, E21 and E22", BatteryApi.LiveSetWords);
+        // #87 shows E21, so a battery system doesn't send it; E1–E4 are no longer kept (decision 120).
+        Assert.Equal(["#63", "#83", "E21", "E22"], BatteryApi.LiveSet.Select(attribute => attribute.Label)); // E21, E22: package HI
+        Assert.Equal("#63, #83, E21 and E22", BatteryApi.LiveSetWords);
     }
 
     [Fact]
@@ -78,10 +78,11 @@ public sealed class BatteryApiTests(MongoFixture mongo)
 
         Assert.True(result.Saved);
         Assert.Equal(
-            ["stateOfChargeSoC:Saved", "temperatureInformation:Rejected", "timeSpentInExtremeTemperaturesAboveBoundary:Saved", "batteryStatus:Rejected", "ipAddress:Ignored"],
+            ["stateOfChargeSoC:Saved", "temperatureInformation:Rejected", "timeSpentInExtremeTemperaturesAboveBoundary:Ignored", "batteryStatus:Rejected", "ipAddress:Ignored"],
             result.Keys.Select(key => $"{key.Key}:{key.Outcome}"));
-        Assert.Equal(AttributeCatalog.TemperatureInformationRefusal, result.Keys[1].Message); // made from E1–E4 (T87)
-        Assert.Equal("#22 is not a live value; this call takes #63, #83, E1, E2, E3, E4, E21 and E22", result.Keys[3].Message);
+        Assert.Equal(AttributeCatalog.TemperatureInformationRefusal, result.Keys[1].Message); // #87 shows E21 (decision 120)
+        Assert.Equal(AttributeCatalog.RetiredTemperatureTimesNote, result.Keys[2].Message); // E1–E4 no longer kept (decision 120)
+        Assert.Equal("#22 is not a live value; this call takes #63, #83, E21 and E22", result.Keys[3].Message);
         var stored = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values;
         Assert.Equal(64, stored["stateOfChargeSoC"].Value!["percentageValue"]!.GetValue<int>());
         Assert.Equal(measured, stored["stateOfChargeSoC"].GeneratedAtUtc);
@@ -143,18 +144,18 @@ public sealed class BatteryApiTests(MongoFixture mongo)
         var pack = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!;
         await api.WriteLiveValuesAsync(NorthFeed, pack, Values(("stateOfChargeSoC", 70), ("numberOfFullChargingAndDischargingCycles", 420)), now.AddHours(-30), preview: false);
         await api.WriteLiveValuesAsync(NorthFeed, pack, Values(("stateOfChargeSoC", 64)), now.AddHours(-2), preview: false);
-        await api.WriteLiveValuesAsync(NorthFeed, pack, Values(("timeSpentInExtremeTemperaturesAboveBoundary", 120)), now.AddHours(-1), preview: false);
+        await api.WriteLiveValuesAsync(NorthFeed, pack, Values(("numberOfFullChargingAndDischargingCycles", 421)), now.AddHours(-1), preview: false);
 
         var own = await api.HistoryAsync(Reader.With("north", ReaderRole.ClusterUser, BatteryTesting.North), rig.PackId, 24);
         var week = await api.HistoryAsync(Reader.With("team", ReaderRole.Team), rig.PackId, BatteryApi.MaxHistoryHours);
         var other = await api.HistoryAsync(Reader.With("south", ReaderRole.ClusterUser, BatteryTesting.South), rig.PackId, 24);
 
-        Assert.Equal(["E1", "#63"], own.Select(entry => entry.Attribute.Label));
+        Assert.Equal(["#83", "#63"], own.Select(entry => entry.Attribute.Label));
         Assert.Equal([now.AddHours(-1), now.AddHours(-2)], own.Select(entry => entry.MeasuredAtUtc));
         Assert.Equal(64, own[1].Value["percentageValue"]!.GetValue<int>());
-        Assert.Equal(AttributeCatalog.TemperatureTimes[0].Unit, own[0].Attribute.Unit);
+        Assert.Equal(421, own[0].Value.GetValue<int>());
         Assert.All(own, entry => Assert.Equal(BatteryApi.FeedSource, entry.Source));
-        Assert.Equal(["E1", "#63", "#63", "#83"], week.Select(entry => entry.Attribute.Label));
+        Assert.Equal(["#83", "#63", "#63", "#83"], week.Select(entry => entry.Attribute.Label));
         Assert.Empty(other);
     }
 

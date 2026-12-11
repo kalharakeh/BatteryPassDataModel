@@ -57,7 +57,7 @@ public sealed class AttributeCatalogTests
     [Fact]
     public void ClusterAdmins_ShouldEditExactlyThePurchaserData()
     {
-        // Except #87, which nobody types: the app makes it from E1–E4 (package T87).
+        // Except #87, which nobody types: the pages show the temperature histogram (E21) there (decision 120).
         Assert.All(AttributeCatalog.All, a => Assert.Equal(
             a.Audience == Audience.Purchaser && a.Number != 87,
             a.Editors.HasFlag(AttributeEditors.BatteryClusterAdmins)));
@@ -70,19 +70,19 @@ public sealed class AttributeCatalogTests
     }
 
     [Fact]
-    public void TheBatterySystemFeed_ShouldWriteOnlyStateOfChargeCyclesAndTheExtremeTemperatureTimes()
+    public void TheBatterySystemFeed_ShouldWriteOnlyStateOfChargeCyclesAndTheHistograms()
     {
         var fed = AttributeCatalog.All.Where(a => a.Editors.HasFlag(AttributeEditors.BatterySystemFeed)).Select(a => a.Label);
 
-        Assert.Equal(["#63", "#83", "E1", "E2", "E3", "E4", "E21", "E22"], fed); // E1–E4: decision 28; #87 is made from them (T87); E21, E22 from the export (HI)
+        Assert.Equal(["#63", "#83", "E21", "E22"], fed); // E21, E22 from the export (HI); E1–E4 no longer kept (decision 120)
     }
 
     [Fact]
-    public void TheLiveSet_ShouldBeStateOfChargeCyclesTemperatureAccidentsAndTheExtremeTemperatureTimes()
+    public void TheLiveSet_ShouldBeStateOfChargeCyclesTemperatureAccidentsAndTheHistograms()
     {
         var live = AttributeCatalog.All.Where(a => a.Change == ChangeRule.Live).Select(a => a.Label);
 
-        Assert.Equal(["#63", "#83", "#87", "#92", "E1", "E2", "E3", "E4", "E21", "E22"], live); // E1–E4: decision 28; E21, E22: package HI
+        Assert.Equal(["#63", "#83", "#87", "#92", "E21", "E22"], live); // E21, E22: package HI; E1–E4 no longer kept (decision 120)
     }
 
     [Theory]

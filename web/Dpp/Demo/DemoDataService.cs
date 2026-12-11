@@ -748,13 +748,28 @@ public sealed class DemoDataService(
             {
                 ["stateOfChargeSoC"] = 55 + (int)Math.Round(30 * Math.Sin(point * Math.PI / 4)),
                 ["numberOfFullChargingAndDischargingCycles"] = cycles + point / 2,
-                ["timeSpentInExtremeTemperaturesAboveBoundary"] = 30 + point,
-                ["timeSpentInExtremeTemperaturesBelowBoundary"] = 12 + point / 4,
-                ["timeSpentChargingDuringExtremeTemperaturesAboveBoundary"] = 0,
-                ["timeSpentChargingDuringExtremeTemperaturesBelowBoundary"] = 0,
+                // The two histograms (E21, E22) grow with every reading; #87 shows the temperature one (decision 120).
+                [Histograms.TemperatureProperty] = DemoHistogram(TemperatureWeights, point),
+                [Histograms.StateOfChargeProperty] = DemoHistogram(StateOfChargeWeights, point),
             };
             await api.WriteLiveValuesAsync(team, pack, values, now.AddHours(-hoursAgo), preview: false, cancellationToken);
         }
+    }
+
+    /// <summary>How the demo battery's time spreads over the 24 temperature bands (mostly 15 to 30 degrees C), in parts of 100.</summary>
+    private static readonly int[] TemperatureWeights = [0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 5, 10, 18, 25, 20, 12, 6, 2, 0, 0, 0, 0, 0, 0];
+
+    /// <summary>How the demo battery's time spreads over the 20 state-of-charge bands, in parts of 100.</summary>
+    private static readonly int[] StateOfChargeWeights = [0, 1, 2, 3, 4, 5, 6, 7, 8, 8, 8, 8, 8, 8, 7, 6, 5, 3, 2, 1];
+
+    /// <summary>
+    /// A histogram in seconds per band at one reading of the demo history: 200 days of use before the first reading, then
+    /// the 6 hours between readings, spread by the weights, so it only grows.
+    /// </summary>
+    private static JsonArray DemoHistogram(int[] weights, int point)
+    {
+        var seconds = (200L * 24 * 3600) + ((long)point * HistoryStepHours * 3600);
+        return new JsonArray(weights.Select(weight => (JsonNode?)JsonValue.Create(seconds * weight / 100)).ToArray());
     }
 
     /// <summary>

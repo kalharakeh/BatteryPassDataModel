@@ -53,11 +53,9 @@ public sealed class ExportProductionDateTests(MongoFixture mongo)
         Assert.Equal("VPC9-0200", entry.NamedAs);
         Assert.Equal(64, entry.Values["stateOfChargeSoC"]!.GetValue<int>());
         Assert.Equal(3, entry.Values["numberOfFullChargingAndDischargingCycles"]!.GetValue<int>());
-        Assert.Equal(0, entry.Values["timeSpentInExtremeTemperaturesAboveBoundary"]!.GetValue<int>());
-        Assert.Equal(0, entry.Values["timeSpentInExtremeTemperaturesBelowBoundary"]!.GetValue<int>());
-        Assert.Equal(0, entry.Values["timeSpentChargingDuringExtremeTemperaturesAboveBoundary"]!.GetValue<int>());
+        Assert.DoesNotContain(entry.Values.Keys, key => key.StartsWith("timeSpent", StringComparison.Ordinal)); // no longer read (decision 120)
         Assert.Equal("2026-11", entry.Values["manufacturingDate"]!.GetValue<string>()); // package ME: the export's own month
-        Assert.DoesNotContain(entry.Notes!, note => note.Contains("#87", StringComparison.Ordinal)); // made from E1–E4 (T87)
+        Assert.DoesNotContain(entry.Notes!, note => note.Contains("#87", StringComparison.Ordinal)); // the pages show E21 there (decision 120)
     }
 
     [Fact]

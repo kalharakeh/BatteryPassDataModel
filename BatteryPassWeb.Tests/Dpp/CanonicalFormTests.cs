@@ -113,13 +113,14 @@ public sealed class CanonicalFormTests
 
         Assert.Contains("<p id=\"api-public-data-check\">", help, StringComparison.Ordinal);
         Assert.Contains("Never use <code>publicKeyX</code> and <code>publicKeyY</code> written inside the proof", help, StringComparison.Ordinal);
-        foreach (var attribute in PassportStaticCore.NotSigned.Where(attribute => !attribute.Property.StartsWith("timeSpent", StringComparison.Ordinal)))
+        foreach (var attribute in PassportStaticCore.NotSigned)
         {
             Assert.Contains($"<code>{(attribute.Path.StartsWith("dppHeader", StringComparison.Ordinal) ? attribute.Path : attribute.Property)}</code>", help, StringComparison.Ordinal);
         }
 
-        Assert.Equal(4, PassportStaticCore.NotSigned.Count(attribute => attribute.Property.StartsWith("timeSpent", StringComparison.Ordinal)));
-        Assert.Contains("the four <code>timeSpent…</code> values", help, StringComparison.Ordinal);
+        // E1–E4 are no longer kept (decision 120): no new passport carries the four timeSpent… values, which the Help
+        // still names for passports read before (a Help line for the docs package, ET report).
+        Assert.DoesNotContain(PassportStaticCore.NotSigned, attribute => attribute.Property.StartsWith("timeSpent", StringComparison.Ordinal));
         // C3 round three, point 3: the three lines the second review compared with the code.
         Assert.Contains("going through objects only: nothing inside an array is touched, at any depth, so an empty object stays when it is in an array or anywhere below one", help, StringComparison.Ordinal);
         Assert.Contains("digits only (an optional minus, no point, no exponent) that fits a signed 64-bit integer stays as written", help, StringComparison.Ordinal);
@@ -151,10 +152,6 @@ public sealed class CanonicalFormTests
                 "batteryPassportData.performanceAndDurability.numberOfFullChargingAndDischargingCycles",
                 "batteryPassportData.performanceAndDurability.temperatureInformation",
                 "batteryPassportData.performanceAndDurability.informationOnAccidents",
-                "batteryPassportData.performanceAndDurability.timeSpentInExtremeTemperaturesAboveBoundary",
-                "batteryPassportData.performanceAndDurability.timeSpentInExtremeTemperaturesBelowBoundary",
-                "batteryPassportData.performanceAndDurability.timeSpentChargingDuringExtremeTemperaturesAboveBoundary",
-                "batteryPassportData.performanceAndDurability.timeSpentChargingDuringExtremeTemperaturesBelowBoundary",
                 "batteryPassportData.performanceAndDurability.temperatureHistogram",
                 "batteryPassportData.performanceAndDurability.stateOfChargeHistogram",
             ],

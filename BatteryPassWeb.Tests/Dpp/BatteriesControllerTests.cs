@@ -87,15 +87,15 @@ public sealed class BatteriesControllerTests(MongoFixture mongo)
         var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
         var stored = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values;
         var form = BatteryTesting.ShownForm(RecordEditor.LiveAttributes, stored);
-        form[BatteryTesting.Field("timeSpentInExtremeTemperaturesAboveBoundary")] = "18";
+        form[BatteryTesting.Field("numberOfFullChargingAndDischargingCycles")] = "1018";
         form[ProductDataController.StampField] = PageTesting.Editor(rig).Stamp(RecordEditor.LiveAttributes, stored, null);
         form[BatteriesController.MeasuredAtField] = "2026-10-28T09:15";
 
         var result = await Controller(rig, [.. form]).SaveLiveValues(rig.PackId, CancellationToken.None);
 
         Assert.Equal($"{BatteryPages.BatteryHref(rig.PackId)}#live", Assert.IsType<RedirectResult>(result).Url);
-        var temperature = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values["timeSpentInExtremeTemperaturesAboveBoundary"];
-        Assert.Equal(BatteriesController.MeasuredAt("2026-10-28T09:15"), temperature.GeneratedAtUtc);
+        var cycles = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values["numberOfFullChargingAndDischargingCycles"];
+        Assert.Equal(BatteriesController.MeasuredAt("2026-10-28T09:15"), cycles.GeneratedAtUtc);
         Assert.Equal(1, await rig.Store.GetLatestVersionNumberAsync(rig.PackId));
     }
 

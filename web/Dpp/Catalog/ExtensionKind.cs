@@ -3,7 +3,7 @@ namespace BatteryPassWeb.Dpp.Catalog;
 /// <summary>What a value added beyond the V3 file and the v2.0.1 schema is, which decides its form and its check.</summary>
 public enum ExtensionKind
 {
-    /// <summary>A whole number of minutes, not below zero (E1–E4, decision 28).</summary>
+    /// <summary>A whole number of minutes, not below zero (E1–E4 of decision 28, no longer kept since decision 120).</summary>
     Minutes,
 
     /// <summary>A short text, such as a city or a batch label.</summary>
@@ -25,7 +25,7 @@ public enum ExtensionKind
     Histogram,
 }
 
-/// <summary>The kind of each extension, by its property; E1–E4 are minutes.</summary>
+/// <summary>The kind of each extension, by its property.</summary>
 public static class ExtensionKinds
 {
     private static readonly Dictionary<string, ExtensionKind> Kinds = Build();
