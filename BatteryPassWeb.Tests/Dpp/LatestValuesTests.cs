@@ -95,6 +95,17 @@ public sealed class LatestValuesTests(MongoFixture mongo)
     }
 
     [Fact]
+    public void ACycleTile_ShouldSayNothingOfSevenDays_AfterAGapInTheReadings()
+    {
+        var latest = new[] { Shown(Number(83), Monday, new ValueLine("Charging cycles", "1,210")) };
+        var charging = Property(AttributeCatalog.ChargingCycles);
+        var history = new[] { Entry(charging, JsonValue.Create(1210), Monday), Entry(charging, JsonValue.Create(1100), Monday.AddDays(-30)) };
+
+        Assert.Null(LatestValues.Cards(latest, LatestValues.Rows(history, Words)).Single().Change); // 30 days back: not "in the last 7 days"
+        Assert.Equal("+110 in the last 7 days", LatestValues.Cards(latest, LatestValues.Rows([history[0], Entry(charging, JsonValue.Create(1100), Monday.AddDays(-8))], Words)).Single().Change);
+    }
+
+    [Fact]
     public void ACycleTile_ShouldNotCompareItsOwnCountWithTheCombinedOne()
     {
         var latest = new[] { Shown(Number(83), Monday, new ValueLine("Charging cycles", "13"), new ValueLine("Discharging cycles", "12")) };
@@ -267,9 +278,11 @@ public sealed class LatestValuesTests(MongoFixture mongo)
     [Fact]
     public void TheLinkUnderTheList_ShouldShowAllFirst_ThenTwentyMore()
     {
-        Assert.Equal("Show all 28 readings", LatestValues.MoreWords(5, 28));
-        Assert.Equal("Show 3 more", LatestValues.MoreWords(25, 28));
-        Assert.Equal("Show 20 more", LatestValues.MoreWords(25, 300));
+        Assert.Equal(("Show all 29 readings", 29), (LatestValues.MoreWords(5, 29), LatestValues.NextShown(5, 29))); // really all
+        Assert.True(LatestValues.Shown("29") >= 29);
+        Assert.Equal(("Show all 200 readings", 200), (LatestValues.MoreWords(5, 200), LatestValues.NextShown(5, 200)));
+        Assert.Equal(("Show 20 more", 25), (LatestValues.MoreWords(5, 201), LatestValues.NextShown(5, 201))); // too many at once
+        Assert.Equal(("Show 3 more", 45), (LatestValues.MoreWords(25, 28), LatestValues.NextShown(25, 28)));
     }
 
     [Fact]

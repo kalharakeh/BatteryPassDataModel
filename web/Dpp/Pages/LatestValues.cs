@@ -138,13 +138,16 @@ public static class LatestValues
 
     /// <summary>
     /// How much a cycle count grew in the 7 days up to its newest reading: against the newest reading at least 7 days
-    /// older. Null without one, or when one of the two is the combined count and the other isn't.
+    /// older, if it is at most 8 days older (after a gap in the readings the words would not be true). Null without
+    /// one, or when one of the two is the combined count and the other isn't.
     /// </summary>
     private static string? Growth(IReadOnlyList<LiveHistoryEntry> readings)
     {
         var newest = readings[0];
         var before = readings.FirstOrDefault(entry => entry.MeasuredAtUtc <= newest.MeasuredAtUtc - Week);
-        return before is not null && Difference(newest, before) is { } difference ? $"{Signed(difference)} in the last 7 days" : null;
+        return before is not null && before.MeasuredAtUtc >= newest.MeasuredAtUtc - Week - TimeSpan.FromDays(1) && Difference(newest, before) is { } difference
+            ? $"{Signed(difference)} in the last 7 days"
+            : null;
     }
 
     private static decimal? Difference(LiveHistoryEntry newer, LiveHistoryEntry older) =>
@@ -241,17 +244,27 @@ public static class LatestValues
     }
 
     /// <summary>
-    /// How many rows to show for a page's "readings" value: 5 at first, then 25, 45, … (the first "Show all N readings"
-    /// and then 20 more at a time), at most 10,000.
+    /// How many rows to show for a page's "readings" value: 5 at first, then 25, 45, … (enough for "Show all N
+    /// readings", which asks for N, and for each "Show 20 more"), at most 10,000.
     /// </summary>
     public static int Shown(string? requested) =>
         int.TryParse(requested, NumberStyles.Integer, CultureInfo.InvariantCulture, out var count) && count > First
             ? Math.Min(First + (((count - First + Page - 1) / Page) * Page), 10_000)
             : First;
 
-    /// <summary>The link under the list: "Show all 28 readings" from the first 5, then "Show 20 more" (or fewer at the end).</summary>
+    /// <summary>Up to how many readings "Show all N readings" shows at once; with more, the list grows by 20.</summary>
+    public const int AllAtOnce = 200;
+
+    /// <summary>
+    /// The link under the list: "Show all 29 readings" from the first 5 when there are up to 200 (and it shows them
+    /// all); otherwise, and after that, "Show 20 more" (or fewer at the end).
+    /// </summary>
     public static string MoreWords(int shown, int total) =>
-        shown <= First ? $"Show all {total} readings" : $"Show {Math.Min(Page, total - shown)} more";
+        shown <= First && total <= AllAtOnce ? $"Show all {total} readings" : $"Show {Math.Min(Page, total - shown)} more";
+
+    /// <summary>The "readings" value the link asks for: all of them (see <see cref="MoreWords"/>), else 20 more.</summary>
+    public static int NextShown(int shown, int total) =>
+        shown <= First && total <= AllAtOnce ? total : shown + Page;
 
     /// <summary>
     /// The two histograms (E21, E22, or #87 showing E21) as short column charts, temperature first; none for a value whose

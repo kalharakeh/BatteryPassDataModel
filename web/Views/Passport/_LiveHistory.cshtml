@@ -23,7 +23,7 @@
     var more = Microsoft.AspNetCore.Http.QueryString.Create(Context.Request.Query
         .Where(pair => pair.Key != "readings")
         .SelectMany(pair => pair.Value.Select(value => new KeyValuePair<string, string?>(pair.Key, value)))
-        .Append(new KeyValuePair<string, string?>("readings", (shown + LatestValues.Page).ToString(CultureInfo.InvariantCulture))));
+        .Append(new KeyValuePair<string, string?>("readings", LatestValues.NextShown(shown, rows.Count).ToString(CultureInfo.InvariantCulture))));
 
     // A value's short date with the ⓘ: when and how it came in, never who (decision 130).
     void Origin(ValueOrigin origin, string date)
