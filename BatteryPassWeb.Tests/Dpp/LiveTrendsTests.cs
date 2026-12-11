@@ -36,12 +36,12 @@ public sealed class LiveTrendsTests(MongoFixture mongo)
         Assert.Equal(["State of charge", "Full cycles", "Time in extreme heat", "Capacity fade"], tiles.Select(tile => tile.Title)); // E1 in place of a typed temperature (T87)
         Assert.Equal("61 %", charge.Shown);
         Assert.Equal([40m, 55m, 61m], charge.Points.Select(point => point.Value)); // the reading of 200 hours ago is older than 7 days
-        Assert.Equal("From 40 to 61 over the last 7 days", charge.TrendWords);
+        Assert.Equal("From 40 to 61 over 22–29 Oct 2026", charge.TrendWords); // the week's real dates (ET item 9)
         Assert.StartsWith("0,", charge.Line(140, 36), StringComparison.Ordinal);
         Assert.Equal("Re-stated at each status change", fade.Note);
         Assert.NotNull(fade.Value); // the model's value until the battery re-states it
         Assert.Null(fade.Line(140, 36));
-        Assert.Equal("No change in the last 7 days", fade.TrendWords);
+        Assert.Equal("No change in 22–29 Oct 2026", fade.TrendWords);
     }
 
     [Fact]
