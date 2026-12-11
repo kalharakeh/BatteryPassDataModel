@@ -62,10 +62,14 @@ public sealed class LatestWeekTests(MongoFixture mongo)
         var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
         var api = BatteryApiTests.Api(rig);
         var now = rig.Clock.GetUtcNow().UtcDateTime;
+        // Its stored reading is older than the ones it sends, so they are saved, not kept in the history only (471cce7).
+        await rig.Context.Database!.GetCollection<MongoDB.Bson.BsonDocument>(DppStore.Packs).UpdateOneAsync(
+            MongoDB.Driver.Builders<MongoDB.Bson.BsonDocument>.Filter.Eq("_id", rig.PackId),
+            MongoDB.Driver.Builders<MongoDB.Bson.BsonDocument>.Update.Set("Values.stateOfChargeSoC.GeneratedAtUtc", now.AddDays(-30)));
         foreach (var (daysAgo, level) in new[] { (12, 30), (11, 45), (10, 61) })
         {
             var pack = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!;
-            Assert.True((await api.WriteLiveValuesAsync(PublicationTesting.Team, pack, new Dictionary<string, JsonNode?>(StringComparer.Ordinal) { ["stateOfChargeSoC"] = level }, now.AddDays(-daysAgo), preview: false)).Saved);
+            Assert.True((await api.WriteLiveValuesAsync(PublicationTesting.Team, pack, new Dictionary<string, JsonNode?>(StringComparer.Ordinal) { ["stateOfChargeSoC"] = level }, now.AddDays(-daysAgo), preview: false)).Keys.All(key => key.Outcome is BatteryPassWeb.Dpp.Editing.KeyOutcome.Saved or BatteryPassWeb.Dpp.Editing.KeyOutcome.HistoryOnly)); // older than the seed's value: history only (471cce7)
         }
 
         // The battery stopped reporting 10 days ago: every live value it holds was last measured then.
@@ -93,7 +97,7 @@ public sealed class LatestWeekTests(MongoFixture mongo)
         foreach (var hoursAgo in new[] { 300, 260, 240 })
         {
             var pack = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!;
-            Assert.True((await api.WriteLiveValuesAsync(PublicationTesting.Team, pack, new Dictionary<string, JsonNode?>(StringComparer.Ordinal) { ["stateOfChargeSoC"] = 50 }, now.AddHours(-hoursAgo), preview: false)).Saved);
+            Assert.True((await api.WriteLiveValuesAsync(PublicationTesting.Team, pack, new Dictionary<string, JsonNode?>(StringComparer.Ordinal) { ["stateOfChargeSoC"] = 50 }, now.AddHours(-hoursAgo), preview: false)).Keys.All(key => key.Outcome is BatteryPassWeb.Dpp.Editing.KeyOutcome.Saved or BatteryPassWeb.Dpp.Editing.KeyOutcome.HistoryOnly)); // older than the seed's value: history only (471cce7)
         }
 
         var last = now.AddHours(-240);
