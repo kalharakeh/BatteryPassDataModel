@@ -28,7 +28,7 @@ public sealed class PublicationChecks(OfficialSchemas schemas)
             blocking.Add(PassportNeeds.QuestionsNotAnswered);
         }
 
-        foreach (var attribute in AttributeCatalog.All.Where(a => Find(passport, a) is null))
+        foreach (var attribute in AttributeCatalog.All.Where(a => Find(passport, a) is null && !CountedApart(passport, a)))
         {
             // The one rule (PassportNeeds): a value needed now blocks, one needed only after Feb 2027 warns.
             switch (PassportNeeds.NeedOf(attribute, answers))
@@ -70,6 +70,11 @@ public sealed class PublicationChecks(OfficialSchemas schemas)
 
         return new PublicationReport(blocking.Distinct().ToArray(), warnings);
     }
+
+    /// <summary>#83 when the battery counts its charging or discharging cycles apart (E23, E24; decision 123): not missing.</summary>
+    private static bool CountedApart(JsonObject passport, AttributeDefinition attribute) =>
+        attribute.Property == AttributeCatalog.FullCycles
+        && AttributeCatalog.CycleValues.Any(count => Find(passport, count) is not null);
 
     /// <summary>"properties" and "items" errors only say that something inside failed; that error is reported itself.</summary>
     private static bool IsSummary(SchemaIssue issue) =>

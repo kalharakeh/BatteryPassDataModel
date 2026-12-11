@@ -268,14 +268,15 @@ public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, Dp
         .ToArray();
 
     /// <summary>
-    /// The live values (#63, #83): the battery system feeds them, and the team types them too, for example the
+    /// The live values (#63, E23, E24): the battery system feeds them, and the team types them too, for example the
     /// end-of-line values a draft needs before publication (design 7.1). They change in place, without a new version. #87
     /// isn't among them: the pages show the temperature histogram E21 there (decision 120). Nor are the histograms E21 and E22: nobody types 24
-    /// numbers, they come with the battery system's export (package HI).
+    /// numbers, they come with the battery system's export (package HI). Nor is #83, the combined count: the form takes the
+    /// charging and the discharging cycles (E23, E24; decision 123), which #83 shows; feeds, calls and files still send #83.
     /// </summary>
     public static IReadOnlyList<AttributeDefinition> LiveAttributes { get; } = AttributeCatalog.All
         .Where(attribute => attribute.Change == ChangeRule.Live && attribute.Editors.HasFlag(AttributeEditors.BatterySystemFeed))
-        .Where(attribute => !Histograms.IsHistogram(attribute.Property))
+        .Where(attribute => !Histograms.IsHistogram(attribute.Property) && attribute.Property != AttributeCatalog.FullCycles)
         .ToArray();
 
     // #6 and #92 are the app's, #22 changes only through the status change (step 4), the live values have their own form.

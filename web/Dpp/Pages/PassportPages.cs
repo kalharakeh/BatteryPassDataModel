@@ -477,6 +477,22 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
                 continue;
             }
 
+            // #83 shows the charging and the discharging cycles on two lines (decision 123): E23 and E24 aren't listed again.
+            if (AttributeCatalog.CycleValues.Contains(attribute))
+            {
+                continue;
+            }
+
+            if (attribute.Property == AttributeCatalog.FullCycles)
+            {
+                if (CycleLines(passport, sources, detail) is { } cycles)
+                {
+                    shown.Add(cycles);
+                }
+
+                continue;
+            }
+
             var value = Find(passport, attribute);
             var lines = EuHeaderLines(attribute, value) ?? ValueWords.Lines(forms.For(attribute), value);
             if (lines.Count == 0)
@@ -491,6 +507,38 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
         }
 
         return shown;
+    }
+
+    /// <summary>
+    /// #83 on two lines (decision 123): "Charging cycles" from E23 and "Discharging cycles" from E24, each falling back
+    /// on #83's combined count when the battery hasn't sent it (an export or file with only the combined count, or a
+    /// value stored before). Dated by the first count shown that is the battery's own (E23, then E24), else by #83.
+    /// Null when the battery has none of the three.
+    /// </summary>
+    private ShownValue? CycleLines(JsonObject passport, PassportSources sources, bool detail)
+    {
+        var full = AttributeCatalog.ByNumber(83);
+        var fullValue = Find(passport, full);
+        var lines = new List<ValueLine>();
+        AttributeDefinition? dating = null;
+        foreach (var count in AttributeCatalog.CycleValues)
+        {
+            var own = Find(passport, count);
+            var (attribute, value) = own is not null ? (count, own) : (full, fullValue);
+            if (ValueWords.Lines(forms.For(attribute), value) is [{ } line, ..])
+            {
+                lines.Add(new ValueLine(count.Name, line.Text));
+                dating ??= own is not null ? count : null;
+            }
+        }
+
+        if (lines.Count == 0)
+        {
+            return null;
+        }
+
+        dating ??= full;
+        return new ShownValue(full, lines, detail ? Origin(dating, sources, Find(passport, dating)) : null);
     }
 
     /// <summary>

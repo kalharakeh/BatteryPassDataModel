@@ -21,7 +21,7 @@ public static class EuFields
 {
     public const string ContentSpecificationIds = "contentSpecificationIds";
 
-    private const int City = 1005, Region = 1006, Country = 1007, BatchLabel = 1008, Symbols = 1009, IdleTest = 1010, TemperatureHistogram = 1021, ChargeHistogram = 1022;
+    private const int City = 1005, Region = 1006, Country = 1007, BatchLabel = 1008, Symbols = 1009, IdleTest = 1010, TemperatureHistogram = 1021, ChargeHistogram = 1022, ChargingCycles = 1023, DischargingCycles = 1024;
 
     private static readonly EuViewName Pub = EuViewName.Pub, Res1 = EuViewName.Res1, Res2 = EuViewName.Res2, Res3 = EuViewName.Res3;
 
@@ -84,8 +84,8 @@ public static class EuFields
         // RES3 (res3-batteries.schema.json and res3-ind.schema.json).
         new("roundTripEnergyEfficiencyFade", Res3, false, [74], "Energy round trip efficiency fade", s => Fixed(s, 74, "percentageValue", "percent")),
         new("batteryStatus", Res3, true, [22], "Battery status", s => Code(s, 22, Text(s.Value(22), "batteryStatusValues"), EuFormat.BatteryStatuses, EuFormat.BatteryStatusBase)),
-        new("numberOfChargingCycles", Res3, false, [83], "Charging cycles", Cycles),
-        new("numberOfDischargingCycles", Res3, false, [83], "Discharging cycles", Cycles),
+        new("numberOfChargingCycles", Res3, false, [ChargingCycles, 83], "Charging cycles", s => Cycles(s, ChargingCycles)),
+        new("numberOfDischargingCycles", Res3, false, [DischargingCycles, 83], "Discharging cycles", s => Cycles(s, DischargingCycles)),
         new("negativeEvents", Res3, false, [92], "Accidents", NegativeEvents),
         new("environmentalConditionHistogramSet", Res3, false, [TemperatureHistogram], "Time at each temperature", TemperatureHistogramSet),
         new("stateOfChargeHistogram", Res3, false, [ChargeHistogram], "Time at each state of charge", s => Histogram(s, ChargeHistogram, Histograms.StateOfCharge) is { } histogram ? new JsonArray(histogram) : null),
@@ -550,9 +550,15 @@ public static class EuFields
         return stored is null ? null : LanguageText(s, 43, stored) ?? (s.Notes.Count > 0 ? null : Lacking(s, $"{EuSource.Named(43)} lists nothing"));
     }
 
-    /// <summary>G33: the app counts full cycles (#83); until the export team defines charging and discharging cycles (decision 63), both are that count.</summary>
-    private static JsonNode? Cycles(EuSource s) =>
-        s.Value(83) is { } stored && WholeNumber(s, 83, stored, minimum: 0) is { } count ? new JsonArray(count) : null;
+    /// <summary>
+    /// Decision 123: each field from its own count (E23, E24); a battery that only has the combined count (#83, G33)
+    /// sends that number in both.
+    /// </summary>
+    private static JsonNode? Cycles(EuSource s, int own)
+    {
+        var number = s.Value(own) is not null ? own : 83;
+        return s.Value(number) is { } stored && WholeNumber(s, number, stored, minimum: 0) is { } count ? new JsonArray(count) : null;
+    }
 
     /// <summary>G33: #92 is a link to the battery's accident reports; the EU wants a text, so the text names the page.</summary>
     private static JsonNode? NegativeEvents(EuSource s)

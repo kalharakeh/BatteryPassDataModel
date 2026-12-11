@@ -3,8 +3,8 @@ namespace BatteryPassWeb.Dpp.Catalog;
 /// <summary>What a value added beyond the V3 file and the v2.0.1 schema is, which decides its form and its check.</summary>
 public enum ExtensionKind
 {
-    /// <summary>A whole number of minutes, not below zero (E1–E4 of decision 28, no longer kept since decision 120).</summary>
-    Minutes,
+    /// <summary>A whole count, not below zero: the charging and discharging cycles (E23, E24; decision 123).</summary>
+    WholeCount,
 
     /// <summary>A short text, such as a city or a batch label.</summary>
     Text,
@@ -40,6 +40,8 @@ public static class ExtensionKinds
             [AttributeCatalog.BatchNumber] = ExtensionKind.Text,
             [AttributeCatalog.NotInUseTemperatureRangeTest] = ExtensionKind.LanguageText,
             [AttributeCatalog.ChemicalSymbol] = ExtensionKind.Codes,
+            [AttributeCatalog.ChargingCycles] = ExtensionKind.WholeCount,
+            [AttributeCatalog.DischargingCycles] = ExtensionKind.WholeCount,
         };
         foreach (var histogram in Histograms.All)
         {
@@ -58,6 +60,6 @@ public static class ExtensionKinds
     public static ExtensionKind? Of(AttributeDefinition attribute)
     {
         ArgumentNullException.ThrowIfNull(attribute);
-        return attribute.IsExtension ? Kinds.GetValueOrDefault(attribute.Property, ExtensionKind.Minutes) : null;
+        return attribute.IsExtension ? Kinds.GetValueOrDefault(attribute.Property, ExtensionKind.WholeCount) : null;
     }
 }

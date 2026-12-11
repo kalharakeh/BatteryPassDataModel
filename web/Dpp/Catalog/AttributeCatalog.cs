@@ -132,6 +132,15 @@ public static class AttributeCatalog
     /// <summary>Why a value sent for #87 is refused, whoever sends it.</summary>
     public const string TemperatureInformationRefusal = "#87 shows the battery system's temperature histogram (E21)";
 
+    /// <summary>E23: whole charging cycles, from the export's <c>equivalentChargeCycles</c> (decision 123); the EU's name.</summary>
+    public const string ChargingCycles = "numberOfChargingCycles";
+
+    /// <summary>E24: whole discharging cycles, from the export's <c>equivalentDischargeCycles</c> (decision 123); the EU's name.</summary>
+    public const string DischargingCycles = "numberOfDischargingCycles";
+
+    /// <summary>#83, the combined count (the export's <c>equivalentChargeAndDischargeCycles</c>): E23's and E24's fallback.</summary>
+    public const string FullCycles = "numberOfFullChargingAndDischargingCycles";
+
     public const string ManufacturingCity = "manufacturingCity";
     public const string ManufacturingRegion = "manufacturingRegion";
     public const string ManufacturingCountry = "manufacturingCountry";
@@ -189,8 +198,22 @@ public static class AttributeCatalog
         new(1022, "Time at each state of charge", Performance, Histograms.StateOfChargeProperty, L.Pack, A.Purchaser, G.None, Live, C.Live, Histograms.Unit, R.Conditional, false, "E22"),
     ];
 
-    /// <summary>The values added beyond the file: the EU's values (E5–E20), then the histograms (E21, E22). E1–E4 are no longer kept (decision 120).</summary>
-    public static IReadOnlyList<AttributeDefinition> Extensions { get; } = [.. EuValues, .. HistogramValues];
+    /// <summary>
+    /// Decision 123 (package ET): the charging and the discharging cycles, each counted on its own by the battery system
+    /// (whole cycles), which #83 shows on two lines and the EU view sends to its two fields. Live pack values with #83's
+    /// readers and editors. A battery that only has #83 (the combined count) shows that number on both lines.
+    /// </summary>
+    public static IReadOnlyList<AttributeDefinition> CycleValues { get; } =
+    [
+        new(1023, "Charging cycles", Performance, ChargingCycles, L.Pack, A.Purchaser, G.None, Live, C.Live, null, R.Conditional, false, "E23"),
+        new(1024, "Discharging cycles", Performance, DischargingCycles, L.Pack, A.Purchaser, G.None, Live, C.Live, null, R.Conditional, false, "E24"),
+    ];
+
+    /// <summary>
+    /// The values added beyond the file: the EU's values (E5–E20), the histograms (E21, E22), then the two cycle counts
+    /// (E23, E24). E1–E4 are no longer kept (decision 120).
+    /// </summary>
+    public static IReadOnlyList<AttributeDefinition> Extensions { get; } = [.. EuValues, .. HistogramValues, .. CycleValues];
 
     /// <summary>Every attribute the app keeps: the file's, then the extensions.</summary>
     public static IReadOnlyList<AttributeDefinition> All { get; } = [.. FileAttributes, .. Extensions];

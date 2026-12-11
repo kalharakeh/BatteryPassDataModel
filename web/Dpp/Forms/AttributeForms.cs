@@ -147,8 +147,8 @@ public sealed class AttributeForms
         var required = attribute.Requirement != Requirement.Conditional;
         return kind switch
         {
-            // A whole number of minutes, shown as "minutes" (the catalogue's unit is "min").
-            ExtensionKind.Minutes => new FormInput(string.Empty, attribute.Name, InputKind.Integer, false, [], "minutes"),
+            // A whole count (the charging and discharging cycles, decision 123), as #83 is typed.
+            ExtensionKind.WholeCount => new FormInput(string.Empty, attribute.Name, InputKind.Integer, false, []),
             // E21, E22 (package HI): read from the battery system's export, never typed; the pages draw it (ValueWords, LiveTrends).
             ExtensionKind.Histogram => new FormInput(string.Empty, attribute.Name, InputKind.Lines, false, [], "s", Hint: "Seconds in each band, from the battery system's export."),
             ExtensionKind.Country => new FormInput(string.Empty, attribute.Name, InputKind.Select, required, Countries.Codes, OptionWords: Countries.Names),

@@ -74,7 +74,7 @@ public sealed class AttributeCatalogTests
     {
         var fed = AttributeCatalog.All.Where(a => a.Editors.HasFlag(AttributeEditors.BatterySystemFeed)).Select(a => a.Label);
 
-        Assert.Equal(["#63", "#83", "E21", "E22"], fed); // E21, E22 from the export (HI); E1–E4 no longer kept (decision 120)
+        Assert.Equal(["#63", "#83", "E21", "E22", "E23", "E24"], fed); // E21, E22 from the export (HI); E23, E24 (decision 123); E1–E4 no longer kept (decision 120)
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public sealed class AttributeCatalogTests
     {
         var live = AttributeCatalog.All.Where(a => a.Change == ChangeRule.Live).Select(a => a.Label);
 
-        Assert.Equal(["#63", "#83", "#87", "#92", "E21", "E22"], live); // E21, E22: package HI; E1–E4 no longer kept (decision 120)
+        Assert.Equal(["#63", "#83", "#87", "#92", "E21", "E22", "E23", "E24"], live); // E21, E22: package HI; E23, E24: decision 123; E1–E4 no longer kept (decision 120)
     }
 
     [Theory]

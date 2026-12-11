@@ -92,10 +92,19 @@ public sealed partial class BmsExportFormat : IUploadAdapter
             }
         }
 
-        // #83: whole cycles completed.
-        if (Raw(exportValues, "equivalentChargeAndDischargeCycles") is { } cycles)
+        // #83: whole cycles completed; E23 and E24 (decision 123): the charging and the discharging cycles, each whole.
+        // #83 stays the export's combined count, which the pages and the EU view fall back on when a count is missing.
+        foreach (var (exportName, property) in new[]
         {
-            values["numberOfFullChargingAndDischargingCycles"] = (int)Math.Floor(cycles);
+            ("equivalentChargeAndDischargeCycles", AttributeCatalog.FullCycles),
+            ("equivalentChargeCycles", AttributeCatalog.ChargingCycles),
+            ("equivalentDischargeCycles", AttributeCatalog.DischargingCycles),
+        })
+        {
+            if (Raw(exportValues, exportName) is { } cycles)
+            {
+                values[property] = (int)Math.Floor(cycles);
+            }
         }
 
         // The export's extreme-temperature times (timeSpentInExtreme…) are no longer read: E1–E4 aren't kept (decision 120).

@@ -752,9 +752,20 @@ public sealed class DemoDataService(
                 [Histograms.TemperatureProperty] = DemoHistogram(TemperatureWeights, point),
                 [Histograms.StateOfChargeProperty] = DemoHistogram(StateOfChargeWeights, point),
             };
+            // E23 and E24 (decision 123): the charging and discharging cycles apart, the charging count a cycle ahead half of
+            // the time; one battery keeps the combined count only, so the pages show their fallback.
+            if (demo.Serial != CombinedCyclesOnly)
+            {
+                values[AttributeCatalog.ChargingCycles] = cycles + ((point + 1) / 2);
+                values[AttributeCatalog.DischargingCycles] = cycles + (point / 2);
+            }
+
             await api.WriteLiveValuesAsync(team, pack, values, now.AddHours(-hoursAgo), preview: false, cancellationToken);
         }
     }
+
+    /// <summary>The demo battery whose history sends the combined cycle count (#83) only, as an older export does.</summary>
+    private const string CombinedCyclesOnly = "DEMO-C13M-0001";
 
     /// <summary>How the demo battery's time spreads over the 24 temperature bands (mostly 15 to 30 degrees C), in parts of 100.</summary>
     private static readonly int[] TemperatureWeights = [0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 5, 10, 18, 25, 20, 12, 6, 2, 0, 0, 0, 0, 0, 0];

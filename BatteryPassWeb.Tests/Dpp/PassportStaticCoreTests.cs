@@ -11,7 +11,7 @@ public sealed class PassportStaticCoreTests
     {
         var core = PassportStaticCore.Extract(SeedPassport());
 
-        Assert.Equal(["#2", "#4", "#63", "#83", "#87", "#92", "E21", "E22"], PassportStaticCore.NotSigned.Select(a => a.Label)); // E21, E22: package HI; E1–E4 no longer kept (decision 120)
+        Assert.Equal(["#2", "#4", "#63", "#83", "#87", "#92", "E21", "E22", "E23", "E24"], PassportStaticCore.NotSigned.Select(a => a.Label)); // E21, E22: package HI; E23, E24: decision 123; E1–E4 no longer kept (decision 120)
         Assert.All(PassportStaticCore.NotSigned, attribute => Assert.Null(Find(core, attribute)));
         Assert.All(
             AttributeCatalog.All.Except(PassportStaticCore.NotSigned),

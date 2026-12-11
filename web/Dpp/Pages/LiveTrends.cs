@@ -229,8 +229,8 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
                 var note = value.Origin is { } origin
                     ? $"{(origin.Measured ? "Measured" : "Entered")} {ValueWords.Time(origin.GeneratedAtUtc)} · {PassportPages.SourceWord(origin.Source)}"
                     : "When it was measured isn't known";
-                // An old typed temperature says so, as on the passport's tabs (package T87).
-                var shown = string.Join(", ", value.Lines.Select(line => line.Label == TemperatureInformation.OldReadingLabel ? $"{line.Label}: {line.Text}" : line.Text));
+                // An old typed temperature says so, as on the passport's tabs (package T87); so do #83's two counts (decision 123).
+                var shown = string.Join(", ", value.Lines.Select(line => line.Label is { } label && (label == TemperatureInformation.OldReadingLabel || value.Attribute.Property == AttributeCatalog.FullCycles) ? $"{label}: {line.Text}" : line.Text));
                 return week.TryGetValue(value.Attribute.Property, out var chart)
                     ? chart with { Value = null, Note = note, Latest = shown, Period = period, Older = older }
                     : new LiveTile(unit.Length == 0 ? name : $"{name} ({unit})", value.Attribute.Property, null, unit, note, [])

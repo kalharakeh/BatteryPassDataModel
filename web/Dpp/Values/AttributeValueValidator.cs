@@ -21,7 +21,7 @@ public sealed partial class AttributeValueValidator(OfficialSchemas schemas)
         {
             return kind switch
             {
-                ExtensionKind.Minutes => ExtensionIssues(value).ToArray(),
+                ExtensionKind.WholeCount => ExtensionIssues(value).ToArray(),
                 // E21, E22 (package HI): as many numbers as the assumed bands, none below zero.
                 ExtensionKind.Histogram => Histograms.Problem(Histograms.Of(attribute.Property)!, value) is { } problem ? [new SchemaIssue(string.Empty, problem)] : [],
                 _ => EuValueIssues(kind, value).ToArray(),
@@ -35,11 +35,11 @@ public sealed partial class AttributeValueValidator(OfficialSchemas schemas)
     /// <summary>An extension (decision 28) has no schema entry: it is a whole number of minutes, not below zero.</summary>
     private static IEnumerable<SchemaIssue> ExtensionIssues(JsonNode? value)
     {
-        if (value is not JsonValue number || number.GetValueKind() != JsonValueKind.Number || !long.TryParse(number.ToJsonString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds))
+        if (value is not JsonValue number || number.GetValueKind() != JsonValueKind.Number || !long.TryParse(number.ToJsonString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var count))
         {
-            yield return new SchemaIssue(string.Empty, "type: must be a whole number of minutes");
+            yield return new SchemaIssue(string.Empty, "type: must be a whole number");
         }
-        else if (seconds < 0)
+        else if (count < 0)
         {
             yield return new SchemaIssue(string.Empty, "minimum: must not be below 0");
         }

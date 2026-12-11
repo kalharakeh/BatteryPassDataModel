@@ -85,11 +85,15 @@ public sealed class PassportFilterTests
         Assert.All(AttributeCatalog.HistogramValues, histogram => Assert.Equal(sees, performance?.ContainsKey(histogram.Property) == true));
     }
 
-    /// <summary>The seed passport with the histograms added, so every attribute of the catalogue is present.</summary>
+    /// <summary>The seed passport with the histograms and the two cycle counts added, so every attribute of the catalogue is present.</summary>
     private static JsonObject FullPassport()
     {
         var seed = DppTestSeed.Load();
         HistogramsTests.WithStoredHistograms(seed.Sources); // E21, E22 (package HI)
+        foreach (var count in AttributeCatalog.CycleValues)
+        {
+            seed.Sources.Pack.Values[count.Property] = DppStoreTesting.Value(JsonValue.Create(400)); // E23, E24 (decision 123)
+        }
 
         return PassportAssembler.Assemble(seed.Sources, seed.Header);
     }

@@ -154,6 +154,8 @@ public sealed class CanonicalFormTests
                 "batteryPassportData.performanceAndDurability.informationOnAccidents",
                 "batteryPassportData.performanceAndDurability.temperatureHistogram",
                 "batteryPassportData.performanceAndDurability.stateOfChargeHistogram",
+                "batteryPassportData.performanceAndDurability.numberOfChargingCycles",
+                "batteryPassportData.performanceAndDurability.numberOfDischargingCycles",
             ],
             PassportStaticCore.NotSigned.Select(attribute => attribute.Path));
 

@@ -19,7 +19,7 @@ public sealed class BatteryPagesTests(MongoFixture mongo)
     public void ABattery_ShouldTypeItsOwnValuesAndItsLiveValuesInTwoForms()
     {
         Assert.Equal([11, 13, 17, 19], RecordEditor.AttributesOf(TargetKind.Pack).Select(attribute => attribute.Number));
-        Assert.Equal(["#63", "#83"], RecordEditor.LiveAttributes.Select(attribute => attribute.Label)); // E1–E4 no longer kept (decision 120)
+        Assert.Equal(["#63", "E23", "E24"], RecordEditor.LiveAttributes.Select(attribute => attribute.Label)); // E1–E4 no longer kept (decision 120); the two counts in place of #83 (decision 123)
         Assert.Equal([13], BatteryPages.ValueAttributes(published: true).Select(attribute => attribute.Number));
         Assert.Equal([11, 13, 17, 19], BatteryPages.ValueAttributes(published: false).Select(attribute => attribute.Number));
     }
@@ -175,14 +175,14 @@ public sealed class BatteryPagesTests(MongoFixture mongo)
         await rig.Pipeline.SaveAsync(
             ChangeSender.Feed("bms@example.com", BatteryTesting.North),
             new ChangeSet(TargetKind.Pack, rig.PackId, new Dictionary<string, JsonNode?> { ["stateOfChargeSoC"] = 61 }, "feed"));
-        form[BatteryTesting.Field("numberOfFullChargingAndDischargingCycles")] = "1019";
+        form[BatteryTesting.Field("numberOfChargingCycles")] = "1019";
 
         var (_, save) = (await pages.SaveAsync(Who, rig.PackId, liveValues: true, PageTesting.Field(form), stamp, null, confirmed: false))!.Value;
 
         Assert.Equal(1, save.SavedCount);
         var values = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values;
         Assert.Equal(61, values["stateOfChargeSoC"].Value["percentageValue"]!.GetValue<int>());
-        Assert.Equal(1019, values["numberOfFullChargingAndDischargingCycles"].Value.GetValue<int>());
+        Assert.Equal(1019, values["numberOfChargingCycles"].Value.GetValue<int>());
     }
 
     [Fact]
