@@ -74,6 +74,9 @@ public sealed class BatteryApi(
 {
     private readonly DemoBoundary demo = new(store, clusters);
 
+    /// <summary>Decision 127: whether the software versions are shown; hidden, the answers leave softwareVersion out.</summary>
+    public SoftwareVersionsSwitch SoftwareVersions => creation.SoftwareVersions;
+
     /// <summary>The source stored with values a battery system sends through the API ("battery system" on the pages).</summary>
     public const string FeedSource = "feed";
 
@@ -353,7 +356,9 @@ public sealed class BatteryApi(
     /// </summary>
     private async Task<(string? Id, string? Problem)> SoftwareVersionIdAsync(ChangeSender sender, string batchId, string? number, CancellationToken cancellationToken)
     {
-        if (await store.GetAsync<ProductionBatch>(batchId, cancellationToken) is not { } batch
+        // Decision 127: with the versions hidden, softwareVersion is never asked for nor refused; the battery gets its model's.
+        if (creation.SoftwareVersions.IsOff
+            || await store.GetAsync<ProductionBatch>(batchId, cancellationToken) is not { } batch
             || await store.GetAsync<BatteryModel>(batch.ModelId, cancellationToken) is not { } model
             || (sender.DemoOnly && !(batch.IsDemo && model.IsDemo)))
         {

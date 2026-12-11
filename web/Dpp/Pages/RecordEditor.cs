@@ -199,8 +199,31 @@ public sealed record EditorSection(string Id, string Title, string Note, IReadOn
 /// grouped by schema section, reads what was typed, keeps only the values that changed, asks before a change publishes
 /// new versions, and saves through the save pipeline.
 /// </summary>
-public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, DppStore store, DocumentStore documents, PublicationService? publication = null, DppLinks? links = null)
+public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, DppStore store, DocumentStore documents, PublicationService? publication = null, DppLinks? links = null, SoftwareVersionsSwitch? softwareVersions = null, TimeProvider? clock = null)
 {
+    /// <summary>
+    /// Decision 127: whether the software versions are shown. Off, a model's editor has its Performance and durability
+    /// section again, which edits the values of the model's one version behind the scenes. Without the setting (tests
+    /// that build the services themselves) it is on, as SV1 built it; the app reads the setting, off when missing.
+    /// </summary>
+    public SoftwareVersionsSwitch SoftwareVersions => softwareVersions ?? SoftwareVersionsSwitch.On;
+
+    /// <summary>
+    /// The attributes a record's editor shows: <see cref="AttributesOf"/>, and for a model while the software versions
+    /// are hidden its version's Performance and durability values too, in catalogue order (decision 127).
+    /// </summary>
+    public IReadOnlyList<AttributeDefinition> EditedAttributes(TargetKind kind) =>
+        kind == TargetKind.Model && SoftwareVersions.IsOff ? ModelWithVersionAttributes : AttributesOf(kind);
+
+    /// <summary>A model's own attributes and its software version's, in catalogue order.</summary>
+    public static IReadOnlyList<AttributeDefinition> ModelWithVersionAttributes { get; } = AttributeCatalog.All
+        .Where(attribute => attribute.Storage is StorageLocation.Model or StorageLocation.Version or StorageLocation.VersionWithPackOverride)
+        .ToArray();
+
+    /// <summary>True for a value that a model's software version holds (package SV1).</summary>
+    public static bool IsVersionProperty(string property) =>
+        AttributeCatalog.FindByProperty(property)?.Storage is StorageLocation.Version or StorageLocation.VersionWithPackOverride;
+
     /// <summary>The title and intro line of each schema section.</summary>
     private static readonly Dictionary<string, (string Title, string Note)> SectionTexts = new(StringComparer.Ordinal)
     {
@@ -518,6 +541,11 @@ public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, Dp
     public async Task<EditorSave> SaveAsync(ChangeSender sender, TargetKind kind, string id, EditorPost post, bool confirmed, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(post);
+        if (kind == TargetKind.Model && SoftwareVersions.IsOff && Touches(post, IsVersionProperty))
+        {
+            return await SaveModelWithVersionAsync(sender, id, post, confirmed, cancellationToken);
+        }
+
         var conflicts = post.Conflicts.Select(key => new KeyResult(key, KeyOutcome.Rejected, ConflictMessage)).ToArray();
         if (post.Changed.Count == 0 && post.Removals.Count == 0)
         {
@@ -561,6 +589,104 @@ public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, Dp
 
         AffectedPassport[] Having(PublishOutcome kind) =>
             reached.Where(passport => outcomes.Any(item => item.Outcome.PackId == passport.PackId && item.Outcome.Outcome == kind)).ToArray();
+    }
+
+    private static bool Touches(EditorPost post, Func<string, bool> which) =>
+        post.Changed.Keys.Any(which) || post.Removals.Any(which) || post.Conflicts.Any(which);
+
+    /// <summary>The part of a post about these values; what was typed stays whole, for showing the page again.</summary>
+    private static EditorPost Part(EditorPost post, Func<string, bool> which) => post with
+    {
+        Changed = post.Changed.Where(entry => which(entry.Key)).ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.Ordinal),
+        Removals = post.Removals.Where(which).ToHashSet(StringComparer.Ordinal),
+        Conflicts = post.Conflicts.Where(which).ToHashSet(StringComparer.Ordinal),
+    };
+
+    /// <summary>
+    /// Decision 127: a model's editor while the software versions are hidden. Its own values go to the model, its
+    /// Performance and durability values to its one software version (made now if it has none). Both parts are judged
+    /// before either is stored, one confirmation covers the passports either reaches, and each battery gets one new
+    /// version for the two saves.
+    /// </summary>
+    private async Task<EditorSave> SaveModelWithVersionAsync(ChangeSender sender, string modelId, EditorPost post, bool confirmed, CancellationToken cancellationToken)
+    {
+        if (await store.GetAsync<BatteryModel>(modelId, cancellationToken) is not { } model)
+        {
+            return new EditorSave(EditorOutcome.NotFound, [], []);
+        }
+
+        var version = await ModelSoftwareVersion.EnsureAsync(store, forms, model, sender.Who, (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime, cancellationToken);
+        var parts = new[] { (Kind: TargetKind.Model, Id: model.Id, Post: Part(post, key => !IsVersionProperty(key))), (Kind: TargetKind.Version, Id: version.Id, Post: Part(post, IsVersionProperty)) }
+            .Where(part => part.Post.Changed.Count > 0 || part.Post.Removals.Count > 0)
+            .ToArray();
+        var conflicts = post.Conflicts.Select(key => new KeyResult(key, KeyOutcome.Rejected, ConflictMessage)).ToArray();
+        if (parts.Length == 0)
+        {
+            return conflicts.Length > 0 ? new EditorSave(EditorOutcome.Refused, conflicts, []) : new EditorSave(EditorOutcome.NothingChanged, [], []);
+        }
+
+        var changes = parts.Select(part => new ChangeSet(
+            part.Kind,
+            part.Id,
+            part.Post.Changed.ToDictionary(entry => entry.Key, entry => (JsonNode?)entry.Value.DeepClone(), StringComparer.Ordinal),
+            "form",
+            post.MeasuredAtUtc,
+            part.Post.Removals.ToArray())).ToArray();
+        var previews = new List<KeyResult>();
+        var publishesOnModel = false;
+        var publishesOnVersion = false;
+        foreach (var change in changes)
+        {
+            var preview = await pipeline.SaveAsync(sender, change, preview: true, cancellationToken);
+            if (!preview.Found)
+            {
+                return new EditorSave(EditorOutcome.NotFound, [], []);
+            }
+
+            previews.AddRange(preview.Keys);
+            var publishes = preview.Keys.Any(key => key.Outcome is KeyOutcome.Saved or KeyOutcome.Removed && AttributeCatalog.FindByProperty(key.Key)?.Change != ChangeRule.Live);
+            publishesOnModel |= publishes && change.Target == TargetKind.Model;
+            publishesOnVersion |= publishes && change.Target == TargetKind.Version;
+        }
+
+        // The version's batteries are among the model's: the model's list covers both.
+        var affected = publishesOnModel ? await AffectedAsync(TargetKind.Model, model.Id, cancellationToken)
+            : publishesOnVersion ? await AffectedAsync(TargetKind.Version, version.Id, cancellationToken)
+            : [];
+        if (affected.Count > 0 && !confirmed)
+        {
+            return new EditorSave(EditorOutcome.NeedsConfirmation, [.. previews, .. conflicts], affected);
+        }
+
+        // One new version per battery for the two saves; a load that holds the publications already keeps its own hold.
+        var keys = new List<KeyResult>();
+        var saved = false;
+        using (var hold = publication is { IsHolding: false } ? publication.HoldPublications() : null)
+        {
+            foreach (var change in changes)
+            {
+                var result = await pipeline.SaveAsync(sender, change, preview: false, cancellationToken);
+                keys.AddRange(result.Keys);
+                saved |= result.Saved;
+            }
+
+            if (hold is not null)
+            {
+                await publication!.PublishHeldAsync(hold, sender);
+            }
+        }
+
+        keys.AddRange(conflicts);
+        var outcomes = saved ? await OutcomesAsync(affected, cancellationToken) : [];
+        var outcome = keys.Any(key => key.Outcome == KeyOutcome.Rejected) ? EditorOutcome.Refused : EditorOutcome.Saved;
+        return new EditorSave(outcome, keys, Having(PublishOutcome.NewVersion))
+        {
+            KeptTheirVersion = Having(PublishOutcome.HeldBack),
+            Outcomes = outcomes,
+        };
+
+        AffectedPassport[] Having(PublishOutcome kind) =>
+            affected.Where(passport => outcomes.Any(item => item.Outcome.PackId == passport.PackId && item.Outcome.Outcome == kind)).ToArray();
     }
 
     /// <summary>

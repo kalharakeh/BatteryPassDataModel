@@ -124,6 +124,9 @@ public sealed record NewBatteryPage(
     /// <summary>The software version chosen (as typed after a refusal), or the chosen batch's model's only one.</summary>
     public string? SoftwareVersionId { get; init; }
 
+    /// <summary>False while the software versions are hidden (decision 127): the page has no picker.</summary>
+    public bool ShowsSoftwareVersions { get; init; } = true;
+
     /// <summary>The serial number format of each model that has one (decision 81): for a batch, the form offers only the serials that fit its model's.</summary>
     public IReadOnlyDictionary<string, string> ModelFormats { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -245,6 +248,9 @@ public sealed record BatteryPage(
 
     /// <summary>R06: a soft hint under the values when #13 says "None" or is empty; null otherwise. It blocks nothing.</summary>
     public string? ServiceProviderHint { get; init; }
+
+    /// <summary>False while the software versions are hidden (decision 127): no "Software version" fact.</summary>
+    public bool ShowsSoftwareVersion { get; init; } = true;
 
     /// <summary>Whether the battery's EU view passes the EU's checks, and what it lacks (decision 94, package R2); null when it can't be read.</summary>
     public BatteryPassWeb.Dpp.EuView.EuViewCheck? EuView { get; init; }
@@ -817,7 +823,8 @@ public sealed class BatteryPages(
             .ToArray();
         var operators = (await store.ListAsync<EconomicOperator>(cancellationToken)).OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToArray();
         // Package SV1: the versions of the models that have batches, newest first; the page offers the chosen batch's model's.
-        var softwareVersions = (await store.ListAsync<SoftwareVersion>(cancellationToken))
+        // Hidden (decision 127): no picker; the battery gets its model's version.
+        var softwareVersions = (editor.SoftwareVersions.IsOff ? [] : await store.ListAsync<SoftwareVersion>(cancellationToken))
             .Where(version => choices.Any(choice => choice.ModelId == version.ModelId))
             .OrderBy(version => models[version.ModelId].Name, StringComparer.OrdinalIgnoreCase)
             .ThenByDescending(version => version.CreatedAtUtc)
@@ -838,7 +845,9 @@ public sealed class BatteryPages(
             ModelFormats = models.Where(model => model.Value.SerialFormat is { Length: > 0 }).ToDictionary(model => model.Key, model => model.Value.SerialFormat!, StringComparer.Ordinal),
             PickedSerial = state?.Post.Texts.GetValueOrDefault("v.batterySerialNumber"),
             SoftwareVersions = softwareVersions,
-            SoftwareVersionId = softwareVersionId is { Length: > 0 } ? softwareVersionId
+            ShowsSoftwareVersions = editor.SoftwareVersions.IsOn,
+            SoftwareVersionId = editor.SoftwareVersions.IsOff ? null
+                : softwareVersionId is { Length: > 0 } ? softwareVersionId
                 : choices.FirstOrDefault(choice => choice.BatchId == batchId) is { } chosen && softwareVersions.Count(version => version.ModelId == chosen.ModelId) == 1
                     ? softwareVersions.Single(version => version.ModelId == chosen.ModelId).Id
                     : null,
@@ -882,14 +891,16 @@ public sealed class BatteryPages(
             return (Problem($"cluster {cluster} doesn't exist; choose a registered cluster or none"), post);
         }
 
-        // Package SV1: the page asks for the battery's software version; it is required.
-        if (string.IsNullOrWhiteSpace(softwareVersionId))
+        // Package SV1: the page asks for the battery's software version; it is required. Hidden (decision 127), the
+        // battery gets its model's version and nothing is asked.
+        var shown = editor.SoftwareVersions.IsOn;
+        if (shown && string.IsNullOrWhiteSpace(softwareVersionId))
         {
             return (Problem(ChooseSoftwareVersion), post);
         }
 
         var values = post.Changed.ToDictionary(entry => entry.Key, entry => (System.Text.Json.Nodes.JsonNode?)entry.Value.DeepClone(), StringComparer.Ordinal);
-        return (await creation.CreateAsync(ChangeSender.Team(who), new NewPack(batchId, operatorId, cluster, values, FromPool: pool is not null, SoftwareVersionId: softwareVersionId.Trim()), cancellationToken), post);
+        return (await creation.CreateAsync(ChangeSender.Team(who), new NewPack(batchId, operatorId, cluster, values, FromPool: pool is not null, SoftwareVersionId: shown ? softwareVersionId!.Trim() : null), cancellationToken), post);
 
         static PackCreationResult Problem(string problem) => new(null, [], problem);
     }
@@ -971,6 +982,7 @@ public sealed class BatteryPages(
                 ? new RegistryCardView($"{href}/registry", pack.Registry, Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))
                 : null,
             ServiceProviderHint = SaysNone(Text(pack, PackCreationService.ServiceProviderKey)) ? ServiceProviderHintWords : null,
+            ShowsSoftwareVersion = editor.SoftwareVersions.IsOn,
         };
     }
 
@@ -1217,7 +1229,7 @@ public sealed class BatteryPages(
         }
 
         var groups = missing
-            .GroupBy(Holder)
+            .GroupBy(attribute => Holder(attribute, editor.SoftwareVersions.IsOff))
             .OrderBy(group => group.Key)
             .Select(group => Group(group.Key, sources, group.OrderBy(attribute => attribute.Number).ToArray()) with
             {
@@ -1261,10 +1273,11 @@ public sealed class BatteryPages(
         Operator,
     }
 
-    private static Record Holder(AttributeDefinition attribute) => attribute.Storage switch
+    // Hidden (decision 127): a version's values are listed under the model, whose page edits them.
+    private static Record Holder(AttributeDefinition attribute, bool versionsHidden) => attribute.Storage switch
     {
         StorageLocation.Model => Record.Model,
-        StorageLocation.Version or StorageLocation.VersionWithPackOverride => Record.Version,
+        StorageLocation.Version or StorageLocation.VersionWithPackOverride => versionsHidden ? Record.Model : Record.Version,
         StorageLocation.Batch => Record.Batch,
         StorageLocation.Site => Record.Site,
         StorageLocation.Operator => Record.Operator,

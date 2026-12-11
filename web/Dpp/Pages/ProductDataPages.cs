@@ -147,6 +147,9 @@ public sealed record FamilyPage(
 
     /// <summary>The selected model's software versions, newest first, with how many batteries run each (package SV1).</summary>
     public IReadOnlyList<SoftwareVersionRow> SoftwareVersions { get; init; } = [];
+
+    /// <summary>False while the software versions are hidden (decision 127): no versions list, no "Add version".</summary>
+    public bool ShowsSoftwareVersions { get; init; } = true;
 }
 
 /// <summary>
@@ -236,8 +239,20 @@ public sealed partial class ProductDataPages(
         }
 
         var models = await store.ListModelsAsync(familyId, cancellationToken);
-        var total = RecordEditor.AttributesOf(TargetKind.Model).Count;
-        var chips = models.Select(model => new ModelChip(model, RecordEditor.CountFilled(TargetKind.Model, model.Values), total, RecordEditor.CountMissing(TargetKind.Model, model.Values, model.Answers()))).ToArray();
+        var hidden = editor.SoftwareVersions.IsOff;
+        var total = RecordEditor.AttributesOf(TargetKind.Model).Count + (hidden ? RecordEditor.AttributesOf(TargetKind.Version).Count : 0);
+        var chips = new List<ModelChip>();
+        foreach (var model in models)
+        {
+            // Decision 127: with the versions hidden a model's count includes its one version's Performance values.
+            var version = hidden ? await ModelSoftwareVersion.CurrentAsync(store, model.Id, cancellationToken) : null;
+            chips.Add(new ModelChip(
+                model,
+                RecordEditor.CountFilled(TargetKind.Model, model.Values) + (version is null ? 0 : RecordEditor.CountFilled(TargetKind.Version, version.Values)),
+                total,
+                RecordEditor.CountMissing(TargetKind.Model, model.Values, model.Answers()) + (hidden ? RecordEditor.CountMissing(TargetKind.Version, version?.Values ?? new Dictionary<string, AttributeValue>(), model.Answers()) : 0)));
+        }
+
         var selected = models.FirstOrDefault(model => model.Id == modelId) ?? models.FirstOrDefault();
         var sites = (await store.ListAsync<ManufacturingSite>(cancellationToken)).OrderBy(site => site.Name, StringComparer.OrdinalIgnoreCase).ToArray();
         var removal = new RemovalView($"/admin/families/{Uri.EscapeDataString(familyId)}/remove", await WhyNotRemovableAsync(RecordKind.Family, familyId, cancellationToken));
@@ -261,14 +276,15 @@ public sealed partial class ProductDataPages(
                 counts[batch.Id].Packs,
                 counts[batch.Id].Published))
             .ToArray();
-        var view = await EditorAsync(TargetKind.Model, selected.Id, selected.Name, selected.Values, $"/admin/models/{Uri.EscapeDataString(selected.Id)}", FamilyHref(familyId, selected.Id), state, cancellationToken, selected.Answers());
+        var view = await EditorAsync(TargetKind.Model, selected.Id, selected.Name, await ModelEditorValuesAsync(selected, cancellationToken), $"/admin/models/{Uri.EscapeDataString(selected.Id)}", FamilyHref(familyId, selected.Id), state, cancellationToken, selected.Answers());
         return new FamilyPage(family, chips, selected, rows, sites, view)
         {
             Removal = removal,
             CopySources = copySources,
             Examples = await ExamplesOfAsync(family, models, cancellationToken),
             SerialFormatSharedWith = await SerialFormatSharedWithAsync(selected.Id, selected.SerialFormat, cancellationToken),
-            SoftwareVersions = await SoftwareVersionRowsAsync(selected, cancellationToken),
+            SoftwareVersions = hidden ? [] : await SoftwareVersionRowsAsync(selected, cancellationToken),
+            ShowsSoftwareVersions = !hidden,
         };
     }
 
@@ -281,6 +297,27 @@ public sealed partial class ProductDataPages(
             .OrderBy(source => source.FamilyName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(source => source.Model.Name, StringComparer.OrdinalIgnoreCase);
         return own.Select(model => new CopySource(family.Name, model)).Concat(others).ToArray();
+    }
+
+    /// <summary>
+    /// The values a model's editor shows: its own, and while the software versions are hidden its one version's
+    /// Performance and durability values as well (decision 127). The two sets never share a key.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, AttributeValue>> ModelEditorValuesAsync(BatteryModel model, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        if (editor.SoftwareVersions.IsOn || await ModelSoftwareVersion.CurrentAsync(store, model.Id, cancellationToken) is not { } version)
+        {
+            return model.Values;
+        }
+
+        var values = new Dictionary<string, AttributeValue>(model.Values.Where(entry => !RecordEditor.IsVersionProperty(entry.Key)), StringComparer.Ordinal);
+        foreach (var (key, value) in version.Values.Where(entry => RecordEditor.IsVersionProperty(entry.Key)))
+        {
+            values[key] = value;
+        }
+
+        return values;
     }
 
     private async Task<IReadOnlyList<SoftwareVersionRow>> SoftwareVersionRowsAsync(BatteryModel model, CancellationToken cancellationToken)
@@ -1092,7 +1129,7 @@ public sealed partial class ProductDataPages(
         ModelAnswers? answers = null)
     {
         var refusals = state?.Save.Refusals(editor.Forms);
-        var sections = await editor.SectionsAsync(kind, id, stored, answers ?? ModelAnswers.NotAnswered, state?.Post, refusals, cancellationToken);
+        var sections = await editor.SectionsAsync(kind, id, editor.EditedAttributes(kind), stored, answers ?? ModelAnswers.NotAnswered, state?.Post, refusals, cancellationToken);
         var published = await editor.AffectedAsync(kind, id, cancellationToken);
         var recordKind = kind switch
         {
@@ -1112,7 +1149,7 @@ public sealed partial class ProductDataPages(
             state?.Save.Outcome == EditorOutcome.NeedsConfirmation ? state.Save.Affected : [],
             published.Count,
             editor.Forms.Languages,
-            editor.Stamp(kind, stored, kind == TargetKind.Batch ? null : name),
+            editor.Stamp(editor.EditedAttributes(kind), stored, kind == TargetKind.Batch ? null : name),
             new RemovalView($"{saveAction}/remove", await WhyNotRemovableAsync(recordKind, id, cancellationToken)))
         {
             QuestionsUnanswered = kind == TargetKind.Model && answers is { AllAnswered: false },

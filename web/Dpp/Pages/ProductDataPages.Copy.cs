@@ -265,7 +265,7 @@ public sealed partial class ProductDataPages
             groups.AddRange(ExampleGroup.Of($"Model {model.Name}", ExampleValues.Of(SourceValues.ModelOwn(model), model.ExampleDocumentIds)));
             foreach (var version in (await store.ListSoftwareVersionsAsync(model.Id, cancellationToken)).Where(version => !version.IsDemo))
             {
-                groups.AddRange(ExampleGroup.Of($"Model {model.Name}, software version {version.Number}", ExampleValues.Of(version.Values)));
+                groups.AddRange(ExampleGroup.Of(editor.SoftwareVersions.IsOn ? $"Model {model.Name}, software version {version.Number}" : $"Model {model.Name}, Performance and durability", ExampleValues.Of(version.Values))); // decision 127
             }
 
             foreach (var batch in (await store.ListBatchesAsync(model.Id, cancellationToken)).Where(batch => !batch.IsDemo))

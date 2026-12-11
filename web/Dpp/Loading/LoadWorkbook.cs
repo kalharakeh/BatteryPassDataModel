@@ -182,7 +182,7 @@ public sealed class LoadWorkbook
                 continue;
             }
 
-            if (record == LoadRecord.Model && LoadFields.IsVersionRow(key))
+            if (record == LoadRecord.Model && fields.SkipsVersionRows && LoadFields.IsVersionRow(key))
             {
                 if (columns.Any(column => sheet.Cell(row, column.Sheet) is not null))
                 {

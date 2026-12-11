@@ -111,17 +111,29 @@ public sealed class DppApiController(ExternalApiRepository tokens, ClusterReposi
             return error!;
         }
 
-        return Envelope(StatusCodes.Status200OK, "Battery passport read successfully.", new
-        {
-            batteryId = passport.Location.Identifier,
-            passportId = passport.Version.DigitalProductPassportId,
-            version = passport.Version.Number,
-            dppStatus = passport.Version.DppStatus,
-            softwareVersion = passport.Sources.Version?.Number,
-            signatureVerified = passport.SignatureVerified,
-            signatureReason = passport.Signature.Reason,
-            passport = passport.Passport,
-        });
+        // Decision 127: while the software versions are hidden the read leaves softwareVersion out.
+        return Envelope(StatusCodes.Status200OK, "Battery passport read successfully.", writing.SoftwareVersions.IsOn
+            ? new
+            {
+                batteryId = passport.Location.Identifier,
+                passportId = passport.Version.DigitalProductPassportId,
+                version = passport.Version.Number,
+                dppStatus = passport.Version.DppStatus,
+                softwareVersion = passport.Sources.Version?.Number,
+                signatureVerified = passport.SignatureVerified,
+                signatureReason = passport.Signature.Reason,
+                passport = passport.Passport,
+            }
+            : (object)new
+            {
+                batteryId = passport.Location.Identifier,
+                passportId = passport.Version.DigitalProductPassportId,
+                version = passport.Version.Number,
+                dppStatus = passport.Version.DppStatus,
+                signatureVerified = passport.SignatureVerified,
+                signatureReason = passport.Signature.Reason,
+                passport = passport.Passport,
+            });
     }
 
     [HttpGet("batteries/{id}/passports")]
@@ -484,16 +496,27 @@ public sealed class DppApiController(ExternalApiRepository tokens, ClusterReposi
         }
 
         var batteryId = pack.Values["uniqueProductIdentifier"].Value!.GetValue<string>();
-        return Envelope(StatusCodes.Status201Created, "Draft battery created.", new
-        {
-            batteryId,
-            serialNumber = pack.Values["batterySerialNumber"].Value!.GetValue<string>(),
-            clusterId = pack.ClusterId,
-            softwareVersion = pack.SoftwareHistory.LastOrDefault()?.To,
-            dppStatus = "draft",
-            values = Keys(result.Keys),
-            publishPath = $"/api/external/v1/batteries/{Uri.EscapeDataString(batteryId)}/publish",
-        });
+        var publishPath = $"/api/external/v1/batteries/{Uri.EscapeDataString(batteryId)}/publish";
+        return Envelope(StatusCodes.Status201Created, "Draft battery created.", writing.SoftwareVersions.IsOn
+            ? new
+            {
+                batteryId,
+                serialNumber = pack.Values["batterySerialNumber"].Value!.GetValue<string>(),
+                clusterId = pack.ClusterId,
+                softwareVersion = pack.SoftwareHistory.LastOrDefault()?.To,
+                dppStatus = "draft",
+                values = Keys(result.Keys),
+                publishPath,
+            }
+            : (object)new
+            {
+                batteryId,
+                serialNumber = pack.Values["batterySerialNumber"].Value!.GetValue<string>(),
+                clusterId = pack.ClusterId,
+                dppStatus = "draft",
+                values = Keys(result.Keys),
+                publishPath,
+            });
     }
 
     [HttpPost("batteries/{id}/publish")]

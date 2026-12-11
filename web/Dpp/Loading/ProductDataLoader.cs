@@ -48,7 +48,8 @@ public sealed partial class ProductDataLoader(
     /// <summary>The check judges values as the team's: who presses "Load" makes no difference to what is accepted.</summary>
     private static readonly ChangeSender Checker = ChangeSender.Team("product-data-load");
 
-    private readonly LoadFields _fields = new(forms);
+    // Decision 127: while the software versions are hidden the Models sheet's Performance rows are loaded again.
+    private readonly LoadFields _fields = new(forms, editor.SoftwareVersions.IsOff);
 
     /// <summary>What a load of this workbook with these files would do. Saves nothing.</summary>
     public async Task<LoadCheck> CheckAsync(string workbookName, byte[] workbook, IReadOnlyList<SentFile> files, CancellationToken cancellationToken = default) =>
@@ -171,7 +172,7 @@ public sealed partial class ProductDataLoader(
     }
 
     /// <summary>The empty workbook as it was sent, to tell what a column came with from what was typed into it.</summary>
-    private readonly Lazy<LoadWorkbook?> _asSent = new(() => XlsxReader.Read(LoadTemplate.Bytes()).Book is { } book ? LoadWorkbook.Read(book, new LoadFields(forms)) : null);
+    private readonly Lazy<LoadWorkbook?> _asSent = new(() => XlsxReader.Read(LoadTemplate.Bytes()).Book is { } book ? LoadWorkbook.Read(book, new LoadFields(forms, editor.SoftwareVersions.IsOff)) : null);
 
     /// <summary>
     /// True when a column holds something the owner typed. What the workbook came with (a model's serial number format,
@@ -274,7 +275,7 @@ public sealed partial class ProductDataLoader(
             if (current is not null)
             {
                 model.ExistingId = current.Id;
-                model.Stored = current.Values;
+                model.Stored = await pages.ModelEditorValuesAsync(current, cancellationToken); // with its version's Performance values while hidden (decision 127)
                 if (!string.Equals(current.Name, model.Name, StringComparison.Ordinal))
                 {
                     model.RenameFrom = current.Name;
@@ -1229,7 +1230,11 @@ public sealed partial class ProductDataLoader(
         }
 
         IReadOnlyList<KeyResult> results;
-        if (record.ExistingId is null)
+        if (kind == TargetKind.Model && editor.SoftwareVersions.IsOff)
+        {
+            results = await JudgeModelWithVersionAsync(record, values, cancellationToken);
+        }
+        else if (record.ExistingId is null)
         {
             results = pipeline.Evaluate(Checker, kind, null, values).Results;
         }
@@ -1243,6 +1248,38 @@ public sealed partial class ProductDataLoader(
         {
             Refused(record, result, plan);
         }
+    }
+
+    /// <summary>
+    /// Decision 127: a model's values while the software versions are hidden, judged where they will be saved: its own on
+    /// the model, its Performance and durability values on its one software version (as a new record's when it has none).
+    /// </summary>
+    private async Task<IReadOnlyList<KeyResult>> JudgeModelWithVersionAsync(RecordPlan model, Dictionary<string, JsonNode?> values, CancellationToken cancellationToken)
+    {
+        var results = new List<KeyResult>();
+        foreach (var (kind, own) in new[] { (TargetKind.Model, false), (TargetKind.Version, true) })
+        {
+            var part = values.Where(entry => RecordEditor.IsVersionProperty(entry.Key) == own).ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.Ordinal);
+            var removals = model.Removals.Where(key => RecordEditor.IsVersionProperty(key) == own).ToArray();
+            if (part.Count == 0 && removals.Length == 0)
+            {
+                continue;
+            }
+
+            var id = model.ExistingId is null ? null
+                : kind == TargetKind.Model ? model.ExistingId
+                : (await ModelSoftwareVersion.CurrentAsync(store, model.ExistingId, cancellationToken))?.Id;
+            if (id is null)
+            {
+                results.AddRange(pipeline.Evaluate(Checker, kind, null, part).Results);
+                continue;
+            }
+
+            var preview = await pipeline.SaveAsync(Checker, new ChangeSet(kind, id, part, "form", null, removals), preview: true, cancellationToken);
+            results.AddRange(preview.Keys);
+        }
+
+        return model.ExistingId is null ? results : await WithAnswersAfterAsync(model, results, cancellationToken);
     }
 
     /// <summary>The sentence the save pipeline refuses a removal with when a published passport needs the value.</summary>
@@ -1451,6 +1488,8 @@ public sealed partial class ProductDataLoader(
         var now = DateTime.UtcNow;
         foreach (var record in plan.All.Where(record => record.ExistingId is not null))
         {
+            // Decision 127: while the versions are hidden a model's Performance values go to the battery's version.
+            var versionValues = record.Record == LoadRecord.Model && record.ExistingId == sources.Model.Id && editor.SoftwareVersions.IsOff ? sources.Version?.Values : null;
             var values = record.Record switch
             {
                 LoadRecord.Model when record.ExistingId == sources.Model.Id => sources.Model.Values,
@@ -1466,12 +1505,13 @@ public sealed partial class ProductDataLoader(
 
             foreach (var (key, value) in record.Changed)
             {
-                values[key] = new AttributeValue { Value = value.DeepClone(), GeneratedAtUtc = now, Source = "upload" };
+                var target = versionValues is not null && RecordEditor.IsVersionProperty(key) ? versionValues : values;
+                target[key] = new AttributeValue { Value = value.DeepClone(), GeneratedAtUtc = now, Source = "upload" };
             }
 
             foreach (var key in record.Removals)
             {
-                values.Remove(key);
+                (versionValues is not null && RecordEditor.IsVersionProperty(key) ? versionValues : values).Remove(key);
             }
 
             // A document the load uploads is there afterwards; its address is the app's, made at the load.

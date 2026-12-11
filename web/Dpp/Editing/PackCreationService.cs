@@ -39,7 +39,9 @@ public sealed class PackCreationService(
     DppLinks links,
     ApplicationAuditService audit,
     TimeProvider clock,
-    BatteryIdPool? pool = null)
+    BatteryIdPool? pool = null,
+    Forms.AttributeForms? forms = null,
+    SoftwareVersionsSwitch? softwareVersions = null)
 {
     /// <summary>Why a picked battery ID can't be used: someone took or voided it first, or it is for another model.</summary>
     public const string NotAvailable = "that serial number isn't an available released battery ID for this battery's model; pick one released on the Battery IDs page";
@@ -48,6 +50,9 @@ public sealed class PackCreationService(
     public const string RemovedId = "that battery ID belonged to a battery whose passport was removed after it was recycled or exported, so it can't be used again";
 
     public const string AuditEventType = "dpp.pack-created";
+
+    /// <summary>Decision 127: whether the software versions are shown; on when the services are built without the setting.</summary>
+    public SoftwareVersionsSwitch SoftwareVersions => softwareVersions ?? SoftwareVersionsSwitch.On;
 
     /// <summary>
     /// The third party service provider (#13) a new battery gets when none is given (the owner, 7 Dec 2026: always
@@ -142,6 +147,12 @@ public sealed class PackCreationService(
         var version = request.SoftwareVersionId is { Length: > 0 } wantedVersion
             ? versions.FirstOrDefault(item => item.Id == wantedVersion)
             : versions.Count == 1 ? versions[0] : null;
+        if (SoftwareVersions.IsOff && model is not null)
+        {
+            // Decision 127: with the versions hidden nobody chooses one; the battery gets its model's, made if needed.
+            version ??= versions.FirstOrDefault() ?? await ModelSoftwareVersion.EnsureAsync(store, forms, model, sender.Who, clock.GetUtcNow().UtcDateTime, cancellationToken);
+        }
+
         if (version is null)
         {
             return Failed(request.SoftwareVersionId is { Length: > 0 } ? NotTheModelsVersion(model?.Name ?? batch.ModelId) : VersionRequired(model?.Name ?? batch.ModelId, versions));

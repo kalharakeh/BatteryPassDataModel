@@ -64,8 +64,14 @@ public sealed record AuditDay(string Title, IReadOnlyList<AuditLine> Lines);
 /// with each value before and after. Record names come from the records themselves (or, for removed ones, from what
 /// the event recorded), attribute names from the catalogue, and people's names from their accounts.
 /// </summary>
-public sealed class AuditLines(DppStore store, DocumentStore documents, AttributeForms forms, MongoContext context)
+public sealed class AuditLines(DppStore store, DocumentStore documents, AttributeForms forms, MongoContext context, SoftwareVersionsSwitch? softwareVersions = null)
 {
+    /// <summary>
+    /// Decision 127: while the software versions are hidden, an entry about a model's software version reads as one about
+    /// the model (its Performance and durability values). Without the setting (tests) they are shown, as SV1 built it.
+    /// </summary>
+    private bool VersionsHidden => (softwareVersions ?? SoftwareVersionsSwitch.On).IsOff;
+
     private const int ShortChange = 60;
 
     private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-GB");
@@ -151,6 +157,13 @@ public sealed class AuditLines(DppStore store, DocumentStore documents, Attribut
         var source = BsonHelpers.GetString(auditEvent, "source");
         var entityType = BsonHelpers.GetString(auditEvent, "entityType");
         var entityId = BsonHelpers.GetString(auditEvent, "entityId");
+        var versionEntry = VersionsHidden && entityType == "dpp-version";
+        if (versionEntry)
+        {
+            entityType = "dpp-model";
+            entityId = records.ModelOf(entityId) ?? entityId;
+        }
+
         var message = BsonHelpers.GetString(auditEvent, "message");
         var metadata = auditEvent.TryGetValue("metadata", out var value) && value.IsBsonDocument ? value.AsBsonDocument : new BsonDocument();
         var when = WhenOf(auditEvent);
@@ -177,6 +190,11 @@ public sealed class AuditLines(DppStore store, DocumentStore documents, Attribut
         {
             case SavePipeline.AuditEventType:
                 (icon, change, rows) = Change(words, metadata, record, entityType, entityId);
+                break;
+            case ProductDataPages.CreatedEvent or ProductDataPages.RemovedEvent when versionEntry:
+                icon = eventType == ProductDataPages.CreatedEvent ? AuditIcon.Add : AuditIcon.Remove;
+                words.Add(new($" {(eventType == ProductDataPages.CreatedEvent ? "set up" : "removed")} the Performance and durability values of model "));
+                words.Add(new(record?.Name ?? entityId, Strong: true));
                 break;
             case ProductDataPages.CreatedEvent:
                 icon = AuditIcon.Add;
@@ -591,7 +609,12 @@ public sealed class AuditLines(DppStore store, DocumentStore documents, Attribut
         private readonly Dictionary<(string Type, string Id), RecordName> names = new();
         private readonly Dictionary<string, DppDocument> documentsById = new(StringComparer.Ordinal);
 
+        private readonly Dictionary<string, string> modelOfVersion = new(StringComparer.Ordinal);
+
         public RecordName? Find(string entityType, string id) => names.GetValueOrDefault((entityType, id));
+
+        /// <summary>The model a software version belongs to; null when the version is gone.</summary>
+        public string? ModelOf(string versionId) => modelOfVersion.GetValueOrDefault(versionId);
 
         public DppDocument? Document(string id) => documentsById.GetValueOrDefault(id);
 
@@ -640,6 +663,7 @@ public sealed class AuditLines(DppStore store, DocumentStore documents, Attribut
 
             foreach (var version in versions)
             {
+                result.modelOfVersion[version.Id] = version.ModelId;
                 result.names[("dpp-version", version.Id)] = new(
                     "software version",
                     version.Number,

@@ -123,13 +123,19 @@ public sealed class LoadFields
     private readonly Dictionary<string, FixedField> _fixed = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DocumentField> _documents = new(StringComparer.Ordinal);
 
-    public LoadFields(AttributeForms forms)
+    /// <param name="versionRowsLoaded">
+    /// Decision 127: true while the software versions are hidden. The Models sheet's Performance and durability rows are
+    /// then read again, as a model's values; saving them puts them on the model's one software version.
+    /// </param>
+    public LoadFields(AttributeForms forms, bool versionRowsLoaded = false)
     {
         ArgumentNullException.ThrowIfNull(forms);
         Forms = forms;
+        SkipsVersionRows = !versionRowsLoaded;
         foreach (var (record, kind) in ValueRecords)
         {
-            foreach (var attribute in RecordEditor.AttributesOf(kind))
+            var attributes = record == LoadRecord.Model && versionRowsLoaded ? RecordEditor.ModelWithVersionAttributes : RecordEditor.AttributesOf(kind);
+            foreach (var attribute in attributes)
             {
                 var form = forms.For(attribute);
                 var owner = $"{Prefix(record)}|{attribute.Property}";
@@ -174,6 +180,9 @@ public sealed class LoadFields
     }
 
     public AttributeForms Forms { get; }
+
+    /// <summary>True when the Models sheet's Performance and durability rows are left as they are, with a note (SV1).</summary>
+    public bool SkipsVersionRows { get; }
 
     /// <summary>The form of #44: its inputs are the columns of the hazardous substances sheet, by their labels.</summary>
     public AttributeForm Hazards { get; } = null!;

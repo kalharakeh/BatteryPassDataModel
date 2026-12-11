@@ -306,7 +306,10 @@
 
     @if (selected is not null)
     {
-        @* Package SV1: the model's Performance and durability values belong to its software versions. *@
+        @* Package SV1: the model's Performance and durability values belong to its software versions. Hidden while
+           DPP_SOFTWARE_VERSIONS is off (decision 127): the model's editor then has its Performance section again. *@
+        @if (Model.ShowsSoftwareVersions)
+        {
         <section class="bp-card bp-product-editor-section bp-console-form-card mt-4" id="versions">
             <div class="bp-product-section-heading">
                 <div>
@@ -351,6 +354,7 @@
                 <button type="submit" class="bp-secondary-button bp-button-compact text-nowrap">Add version</button>
             </form>
         </section>
+        }
 
         <section class="bp-card bp-product-editor-section bp-console-form-card mt-4" id="batches">
             <div class="bp-product-section-heading">

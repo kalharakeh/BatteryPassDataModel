@@ -26,6 +26,9 @@ public static class DppServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton(TimeProvider.System);
+        // Decision 127: the app (which always has its configuration) shows the software versions only when DPP_SOFTWARE_VERSIONS
+        // is on; services built without any configuration (some tests) keep SV1 as it is.
+        services.TryAddSingleton(provider => provider.GetService<IConfiguration>() is { } configuration ? SoftwareVersionsSwitch.From(configuration) : SoftwareVersionsSwitch.On);
         services.AddSingleton(_ => OfficialSchemas.Load());
         services.AddSingleton<AttributeValueValidator>();
         services.AddSingleton<AttributeValueNormalizer>();

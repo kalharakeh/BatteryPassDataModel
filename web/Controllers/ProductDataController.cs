@@ -266,7 +266,7 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
             modelId,
             model.Name,
             model.FamilyId,
-            model.Values,
+            await pages.ModelEditorValuesAsync(model, cancellationToken), // with its version's Performance values while they are hidden (decision 127)
             confirmed,
             ProductDataPages.FamilyHref(model.FamilyId, modelId),
             async state => View("Family", await pages.FamilyAsync(model.FamilyId, modelId, state, cancellationToken)),
@@ -432,7 +432,7 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> AddSoftwareVersion(string modelId, [FromForm] string? number, CancellationToken cancellationToken)
     {
-        var model = await store.GetAsync<BatteryModel>(modelId, cancellationToken);
+        var model = editor.SoftwareVersions.IsOff ? null : await store.GetAsync<BatteryModel>(modelId, cancellationToken); // hidden: decision 127
         if (model is null)
         {
             return NotFound();
@@ -449,7 +449,7 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
     [HttpGet("versions/{versionId}")]
     public async Task<IActionResult> SoftwareVersion(string versionId, CancellationToken cancellationToken)
     {
-        var page = await pages.SoftwareVersionAsync(versionId, cancellationToken: cancellationToken);
+        var page = editor.SoftwareVersions.IsOff ? null : await pages.SoftwareVersionAsync(versionId, cancellationToken: cancellationToken); // hidden: decision 127
         return page is null ? NotFound() : View(page);
     }
 
@@ -457,7 +457,7 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SaveSoftwareVersion(string versionId, [FromForm] bool confirmed, CancellationToken cancellationToken)
     {
-        var version = await store.GetAsync<SoftwareVersion>(versionId, cancellationToken);
+        var version = editor.SoftwareVersions.IsOff ? null : await store.GetAsync<SoftwareVersion>(versionId, cancellationToken); // hidden: decision 127
         if (version is null)
         {
             return NotFound();
@@ -479,7 +479,7 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> RemoveSoftwareVersion(string versionId, CancellationToken cancellationToken)
     {
-        var version = await store.GetAsync<SoftwareVersion>(versionId, cancellationToken);
+        var version = editor.SoftwareVersions.IsOff ? null : await store.GetAsync<SoftwareVersion>(versionId, cancellationToken); // hidden: decision 127
         var model = version is null ? null : await store.GetAsync<BatteryModel>(version.ModelId, cancellationToken);
         if (version is null || model is null)
         {
@@ -740,7 +740,7 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
     {
         var form = Request.Form;
         var stamp = form[StampField].ToString();
-        var post = editor.Read(kind, stored, name => form.TryGetValue(name, out var value) ? RecordEditor.Posted(value) : null, stamp);
+        var post = editor.Read(editor.EditedAttributes(kind), stored, name => form.TryGetValue(name, out var value) ? RecordEditor.Posted(value) : null, stamp);
         var postedName = form["name"].ToString();
         string? nameTaken = null;
         var renamed = false;

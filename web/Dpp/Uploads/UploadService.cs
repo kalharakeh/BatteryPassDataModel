@@ -258,7 +258,8 @@ public sealed class UploadService(
     /// </summary>
     private async Task<string?> SoftwareNoteAsync(ChangeSender sender, BatteryPack pack, string? shown, bool preview, CancellationToken cancellationToken)
     {
-        if (shown is null)
+        // Decision 127: while the software versions are hidden an export's software number says nothing and adds nothing.
+        if (shown is null || batteries.SoftwareVersions.IsOff)
         {
             return null;
         }

@@ -742,6 +742,9 @@ public sealed class PublicationService(
     /// <summary>The load whose publications are held back, in the flow of the code that began it; nobody else's saves are held (FU1).</summary>
     private static readonly AsyncLocal<PublicationHold?> Held = new();
 
+    /// <summary>True while the calling code holds the publications (a product data load): its saves are only noted (SVS).</summary>
+    public bool IsHolding => Held.Value is { IsHolding: true };
+
     /// <summary>
     /// Holds back the new versions that the saves made by the code that calls this would publish (FU1): a battery they
     /// reach is only noted, its waiting marker stays set, and <see cref="PublishHeldAsync"/> publishes each noted battery

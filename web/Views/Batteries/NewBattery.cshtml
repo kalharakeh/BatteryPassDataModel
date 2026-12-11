@@ -62,7 +62,10 @@
                         <small class="bp-field-help">No batches yet: add one to a model on its <a href="/admin/families">battery family's page</a>.</small>
                     }
                 </label>
-                @* Package SV1: the battery's software version, one of its batch's model's; required. *@
+                @* Package SV1: the battery's software version, one of its batch's model's; required. Hidden while
+                   DPP_SOFTWARE_VERSIONS is off (decision 127): the battery gets its model's version. *@
+                @if (Model.ShowsSoftwareVersions)
+                {
                 <label>
                     <span>Software version</span>
                     <select name="softwareVersionId" required data-version-select>
@@ -79,6 +82,7 @@
                     </select>
                     <small class="bp-field-help">The battery system's software it runs, as its export shows it. Its Performance and durability values come from it.</small>
                 </label>
+                }
                 <label>
                     <span>Economic operator</span>
                     <select name="operatorId" required>
