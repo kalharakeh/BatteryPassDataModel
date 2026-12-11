@@ -13,19 +13,18 @@
     string Reading(LiveHistoryEntry entry) => string.Join(", ", ValueWords.Lines(Forms.For(entry.Attribute), entry.Value).Select(line => line.Text));
     var now = Clock.GetUtcNow().UtcDateTime;
     var end = Model.WeekEndUtc ?? now;
-    var older = LiveTrends.IsOlderWeek(end, now); // the battery stopped reporting: its last week of readings (R7)
+    var older = LiveTrends.IsOlderWeek(end, now); // the battery stopped reporting: its last 7 days of readings (R7)
     var charts = LiveTrends.ForTab(Model.Latest, Model.History, now, Reading, end);
-    var week = older ? "that week" : "this week";
     var histograms = LiveTrends.Histograms(Model.Latest);
 }
-<h2 class="bp-section-title"><span class="bp-title-icon"><svg class="bp-i" aria-hidden="true"><use href="#i-live" /></svg></span>@LiveTrends.WeekTitle(end, now)</h2>
+<h2 class="bp-section-title"><span class="bp-title-icon"><svg class="bp-i" aria-hidden="true"><use href="#i-live" /></svg></span>@LiveTrends.WeekTitle(end, Model.LatestReadingUtc)</h2>
 @if (older)
 {
-    <p class="bp-help-text d-print-none">The battery has sent no reading since @ValueWords.Time(end), so the charts show its last week of readings. Every reading of that week, with when it was measured and how it arrived, is under the charts.</p>
+    <p class="bp-help-text d-print-none">The battery has sent no reading since @ValueWords.Time(end), so the charts show its last 7 days of readings. Every reading of those days, with when it was measured and how it arrived, is under the charts.</p>
 }
 else
 {
-    <p class="bp-help-text d-print-none">Each value's latest reading and when it was taken, and how it went over the last week when the battery sent readings. Every reading of the week, with when it was measured and how it arrived, is under the charts.</p>
+    <p class="bp-help-text d-print-none">Each value's latest reading and when it was taken, and how it went over the 7 days up to the battery's latest reading. Every reading of those days, with when it was measured and how it arrived, is under the charts.</p>
 }
 @* On paper, each value's latest reading instead of the charts (step 6a-2, the owner's P3). *@
 <table class="bp-print-live d-none d-print-table">
@@ -57,7 +56,7 @@ else
             }
             else
             {
-                <span class="bp-live-chart-flat">@(chart.Readings switch { 0 => older ? "No reading that week" : "No reading in the last 7 days", 1 => $"One reading {week}", _ => $"{Words.Count(chart.Readings, "reading")} {week}" })</span>
+                <span class="bp-live-chart-flat">@(chart.Readings switch { 0 => "No reading in these 7 days", 1 => "One reading in these 7 days", _ => $"{Words.Count(chart.Readings, "reading")} in these 7 days" })</span>
             }
             <small>@chart.Note</small>
         </figure>

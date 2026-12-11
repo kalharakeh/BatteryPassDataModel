@@ -11,8 +11,9 @@ using MongoDB.Bson;
 namespace BatteryPassWeb.Dpp.Pages;
 
 /// <summary>The detail page's Live values tab: the reader's latest live values and the last week's readings (redesign R6).</summary>
-/// <param name="WeekEndUtc">The end of the week the charts show: now, or the battery's last reading when that is older (R7).</param>
-public sealed record LiveTab(IReadOnlyList<ShownValue> Latest, IReadOnlyList<LiveHistoryEntry> History, DateTime? WeekEndUtc = null);
+/// <param name="WeekEndUtc">The end of the 7 days the charts show: the battery's latest reading, or now without one (package ET, item 9).</param>
+/// <param name="LatestReadingUtc">The battery's latest reading this reader may see; null when there is none.</param>
+public sealed record LiveTab(IReadOnlyList<ShownValue> Latest, IReadOnlyList<LiveHistoryEntry> History, DateTime? WeekEndUtc = null, DateTime? LatestReadingUtc = null);
 
 /// <summary>One band of a histogram on the Live values tab: its name, its bar's width (the longest band's is 100) and its time in hours.</summary>
 public sealed record HistogramBar(string Label, decimal Width, string Hours);
@@ -67,13 +68,16 @@ public sealed record LiveTile(string Title, string Property, decimal? Value, str
         return days;
     }
 
-    /// <summary>The week the line covers, in words: "the last 7 days", or an older week's dates, "20–27 Oct" (R7).</summary>
-    public string Period { get; init; } = LiveTrends.LastSevenDays;
+    /// <summary>The 7 days the line covers, in words: their real dates, "30 Nov – 7 Dec 2026" (package ET, item 9).</summary>
+    public string Period { get; init; } = string.Empty;
+
+    /// <summary>The battery sent no reading in the last 7 days, so the line shows the 7 days up to its last one (R7).</summary>
+    public bool Older { get; init; }
 
     /// <summary>The trend in words, for readers who can't see the line.</summary>
     public string TrendWords => Points.Count < 2
-        ? $"No change in {Period}"
-        : $"From {ValueWords.Number(Points[0].Value)} to {ValueWords.Number(Points[^1].Value)} over {Period}";
+        ? Period.Length == 0 ? "No change" : $"No change in {Period}"
+        : $"From {ValueWords.Number(Points[0].Value)} to {ValueWords.Number(Points[^1].Value)}{(Period.Length == 0 ? string.Empty : $" over {Period}")}";
 
     /// <summary>
     /// The line's points in a <paramref name="width"/> × <paramref name="height"/> box, oldest on the left and the highest
@@ -109,32 +113,42 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
 {
     public const int Hours = 168;
 
-    public const string LastSevenDays = "the last 7 days";
-
     /// <summary>
-    /// The end of the week the charts show (redesign R7, the owner's choice "Latest week with data"): now while the battery
-    /// reported in the last 7 days; otherwise its last reading, so a battery that stopped reporting still shows its last week.
+    /// The end of the 7 days the charts show (package ET, item 9; Jessica's test comments of 10 Dec 2026): the battery's
+    /// latest reading, so the charts name real dates; now when it has none yet (or one dated after now). A battery that
+    /// stopped reporting still shows its last 7 days of readings (redesign R7).
     /// </summary>
     public static DateTime WeekEnd(DateTime? lastReadingUtc, DateTime nowUtc) =>
-        lastReadingUtc is { } last && last < nowUtc.AddHours(-Hours) ? last : nowUtc;
+        lastReadingUtc is { } last && last < nowUtc ? last : nowUtc;
 
-    /// <summary>Whether the week ending at <paramref name="endUtc"/> is an older one than the last 7 days.</summary>
+    /// <summary>Whether the 7 days ending at <paramref name="endUtc"/> lie before the last 7 days: the battery stopped reporting.</summary>
     public static bool IsOlderWeek(DateTime endUtc, DateTime nowUtc) => endUtc < nowUtc.AddHours(-Hours);
 
-    /// <summary>The week's dates, "20–27 Oct", or "28 Oct – 3 Nov" across two months.</summary>
+    /// <summary>
+    /// The 7 days' real dates, in the server's time zone as every time on the pages: "1–7 Dec 2026", "30 Nov – 7 Dec 2026"
+    /// across two months, "28 Dec 2026 – 3 Jan 2027" across a year's end.
+    /// </summary>
     public static string WeekDates(DateTime endUtc)
     {
-        var from = endUtc.AddHours(-Hours);
-        return from.Month == endUtc.Month && from.Year == endUtc.Year
-            ? $"{from.Day}–{endUtc.ToString("d MMM", CultureInfo.InvariantCulture)}"
-            : $"{from.ToString("d MMM", CultureInfo.InvariantCulture)} – {endUtc.ToString("d MMM", CultureInfo.InvariantCulture)}";
+        var to = Local(endUtc);
+        var from = Local(endUtc.AddHours(-Hours));
+        return from.Year != to.Year
+            ? $"{Day(from, "d MMM yyyy")} – {Day(to, "d MMM yyyy")}"
+            : from.Month != to.Month
+                ? $"{Day(from, "d MMM")} – {Day(to, "d MMM yyyy")}"
+                : $"{from.Day}–{Day(to, "d MMM yyyy")}";
     }
 
-    /// <summary>The charts' heading: "The last 7 days", or "Last week of readings: 20–27 Oct".</summary>
-    public static string WeekTitle(DateTime endUtc, DateTime nowUtc) =>
-        IsOlderWeek(endUtc, nowUtc) ? $"Last week of readings: {WeekDates(endUtc)}" : "The last 7 days";
+    /// <summary>A reading's time, short: "7 Dec, 10:06".</summary>
+    public static string ReadingTime(DateTime utc) => Day(Local(utc), "d MMM, HH:mm");
 
-    private static string Period(DateTime endUtc, DateTime nowUtc) => IsOlderWeek(endUtc, nowUtc) ? WeekDates(endUtc) : LastSevenDays;
+    /// <summary>The charts' heading: "30 Nov – 7 Dec 2026 (latest reading 7 Dec, 10:06)"; without a reading, the 7 days to now.</summary>
+    public static string WeekTitle(DateTime endUtc, DateTime? latestReadingUtc) =>
+        latestReadingUtc is { } latest ? $"{WeekDates(endUtc)} (latest reading {ReadingTime(latest)})" : $"{WeekDates(endUtc)} (no reading yet)";
+
+    private static DateTime Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZoneInfo.Local);
+
+    private static string Day(DateTime local, string format) => local.ToString(format, CultureInfo.GetCultureInfo("en-GB"));
 
     private static readonly (int Number, string Title, string Unit)[] Tiles =
     [
@@ -200,7 +214,8 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
         ArgumentNullException.ThrowIfNull(latest);
         ArgumentNullException.ThrowIfNull(history);
         var endUtc = weekEndUtc ?? nowUtc;
-        var period = Period(endUtc, nowUtc);
+        var period = WeekDates(endUtc);
+        var older = IsOlderWeek(endUtc, nowUtc);
         var week = Charts(history.Where(entry => entry.MeasuredAtUtc >= endUtc.AddHours(-Hours) && entry.MeasuredAtUtc <= endUtc).ToArray(), endUtc, words)
             .ToDictionary(chart => chart.Property, StringComparer.Ordinal);
         var order = AttributeCatalog.All.Select((attribute, index) => (attribute.Number, index)).ToDictionary(pair => pair.Number, pair => pair.index);
@@ -219,7 +234,7 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
                 // An old typed temperature says so, as on the passport's tabs (package T87).
                 var shown = string.Join(", ", value.Lines.Select(line => line.Label == TemperatureInformation.OldReadingLabel ? $"{line.Label}: {line.Text}" : line.Text));
                 return week.TryGetValue(value.Attribute.Property, out var chart)
-                    ? chart with { Value = null, Note = note, Latest = shown, Period = period }
+                    ? chart with { Value = null, Note = note, Latest = shown, Period = period, Older = older }
                     : new LiveTile(unit.Length == 0 ? name : $"{name} ({unit})", value.Attribute.Property, null, unit, note, [])
                     {
                         Latest = shown,
@@ -227,6 +242,7 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
                         FromUtc = endUtc.AddHours(-Hours),
                         ToUtc = endUtc,
                         Period = period,
+                        Older = older,
                     };
             })
             .ToArray();
@@ -290,7 +306,8 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
             .Select(property => pack.Values.GetValueOrDefault(property)?.GeneratedAtUtc)
             .Max();
         var endUtc = WeekEnd(lastReading, nowUtc);
-        var period = Period(endUtc, nowUtc);
+        var period = WeekDates(endUtc);
+        var older = IsOlderWeek(endUtc, nowUtc);
         var sinceUtc = endUtc.AddHours(-Hours);
         var points = new Dictionary<string, List<TrendPoint>>(StringComparer.Ordinal);
         foreach (var change in await audit.ListEntityEventsAsync(SavePipeline.AuditEventType, "dpp-pack", pack.Id, sinceUtc, cancellationToken))
@@ -322,7 +339,7 @@ public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock
                 ? "Re-stated at each status change"
                 : stored is null ? "Not measured yet" : $"Measured {ValueWords.Time(stored.GeneratedAtUtc)}";
             var line = points.GetValueOrDefault(property)?.OrderBy(point => point.AtUtc).ToArray() ?? [];
-            return new LiveTile(tile.Title, property, Number(stored?.Value), tile.Unit, note, line) { Period = period };
+            return new LiveTile(tile.Title, property, Number(stored?.Value), tile.Unit, note, line) { Period = period, Older = older };
         }).ToArray();
     }
 

@@ -11,7 +11,8 @@ namespace BatteryPassWeb.Tests.Dpp;
 /// <summary>
 /// Redesign R7, the owner's item 1 ("live values have no plots anymore") and choice "Latest week with data": a battery
 /// with no reading in the last 7 days showed no line. Its charts and overview lines now show the 7 days ending at its
-/// last reading, titled with that week's dates; a battery that reports keeps "The last 7 days". The last reading's time
+/// last reading, titled with that week's dates. Since package ET (item 9) every battery's charts end at its latest reading
+/// and name their real dates (LiveChartDatesTests). The last reading's time
 /// comes from the battery's stored values (no history scan), and one query loads that week, with the same rule of who
 /// sees what.
 /// </summary>
@@ -23,16 +24,17 @@ public sealed class LatestWeekTests(MongoFixture mongo)
     private static string Read(params string[] parts) => File.ReadAllText(DppTestFiles.RepoFile(parts)).Replace("\r\n", "\n", StringComparison.Ordinal);
 
     [Fact]
-    public void TheWeek_ShouldEndNow_UnlessTheLastReadingIsOlderThan7Days()
+    public void TheWeek_ShouldEndAtTheLatestReading_OrNowWithoutOne()
     {
         var older = Now.AddDays(-10);
 
-        Assert.Equal(Now, LiveTrends.WeekEnd(Now.AddDays(-2), Now));
+        Assert.Equal(Now.AddDays(-2), LiveTrends.WeekEnd(Now.AddDays(-2), Now));
         Assert.Equal(Now, LiveTrends.WeekEnd(null, Now));
         Assert.Equal(older, LiveTrends.WeekEnd(older, Now));
-        Assert.Equal("The last 7 days", LiveTrends.WeekTitle(Now, Now));
-        Assert.Equal("Last week of readings: 17–24 Oct", LiveTrends.WeekTitle(older, Now));
-        Assert.Equal("28 Oct – 4 Nov", LiveTrends.WeekDates(new DateTime(2026, 11, 4, 9, 0, 0, DateTimeKind.Utc)));
+        Assert.Equal(Now, LiveTrends.WeekEnd(Now.AddHours(1), Now)); // a reading dated after now doesn't move the charts ahead
+        Assert.True(LiveTrends.IsOlderWeek(older, Now));
+        Assert.False(LiveTrends.IsOlderWeek(Now.AddDays(-2), Now));
+        Assert.Equal("28 Oct – 4 Nov 2026", LiveTrends.WeekDates(new DateTime(2026, 11, 4, 9, 0, 0, DateTimeKind.Utc)));
     }
 
     [Fact]
@@ -48,8 +50,9 @@ public sealed class LatestWeekTests(MongoFixture mongo)
 
         Assert.Equal(2, tile.Readings); // the reading 200 hours before the end is outside that week
         Assert.Equal((end.AddHours(-LiveTrends.Hours), end), (tile.FromUtc!.Value, tile.ToUtc!.Value));
-        Assert.Equal("17–24 Oct", tile.Period);
-        Assert.Equal("From 80 to 61 over 17–24 Oct", tile.TrendWords);
+        Assert.Equal("17–24 Oct 2026", tile.Period);
+        Assert.Equal("From 80 to 61 over 17–24 Oct 2026", tile.TrendWords);
+        Assert.True(tile.Older);
         Assert.NotNull(tile.Line(300, 70));
     }
 
@@ -100,8 +103,8 @@ public sealed class LatestWeekTests(MongoFixture mongo)
 
         Assert.Equal(last, end);
         Assert.Equal([last, now.AddHours(-260), now.AddHours(-300)], week.Where(entry => entry.Attribute.Property == "stateOfChargeSoC").Select(entry => entry.MeasuredAtUtc));
-        Assert.Equal(now, recentEnd);
-        Assert.DoesNotContain(recent, entry => entry.Attribute.Property == "stateOfChargeSoC"); // the last 7 days had none
+        Assert.Equal(now.AddHours(-1), recentEnd); // the 7 days end at the latest reading (package ET, item 9)
+        Assert.DoesNotContain(recent, entry => entry.Attribute.Property == "stateOfChargeSoC"); // those 7 days had none
         Assert.Empty(other); // another cluster's user sees no purchaser values, as before
     }
 
@@ -112,9 +115,9 @@ public sealed class LatestWeekTests(MongoFixture mongo)
         var tiles = Read("web", "Views", "Batteries", "_LiveTiles.cshtml");
         var controller = Read("web", "Controllers", "PassportController.cs");
 
-        Assert.Contains("</span>@LiveTrends.WeekTitle(end, now)</h2>", tab, StringComparison.Ordinal);
-        Assert.Contains("so the charts show its last week of readings.", tab, StringComparison.Ordinal);
-        Assert.Contains("No reading in the last 7 days: the lines show the last week of readings, @Model[0].Period.", tiles, StringComparison.Ordinal);
+        Assert.Contains("</span>@LiveTrends.WeekTitle(end, Model.LatestReadingUtc)</h2>", tab, StringComparison.Ordinal);
+        Assert.Contains("so the charts show its last 7 days of readings.", tab, StringComparison.Ordinal);
+        Assert.Contains("No reading in the last 7 days: the lines show the last 7 days of readings, @Model[0].Period.", tiles, StringComparison.Ordinal);
         Assert.Contains("await liveHistory.LatestWeekAsync(reader, page.Version.PackId, lastReading, cancellationToken);", controller, StringComparison.Ordinal);
         Assert.Contains("value.Attribute.Property != BatteryPassWeb.Dpp.Documents.DocumentService.Accidents", controller, StringComparison.Ordinal); // the accident reports' page isn't a reading
     }
