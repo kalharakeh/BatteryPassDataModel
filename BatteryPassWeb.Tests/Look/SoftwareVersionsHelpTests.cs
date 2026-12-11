@@ -38,7 +38,7 @@ public sealed class SoftwareVersionsHelpTests(MongoFixture mongo)
         }
 
         Assert.Equal(shown, guide.Contains("oftware version", StringComparison.Ordinal));
-        Assert.Equal(shown, api.Contains("<code>softwareVersion</code>", StringComparison.Ordinal));
+        Assert.Equal(shown, api.Contains("softwareVersion", StringComparison.Ordinal));
 
         // The lines around them stay as they are in both positions.
         Assert.Contains("A marked or earlier passport takes no file.", guide, StringComparison.Ordinal);
