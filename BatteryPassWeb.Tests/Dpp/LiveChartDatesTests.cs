@@ -60,7 +60,8 @@ public sealed class LiveChartDatesTests
         var tiles = File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "Batteries", "_LiveTiles.cshtml"));
 
         Assert.DoesNotContain("\"No reading in the last 7 days\"", tab, StringComparison.Ordinal);
-        Assert.Contains("@LiveTrends.WeekTitle(end, Model.LatestReadingUtc)", tab, StringComparison.Ordinal);
+        Assert.DoesNotContain("No reading in the last 7 days", tab, StringComparison.Ordinal); // the tab shows the latest values, not a week (decision 131)
+        Assert.Contains("<small>last 7 days</small>", tab, StringComparison.Ordinal); // only the 7 days up to the tile's own dated reading (decision 134)
         Assert.Contains("The lines show @Model[0].Period.", tiles, StringComparison.Ordinal);
     }
 }

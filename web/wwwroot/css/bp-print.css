@@ -226,3 +226,11 @@ a {
   color: #111 !important;
   text-decoration: none !important;
 }
+
+/* The Live values tab's histograms print as tables of the bands with time in them, exactly (decision 134); the
+   tiles print as the table of latest readings. */
+.bp-live-hists {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr;
+  gap: 4mm;
+}

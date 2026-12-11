@@ -119,10 +119,10 @@ public sealed class LatestWeekTests(MongoFixture mongo)
         var tiles = Read("web", "Views", "Batteries", "_LiveTiles.cshtml");
         var controller = Read("web", "Controllers", "PassportController.cs");
 
-        Assert.Contains("</span>@LiveTrends.WeekTitle(end, Model.LatestReadingUtc)</h2>", tab, StringComparison.Ordinal);
-        Assert.Contains("so the charts show its last 7 days of readings.", tab, StringComparison.Ordinal);
+        Assert.Contains("</span>Latest values</h2>", tab, StringComparison.Ordinal); // the tab since decision 131: every reading, not a week
+        Assert.Contains("$\"Latest reading {ValueWords.Time(latest)}\"", tab, StringComparison.Ordinal);
         Assert.Contains("No reading in the last 7 days: the lines show the last 7 days of readings, @Model[0].Period.", tiles, StringComparison.Ordinal);
-        Assert.Contains("await liveHistory.LatestWeekAsync(reader, page.Version.PackId, lastReading, cancellationToken);", controller, StringComparison.Ordinal);
+        Assert.Contains("ViewData[\"LiveHistory\"] = await liveHistory.AllReadingsAsync(reader, page.Version.PackId, cancellationToken);", controller, StringComparison.Ordinal);
         Assert.Contains("value.Attribute.Property != BatteryPassWeb.Dpp.Documents.DocumentService.Accidents", controller, StringComparison.Ordinal); // the accident reports' page isn't a reading
     }
 }

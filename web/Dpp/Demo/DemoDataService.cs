@@ -98,7 +98,7 @@ public sealed class DemoDataService(
 
     /// <summary>Hours between two demo live values; seven days fit the detail page's history (168 hours).</summary>
     private const int HistoryStepHours = 6;
-    private const int HistoryPoints = 28;
+    private const int HistoryPoints = 29; // 0 to 168 hours back: a reading 7 days before the latest (decision 134)
 
     private IMongoDatabase Database => mongo.Database ?? throw new InvalidOperationException("MongoDB is not configured (MONGODB_URI).");
 
@@ -746,7 +746,7 @@ public sealed class DemoDataService(
             var hoursAgo = HistoryStepHours * (HistoryPoints - 1 - point);
             var values = new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
             {
-                ["stateOfChargeSoC"] = 55 + (int)Math.Round(30 * Math.Sin(point * Math.PI / 4)),
+                ["stateOfChargeSoC"] = 55 + (int)Math.Round(30 * Math.Sin((point - 1) * Math.PI / 4)), // the newest is 76 %, as before the 29th reading
                 ["numberOfFullChargingAndDischargingCycles"] = cycles + point / 2,
                 // The two histograms (E21, E22) grow with every reading; #87 shows the temperature one (decision 120).
                 [Histograms.TemperatureProperty] = DemoHistogram(TemperatureWeights, point),

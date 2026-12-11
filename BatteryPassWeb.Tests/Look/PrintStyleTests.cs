@@ -39,7 +39,8 @@ public sealed class PrintStyleTests
         Assert.Contains("@if (Links.IsConfigured)", hero, StringComparison.Ordinal);
         Assert.Contains("<table class=\"bp-print-live d-none d-print-table\">", live, StringComparison.Ordinal);
         Assert.Contains("<th>Value</th><th>Latest reading</th><th>When and from where</th>", live, StringComparison.Ordinal);
-        Assert.Equal(2, live.Split("<p class=\"bp-help-text d-print-none\">").Length - 1);
+        Assert.Contains("<tr><td>@band.Label</td><td>@band.Hours</td></tr>", live, StringComparison.Ordinal); // the histograms' bands exactly, on paper (decision 134)
+        Assert.Contains(".bp-live-hists {", Read("wwwroot", "css", "bp-print.css"), StringComparison.Ordinal); // the two histograms side by side on paper (decision 134)
     }
 
     [Fact]

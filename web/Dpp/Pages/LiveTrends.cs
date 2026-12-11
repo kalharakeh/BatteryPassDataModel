@@ -13,7 +13,7 @@ namespace BatteryPassWeb.Dpp.Pages;
 /// <summary>The detail page's Live values tab: the reader's latest live values and the last week's readings (redesign R6).</summary>
 /// <param name="WeekEndUtc">The end of the 7 days the charts show: the battery's latest reading, or now without one (package ET, item 9).</param>
 /// <param name="LatestReadingUtc">The battery's latest reading this reader may see; null when there is none.</param>
-public sealed record LiveTab(IReadOnlyList<ShownValue> Latest, IReadOnlyList<LiveHistoryEntry> History, DateTime? WeekEndUtc = null, DateTime? LatestReadingUtc = null);
+public sealed record LiveTab(IReadOnlyList<ShownValue> Latest, IReadOnlyList<LiveHistoryEntry> History, DateTime? WeekEndUtc = null, DateTime? LatestReadingUtc = null, int ReadingsShown = LatestValues.First);
 
 /// <summary>One band of a histogram on the Live values tab: its name, its bar's width (the longest band's is 100) and its time in hours.</summary>
 public sealed record HistogramBar(string Label, decimal Width, string Hours);

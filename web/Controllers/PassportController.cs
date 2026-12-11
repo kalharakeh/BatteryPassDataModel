@@ -337,10 +337,10 @@ public sealed class PassportController(DppReaders readers, PassportPages pages) 
                 .Where(value => value.Attribute.Change == BatteryPassWeb.Dpp.Catalog.ChangeRule.Live && value.Attribute.Property != BatteryPassWeb.Dpp.Documents.DocumentService.Accidents && value.Origin is not null) // the accident reports' page isn't a reading
                 .Select(value => (DateTime?)value.Origin!.GeneratedAtUtc)
                 .Max();
-            var (week, weekEnd) = await liveHistory.LatestWeekAsync(reader, page.Version.PackId, lastReading, cancellationToken);
-            ViewData["LiveHistory"] = week;
-            ViewData["LiveWeekEnd"] = weekEnd;
+            // Every reading (decision 131): the tab shows the latest values, then all readings, 20 at a time.
+            ViewData["LiveHistory"] = await liveHistory.AllReadingsAsync(reader, page.Version.PackId, cancellationToken);
             ViewData["LiveLatestReading"] = lastReading;
+            ViewData["LiveReadingsShown"] = BatteryPassWeb.Dpp.Pages.LatestValues.Shown(Request?.Query["readings"].ToString());
         }
 
         // The battery's cluster admins manage it from here too (step 4a); read it while its passport is marked (R6b).

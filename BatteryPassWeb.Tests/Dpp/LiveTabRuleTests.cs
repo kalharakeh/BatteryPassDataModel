@@ -57,7 +57,7 @@ public sealed class LiveTabRuleTests
 
         Assert.Contains("var live = Model.Current is null && liveValues.Length > 0", tabs, StringComparison.Ordinal);
         Assert.Contains("Model.Audiences.SelectMany(section => section.Values).Where(value => value.Attribute.Change == BatteryPassWeb.Dpp.Catalog.ChangeRule.Live)", tabs, StringComparison.Ordinal); // only what this reader may see
-        Assert.Contains("0 => \"No reading in these 7 days\"", live, StringComparison.Ordinal); // the 7 days are named by their dates (package ET, item 9)
+        Assert.Contains("var cards = LatestValues.Cards(Model.Latest, rows);", live, StringComparison.Ordinal); // each value's latest reading, whatever its age (decision 131)
         Assert.Contains("if (liveHistory is not null && page.Current is null)", controller, StringComparison.Ordinal);
     }
 }

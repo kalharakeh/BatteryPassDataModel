@@ -258,6 +258,16 @@ public sealed class BatteryApi(
         return (await ReadAsync(reader, packId, endUtc.AddHours(-MaxHistoryHours), endUtc, cancellationToken), endUtc);
     }
 
+    /// <summary>
+    /// Every reading of the battery's live values the reader may see (the Live values tab, decision 131): the same change
+    /// log and the same rule as <see cref="HistoryAsync"/>, from the battery's first reading on.
+    /// </summary>
+    public Task<IReadOnlyList<LiveHistoryEntry>> AllReadingsAsync(Reader reader, string packId, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+        return ReadAsync(reader, packId, new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc), null, cancellationToken);
+    }
+
     private async Task<IReadOnlyList<LiveHistoryEntry>> ReadAsync(Reader reader, string packId, DateTime sinceUtc, DateTime? untilUtc, CancellationToken cancellationToken)
     {
         reader = await demo.OnAsync(reader, packId, cancellationToken); // finding R03

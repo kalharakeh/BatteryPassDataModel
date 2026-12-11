@@ -286,11 +286,10 @@ public sealed class HistogramsTests
     {
         var live = File.ReadAllText(DppTestFiles.RepoFile(["web", "Views", "Passport", "_LiveHistory.cshtml"])).Replace("\r\n", "\n", StringComparison.Ordinal);
 
-        Assert.Contains("var histograms = LiveTrends.Histograms(Model.Latest);", live, StringComparison.Ordinal); // the reader's own live values
-        Assert.Contains("@foreach (var histogram in histograms)", live, StringComparison.Ordinal);
-        Assert.Contains("<h3 class=\"bp-section-subtitle\">@histogram.Title</h3>", live, StringComparison.Ordinal); // the grid's grey capitals
-        Assert.Contains("<partial name=\"_HistogramBars\" model=\"histogram\" />", live, StringComparison.Ordinal); // the bars, shared with #87's tab
-        live = File.ReadAllText(DppTestFiles.RepoFile(["web", "Views", "Passport", "_HistogramBars.cshtml"])).Replace("\r\n", "\n", StringComparison.Ordinal);
+        Assert.Contains("var cards = LatestValues.Cards(Model.Latest, rows);", live, StringComparison.Ordinal); // the reader's own live values
+        Assert.Contains("var histograms = LatestValues.Histograms(Model.Latest);", live, StringComparison.Ordinal); // the histograms as short column charts (decision 134)
+        Assert.Contains("Columns(histogram.Shown, histogram.LabelEvery);", live, StringComparison.Ordinal);
+        live = File.ReadAllText(DppTestFiles.RepoFile(["web", "Views", "Passport", "_HistogramBars.cshtml"])).Replace("\r\n", "\n", StringComparison.Ordinal); // the bars of #87's tab
         Assert.Contains("<th scope=\"row\" class=\"bp-fact-label fw-normal text-secondary text-nowrap\">@bar.Label</th>", live, StringComparison.Ordinal);
         Assert.Contains("style=\"width:@bar.Width.ToString(\"0.##\", System.Globalization.CultureInfo.InvariantCulture)%\"", live, StringComparison.Ordinal);
         Assert.Contains("<td class=\"text-end text-nowrap\">@bar.Hours</td>", live, StringComparison.Ordinal);

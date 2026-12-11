@@ -139,7 +139,7 @@ public sealed class DemoSeedTests(MongoFixture mongo)
         var changes = await rig.All("applicationAuditEvents", Builders<BsonDocument>.Filter.And(Eq("eventType", "dpp.change"), Eq("metadata.keys.key", "stateOfChargeSoC")));
         var times = changes.Select(change => DateTime.Parse(change["metadata"]["keys"].AsBsonArray.First(key => key["key"] == "stateOfChargeSoC")["generatedAt"].AsString, null, System.Globalization.DateTimeStyles.RoundtripKind)).ToList();
         Assert.True(changes.Count >= 3 * 28, $"{changes.Count} live-value saves");
-        Assert.InRange((DateTime.UtcNow - times.Min()).TotalHours, 160, 168);
+        Assert.InRange((DateTime.UtcNow - times.Min()).TotalHours, 160, 169); // the oldest reading is 168 h before the seed's now (decision 134)
     }
 
     [Fact]

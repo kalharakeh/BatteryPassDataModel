@@ -76,8 +76,8 @@ public sealed class LiveChartsTests
         Assert.DoesNotContain("bp-passport-module-list", detail, StringComparison.Ordinal);
         Assert.DoesNotContain("<partial name=\"_LiveHistory\"", detail, StringComparison.Ordinal);
         Assert.Contains("<partial name=\"_PassportTabs\" model=\"Model\" view-data=\"ViewData\" />", detail, StringComparison.Ordinal);
-        Assert.Contains("<summary>All readings (@Model.History.Count)</summary>", live, StringComparison.Ordinal); // the tab's own model since R6
-        Assert.Contains("var charts = LiveTrends.ForTab(Model.Latest, Model.History, now, Reading, end);", live, StringComparison.Ordinal); // the latest week with readings (R7)
+        Assert.Contains("<h3 class=\"bp-live-card-title\">History of readings</h3>", live, StringComparison.Ordinal); // one row per reading time (decision 134)
+        Assert.Contains("var cards = LatestValues.Cards(Model.Latest, rows);", live, StringComparison.Ordinal); // the latest values, whatever their age
         Assert.Contains("a[href^=\"#tab-\"]", Read("wwwroot", "js", "bp-passport-links.js"), StringComparison.Ordinal);
     }
 }
