@@ -134,6 +134,12 @@ public sealed record PassportPage(
     /// <summary>The version's detached proof over <see cref="EuPublicData"/> when it holds for it; null otherwise (package R2, item 5).</summary>
     public BatteryPassWeb.Dpp.Signing.SignatureProof? EuPublicProof { get; init; }
 
+    /// <summary>
+    /// The content specification IDs the EU view sends in <c>contentSpecificationIds</c> (package ET, item 7): the EU
+    /// format's releases this passport follows, shown in the header to everyone.
+    /// </summary>
+    public IReadOnlyList<string> ContentSpecificationIds { get; init; } = BatteryPassWeb.Dpp.EuView.EuFormat.ContentSpecificationIds;
+
     /// <summary>The address of <see cref="PublicData"/>: this page's address with ".json".</summary>
     public string DataHref => $"{PassportPages.SummaryHref(Address)}.json";
 
@@ -357,6 +363,9 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
             KeyFigures = KeyFigures.From(number => Find(everyone, AttributeCatalog.ByNumber(number)), Words, carbon),
             PublicData = PublicPassport.Data(everyone, reader.PublicProof(version, everyone)),
             EuPublicData = euPublic,
+            ContentSpecificationIds = euPublic?[BatteryPassWeb.Dpp.EuView.EuFields.ContentSpecificationIds] is JsonArray specifications
+                ? specifications.Select(specification => specification?.GetValue<string>()).OfType<string>().ToArray()
+                : BatteryPassWeb.Dpp.EuView.EuFormat.ContentSpecificationIds,
             EuPublicProof = reader.EuPublicProof(version, euPublic),
             Chain = detail && (who.Roles.Contains(ReaderRole.Team) || who.Roles.Contains(ReaderRole.MarketSurveillance))
                 ? await PassportChains.ForAsync(store, sources.Pack, cancellationToken)

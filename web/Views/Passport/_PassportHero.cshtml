@@ -121,6 +121,16 @@
                     <p class="bp-passport-id"><span class="bp-id-label">Passport ID</span>@await Html.PartialAsync("_IdValue", Model.Version.DigitalProductPassportId)</p>
                     <p class="bp-passport-id"><span class="bp-id-label">Battery ID</span>@await Html.PartialAsync("_IdValue", Model.Identifier)</p>
                 </div>
+                @* The EU format's releases this passport follows, as the EU view sends them (package ET, item 7). *@
+                <div class="bp-content-specifications small mt-2">
+                    <span class="bp-id-label">Content specification IDs</span>
+                    <ul class="list-unstyled mb-0">
+                        @foreach (var specification in Model.ContentSpecificationIds)
+                        {
+                            <li><code class="text-break">@specification</code></li>
+                        }
+                    </ul>
+                </div>
                 @if (Model.IsTest && detail)
                 {
                     <p class="bp-test-note">Test identifiers: these IDs are marked TEST, so this isn't a real passport. Demo batteries have them.</p>
