@@ -65,15 +65,14 @@ public sealed class LiveChartsTests
     }
 
     [Fact]
-    public void LiveValuesAndModules_ShouldBeTabs_NotCardsUnderThem()
+    public void LiveValues_ShouldBeATab_AndModulesNoTabAtAll()
     {
         var tabs = Read("Views", "Passport", "_PassportTabs.cshtml");
         var detail = Read("Views", "Passport", "Detail.cshtml");
         var live = Read("Views", "Passport", "_LiveHistory.cshtml");
 
         Assert.Contains("<div class=\"tab-pane fade@(buttons[0].Key == \"live\" ? \" show active\" : string.Empty)\" id=\"tab-live\" role=\"tabpanel\">", tabs, StringComparison.Ordinal);
-        Assert.Contains("id=\"tab-modules\" role=\"tabpanel\">", tabs, StringComparison.Ordinal);
-        Assert.Contains("var modules = Model.Modules is { Count: > 0 } listed ? listed : null;", tabs, StringComparison.Ordinal); // only for its readers
+        Assert.DoesNotContain("tab-modules", tabs, StringComparison.Ordinal); // no Modules tab for anyone (decision 122)
         Assert.DoesNotContain("bp-passport-module-list", detail, StringComparison.Ordinal);
         Assert.DoesNotContain("<partial name=\"_LiveHistory\"", detail, StringComparison.Ordinal);
         Assert.Contains("<partial name=\"_PassportTabs\" model=\"Model\" view-data=\"ViewData\" />", detail, StringComparison.Ordinal);
