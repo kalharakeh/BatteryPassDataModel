@@ -60,7 +60,7 @@ public sealed record BatteryListView(
         ("page", page > 1 ? page.ToString(CultureInfo.InvariantCulture) : null));
 
     /// <summary>The line above the list: "1–50 of 66 batteries", or "… that match".</summary>
-    public string CountLine => ListPages.CountLine(Filtering?.Page ?? ListPages.Of(Rows, 1), "battery", "batteries", Narrowed);
+    public string CountLine => ListPages.CountLine(Filtering?.Page ?? ListPages.Of(Rows, 1, Math.Max(1, Rows.Count)), "battery", "batteries", Narrowed);
 
     /// <summary>The version and its last update, short: "v2 · 3 Nov"; null for a draft.</summary>
     public static string? Updated(BatteryRow row)

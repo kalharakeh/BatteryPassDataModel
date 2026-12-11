@@ -29,7 +29,6 @@ public sealed class BatteryIdCountersTests(MongoFixture mongo)
 
         Assert.Equal(before.Real[ReleasedIdStatuses.Available] + 2, after.Real[ReleasedIdStatuses.Available]);
         Assert.Equal(before.Test[ReleasedIdStatuses.Available] + 1, after.Test[ReleasedIdStatuses.Available]);
-        Assert.Equal(after.Real, await pool.RealCountsAsync());
         Assert.Equal(ReleasedIdStatuses.All, after.Test.Keys);
     }
 

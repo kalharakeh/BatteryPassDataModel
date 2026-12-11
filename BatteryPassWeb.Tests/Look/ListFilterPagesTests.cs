@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.RegularExpressions;
 using BatteryPassWeb.Dpp.Access;
 using BatteryPassWeb.Dpp.Demo;
+using BatteryPassWeb.Dpp.Pages;
 using BatteryPassWeb.Services;
 using BatteryPassWeb.Tests.Demo;
 using BatteryPassWeb.Tests.Dpp;
@@ -69,6 +70,72 @@ public sealed partial class ListFilterPagesTests(MongoFixture mongo)
     private static IMongoCollection<BsonDocument> Packs(ShellSite site) =>
         site.Services.GetRequiredService<MongoContext>().Database!.GetCollection<BsonDocument>("dpp_packs");
 
+    /// <summary>The serial numbers on every page of a list: the first page says how many rows it has (an empty list says none).</summary>
+    private static async Task<string[]> EveryPageAsync(ShellSite site, string path, string email)
+    {
+        var first = await PageAsync(site, path, email);
+        var serials = Serials(first).ToList();
+        if (serials.Count == 0)
+        {
+            return [];
+        }
+
+        var total = int.Parse(Regex.Match(first, "of (\\d+) batter").Groups[1].Value, CultureInfo.InvariantCulture);
+        for (var page = 2; page <= (total + 49) / 50; page++)
+        {
+            serials.AddRange(Serials(await PageAsync(site, $"{path}{(path.Contains('?', StringComparison.Ordinal) ? '&' : '?')}page={page}", email)));
+        }
+
+        Assert.Equal(total, serials.Count);
+        return serials.Order(StringComparer.Ordinal).ToArray();
+    }
+
+    /// <summary>Copies of the demo's draft battery.</summary>
+    private static async Task AddDraftsAsync(ShellSite site, int count, string prefix)
+    {
+        var packs = Packs(site);
+        var draft = await packs.Find(new BsonDocument("Values.batterySerialNumber.Value", "DEMO-C7M-0002")).FirstAsync();
+        for (var number = 1; number <= count; number++)
+        {
+            await packs.InsertOneAsync(Copy(draft, prefix, number));
+        }
+    }
+
+    /// <summary>Copies of a published battery and its passport versions, as batteries of a cluster.</summary>
+    private static async Task AddPublishedAsync(ShellSite site, string serial, int count, string prefix, string clusterId)
+    {
+        var packs = Packs(site);
+        var versions = site.Services.GetRequiredService<MongoContext>().Database!.GetCollection<BsonDocument>("dpp_passport_versions");
+        var source = await packs.Find(new BsonDocument("Values.batterySerialNumber.Value", serial)).FirstAsync();
+        var published = await versions.Find(new BsonDocument("PackId", source["_id"])).ToListAsync();
+        for (var number = 1; number <= count; number++)
+        {
+            var copy = Copy(source, prefix, number);
+            copy["ClusterId"] = clusterId;
+            await packs.InsertOneAsync(copy);
+            foreach (var version in published)
+            {
+                var next = version.DeepClone().AsBsonDocument;
+                next["_id"] = $"{version["_id"].AsString}-{prefix}{number:00}";
+                next["PackId"] = copy["_id"];
+                next["DigitalProductPassportId"] = $"{version["DigitalProductPassportId"].AsString}-{prefix}{number:00}";
+                await versions.InsertOneAsync(next);
+            }
+        }
+    }
+
+    /// <summary>A pack as another battery: its own serial number and ID, since lists show one row per battery.</summary>
+    private static BsonDocument Copy(BsonDocument pack, string prefix, int number)
+    {
+        var copy = pack.DeepClone().AsBsonDocument;
+        copy["_id"] = $"pack-{prefix}-{number:00}";
+        copy["ItemKey"] = $"{prefix}{number:00}";
+        copy["Values"]["batterySerialNumber"]["Value"] = $"DEMO-{prefix}-{number:00}";
+        var identifier = copy["Values"]["uniqueProductIdentifier"]["Value"].AsString;
+        copy["Values"]["uniqueProductIdentifier"]["Value"] = $"{identifier}-{prefix}{number:00}";
+        return copy;
+    }
+
     public static TheoryData<string, string> Lists => new()
     {
         { "/admin/batteries", Team },
@@ -89,9 +156,8 @@ public sealed partial class ListFilterPagesTests(MongoFixture mongo)
         await AddGuestAsync(site);
 
         var plain = await PageAsync(site, path, email);
-        var all = Serials(plain);
+        var all = await EveryPageAsync(site, path, email);
         Assert.NotEmpty(all);
-        Assert.Contains($"1–{all.Length} of {all.Length} batter", plain, StringComparison.Ordinal);
 
         var filters = Filters(plain);
         Assert.Contains("status", filters.Keys);
@@ -99,7 +165,7 @@ public sealed partial class ListFilterPagesTests(MongoFixture mongo)
         {
             foreach (var (value, count) in choices)
             {
-                var narrowed = Serials(await PageAsync(site, $"{path}?{name}={Uri.EscapeDataString(value)}", email));
+                var narrowed = await EveryPageAsync(site, $"{path}?{name}={Uri.EscapeDataString(value)}", email);
                 Assert.Equal(count, narrowed.Length);
                 Assert.Subset(all.ToHashSet(StringComparer.Ordinal), narrowed.ToHashSet(StringComparer.Ordinal));
             }
@@ -144,16 +210,7 @@ public sealed partial class ListFilterPagesTests(MongoFixture mongo)
     public async Task TheTeamsList_ShouldShowFiftyAPage_AndKeepTheFiltersOnItsPagerLinks()
     {
         await using var site = await SiteAsync();
-        var packs = Packs(site);
-        var draft = await packs.Find(new BsonDocument("Values.batterySerialNumber.Value", "DEMO-C7M-0002")).FirstAsync();
-        for (var number = 1; number <= 60; number++)
-        {
-            var copy = draft.DeepClone().AsBsonDocument;
-            copy["_id"] = $"pack-more-{number:00}";
-            copy["ItemKey"] = $"MORE{number:00}";
-            copy["Values"]["batterySerialNumber"]["Value"] = $"DEMO-MORE-{number:00}";
-            await packs.InsertOneAsync(copy);
-        }
+        await AddDraftsAsync(site, 60, "MORE");
 
         var first = await PageAsync(site, "/admin/batteries", Team);
         var second = await PageAsync(site, "/admin/batteries?page=2", Team);
@@ -169,6 +226,61 @@ public sealed partial class ListFilterPagesTests(MongoFixture mongo)
         Assert.Contains("1–50 of 61 batteries that match", drafts, StringComparison.Ordinal);
         Assert.Contains("href=\"/admin/batteries?status=draft&model=Compact%207M&page=2\"", drafts, StringComparison.Ordinal);
         Assert.Contains("<a href=\"/admin/batteries\">Clear filters</a>", drafts, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("-3", "1–50 of 68 batteries")]
+    [InlineData("0", "1–50 of 68 batteries")]
+    [InlineData("999999999", "51–68 of 68 batteries")]
+    [InlineData("2147483647", "51–68 of 68 batteries")]
+    [InlineData("99999999999999999999", "1–50 of 68 batteries")]
+    [InlineData("two", "1–50 of 68 batteries")]
+    public async Task ATypedPageNumber_ShouldStayInsideTheList(string page, string line)
+    {
+        await using var site = await SiteAsync();
+        await AddDraftsAsync(site, 60, "MORE");
+
+        var body = await PageAsync(site, $"/admin/batteries?page={page}", Team);
+
+        Assert.Contains(line, body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ACustomerAdmin_OnPageTwoOfAFilter_ShouldSeeOnlyTheirOwn()
+    {
+        await using var site = await SiteAsync();
+        var published = Serials(await PageAsync(site, "/cluster-admin/batteries?status=active", NorthAdmin))[0];
+        await AddPublishedAsync(site, published, 60, "NORTH", "demo-north");
+        await AddPublishedAsync(site, published, 60, "SOUTH", "demo-south");
+
+        var own = await EveryPageAsync(site, "/cluster-admin/batteries?status=active", NorthAdmin);
+        var second = await PageAsync(site, "/cluster-admin/batteries?status=active&page=2", NorthAdmin);
+
+        Assert.Contains($"51–{own.Length} of {own.Length} batteries that match", second, StringComparison.Ordinal);
+        Assert.Equal(own.Length - 50, Serials(second).Length);
+        Assert.Equal(60, own.Count(serial => serial.StartsWith("DEMO-NORTH-", StringComparison.Ordinal)));
+        Assert.DoesNotContain(own, serial => serial.StartsWith("DEMO-SOUTH-", StringComparison.Ordinal));
+        Assert.Contains("href=\"/cluster-admin/batteries?status=active\"", second, StringComparison.Ordinal); // back to page 1, still filtered
+    }
+
+    [Fact]
+    public async Task ASearchAndAFilterThatFindNothing_ShouldNameBoth()
+    {
+        await using var site = await SiteAsync();
+
+        var body = await PageAsync(site, "/registry?q=nothing-like-this&status=active", Msa);
+
+        Assert.Contains("No battery matches this search and these filters.", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AListWithoutFilters_ShouldCountEveryRowItDraws()
+    {
+        var rows = Enumerable.Range(1, 60).Select(number => new BatteryRow($"pack-{number}", $"S-{number}", $"id-{number}", "Family", "Model", "Batch", null, "", null)).ToArray();
+        var list = new BatteryListView("/registry", "", rows, false, _ => "", _ => null!, _ => false);
+
+        Assert.Equal(60, list.Shown.Count);
+        Assert.Equal("1–60 of 60 batteries", list.CountLine);
     }
 
     [Fact]

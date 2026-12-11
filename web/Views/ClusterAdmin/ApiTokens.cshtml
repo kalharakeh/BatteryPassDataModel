@@ -8,6 +8,7 @@
 
 <main class="bp-page bp-admin-page">
     <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/bp-lists.css" asp-append-version="true" />
     @await Html.PartialAsync("_ClusterAdminTabs", "api-tokens")
 
     @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))

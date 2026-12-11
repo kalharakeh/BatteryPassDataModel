@@ -43,6 +43,20 @@ public sealed class PhoneBatteryRowTests(MongoFixture mongo)
             opens.Select(match => (match.Groups[1].Value, match.Groups[2].Value)));
     }
 
+    [Theory]
+    [InlineData("/admin/batteries", ToDoPageViewTests.Team)]
+    [InlineData("/registry", "demo.msa@example.test")]
+    public async Task TheTable_ShouldHaveAHeaderForEveryCell(string path, string email)
+    {
+        var body = await PageAsync(path, email);
+
+        var table = body[body.IndexOf("<table class=\"bp-phone-rows", StringComparison.Ordinal)..];
+        var head = table[..table.IndexOf("</thead>", StringComparison.Ordinal)];
+        var row = table[table.IndexOf("<tbody>", StringComparison.Ordinal)..];
+        row = row[..row.IndexOf("</tr>", StringComparison.Ordinal)];
+        Assert.Equal(Regex.Matches(row, "<td[ >]").Count, Regex.Matches(head, "<th[ >]").Count);
+    }
+
     [Fact]
     public async Task TheTeamsPage_ShouldKeepCreateCheckAllAndTheIntroCardOffThePhone()
     {

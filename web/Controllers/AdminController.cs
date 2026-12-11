@@ -103,7 +103,8 @@ public class AdminController : Controller
             From: from ?? string.Empty,
             To: to ?? string.Empty,
             Limit: Longest);
-        var events = await _applicationAuditService.ListApplicationAuditEventsAsync(filter, cancellationToken);
+        string? cutOffAt = null; // set when the read left events out, so a day's number can say "+"
+        var events = await _applicationAuditService.ListApplicationAuditEventsAsync(filter, newest => cutOffAt = newest, cancellationToken);
         var lines = await auditLines.DescribeAsync(events.Take(shown).ToArray(), cancellationToken);
         return View("AuditLog", new ApplicationAuditLogViewModel
         {
@@ -111,7 +112,7 @@ public class AdminController : Controller
             Events = events.Take(shown).ToArray(),
             Days = AuditLines.ByDay(lines, auditLines.Zone, DateTimeOffset.UtcNow),
             DayTotals = AuditLines.DayTotals(events, auditLines.Zone),
-            CutOff = events.Count >= Longest,
+            FirstShortDay = AuditLines.FirstShortDay(events, auditLines.Zone, cutOffAt),
             Show = shown,
             HasMore = events.Count > shown,
             Zone = auditLines.Zone,

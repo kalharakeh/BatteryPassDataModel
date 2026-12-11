@@ -43,6 +43,7 @@ public static class ListPages
         ArgumentNullException.ThrowIfNull(all);
         var pages = Math.Max(1, (all.Count + size - 1) / size);
         var number = Math.Clamp(asked ?? 1, 1, pages);
+        // On purpose over the page asked for: an opened or saved row is shown wherever the list now puts it.
         for (var i = 0; holding is not null && i < all.Count; i++)
         {
             if (holding(all[i]))

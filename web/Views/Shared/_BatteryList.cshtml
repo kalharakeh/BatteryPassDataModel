@@ -65,7 +65,7 @@
 <section class="bp-card bp-table-card bp-batteries-card mt-3">
     @if (Model.Shown.Count == 0)
     {
-        <p class="bp-batteries-count">@(!Model.Narrowed ? Model.Empty : Model.Searched ? $"No battery matches “{Model.Query}”." : "No battery matches these filters.")@if (Model.Narrowed)
+        <p class="bp-batteries-count">@(!Model.Narrowed ? Model.Empty : !Model.Searched ? "No battery matches these filters." : Model.Filtering?.Picked == true ? "No battery matches this search and these filters." : $"No battery matches “{Model.Query}”.")@if (Model.Narrowed)
             {
                 <text> <a href="@Model.ClearHref">Clear filters</a></text>
             }</p>
@@ -94,6 +94,7 @@
                         <th>Status @await Html.PartialAsync("_StatusHelp")</th>
                         <th>Updated</th>
                         <th class="bp-actions-column"><span class="visually-hidden">Actions</span></th>
+                        <th class="bp-phone-open"><span class="visually-hidden">Open</span></th>
                     </tr>
                 </thead>
                 <tbody>

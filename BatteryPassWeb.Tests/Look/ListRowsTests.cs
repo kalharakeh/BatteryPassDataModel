@@ -44,6 +44,18 @@ public sealed class ListRowsTests(MongoFixture mongo)
 
     private static int Panels(string body) => Regex.Matches(body, "class=\"bp-row-panel[ \"]").Count;
 
+    [Theory]
+    [InlineData("/admin/clusters?tab=api-tokens", Team)]
+    [InlineData("/cluster-admin/api-tokens", NorthAdmin)]
+    public async Task TheTokensPage_ShouldLinkTheListStylesOnce(string path, string email)
+    {
+        await using var site = await SiteAsync();
+
+        var body = await PageAsync(site, path, email);
+
+        Assert.Single(Regex.Matches(body, "/css/bp-lists\\.css"));
+    }
+
     [Fact]
     public async Task TheTeamsUsers_ShouldComeFiftyAPage_WithNoRowsFormsDrawn()
     {

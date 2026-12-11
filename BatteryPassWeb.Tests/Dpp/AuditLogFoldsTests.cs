@@ -106,6 +106,48 @@ public sealed class AuditLogFoldsTests(MongoFixture mongo)
     }
 
     [Fact]
+    public async Task WithAFilter_ADayTheReadCutsOff_ShouldNotClaimItsTotal()
+    {
+        await using var site = await SiteAsync(10, 1100);
+
+        var cut = await PageAsync(site, "/admin/audit?actor=second.person@example.test");
+        var whole = await PageAsync(site, "/admin/audit?actor=first.person@example.test");
+
+        Assert.Equal([(true, "20 of 990+ events", 20)], Folds(cut));
+        Assert.Equal([(true, "10 events", 10)], Folds(whole)); // newer than everything left unread
+    }
+
+    [Fact]
+    public async Task EveryDayAsOldAsTheCut_ShouldNotClaimItsTotal()
+    {
+        await using var site = await SiteAsync(5, 1100);
+        await site.Services.GetRequiredService<MongoContext>().Database!.GetCollection<BsonDocument>("batteryAuditEvents").InsertOneAsync(new BsonDocument
+        {
+            ["eventId"] = "event-older",
+            ["eventType"] = "battery.updated",
+            ["batteryId"] = "battery-older",
+            ["actor"] = "first.person@example.test",
+            ["message"] = "Battery updated.",
+            ["metadata"] = new BsonDocument(),
+            ["createdAt"] = Noon.AddDays(-3).ToString("O", CultureInfo.InvariantCulture),
+        });
+
+        var body = await PageAsync(site, "/admin/audit?actor=first.person@example.test");
+
+        Assert.Equal(["5 events", "1+ events"], Folds(body).Select(fold => fold.Count));
+    }
+
+    [Fact]
+    public async Task AListExactlyAsLongAsTheLongest_ShouldClaimItsTotals()
+    {
+        await using var site = await SiteAsync(1000);
+
+        var body = await PageAsync(site, "/admin/audit");
+
+        Assert.Equal("20 of 1000 events", Folds(body)[0].Count);
+    }
+
+    [Fact]
     public async Task OneEvent_ShouldBeCalledOneEvent()
     {
         await using var site = await SiteAsync(1);

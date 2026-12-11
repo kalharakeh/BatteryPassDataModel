@@ -130,7 +130,7 @@
         {
             var open = dayNumber == 0 || (Model.Show > 20 && before + day.Lines.Count > Model.Show - 20);
             var total = dayNumber < Model.DayTotals.Count ? Model.DayTotals[dayNumber] : day.Lines.Count;
-            var more = Model.CutOff && dayNumber == Model.DayTotals.Count - 1 ? "+" : string.Empty;
+            var more = dayNumber >= Model.FirstShortDay ? "+" : string.Empty;
             var count = day.Lines.Count < total
                 ? $"{day.Lines.Count} of {total}{more} events"
                 : $"{total}{more} {(total == 1 && more.Length == 0 ? "event" : "events")}";

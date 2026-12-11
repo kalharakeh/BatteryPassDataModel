@@ -278,17 +278,18 @@ public sealed partial class BatteryIdPool(
     public async Task<ReleaseSummary?> ReleaseAsync(string releaseId, CancellationToken cancellationToken = default) =>
         (await ReleasesAsync(cancellationToken)).FirstOrDefault(release => release.ReleaseId == releaseId);
 
-    /// <summary>How many real (not demo) IDs are in each status, for the page's summary (6d-2b).</summary>
-    public async Task<IReadOnlyDictionary<string, int>> RealCountsAsync(CancellationToken cancellationToken = default) =>
-        (await CountsAsync(cancellationToken)).Real;
-
-    /// <summary>The released IDs by status, real ones and test ones apart (finding U18); every status is there, at 0 too.</summary>
+    /// <summary>
+    /// The released IDs by status for the page's summary (6d-2b), real ones and test ones apart (finding U18); every
+    /// status is there, at 0 too.
+    /// </summary>
     public async Task<(IReadOnlyDictionary<string, int> Real, IReadOnlyDictionary<string, int> Test)> CountsAsync(CancellationToken cancellationToken = default)
     {
-        var all = await store.ReleasedIds.Find(Builders<ReleasedBatteryId>.Filter.Empty).ToListAsync(cancellationToken);
-        var kinds = all.ToLookup(IsForTests);
-        IReadOnlyDictionary<string, int> ByStatus(IEnumerable<ReleasedBatteryId> items) =>
-            ReleasedIdStatuses.All.ToDictionary(status => status, status => items.Count(item => item.Status == status), StringComparer.Ordinal);
+        var all = await store.ReleasedIds.Find(Builders<ReleasedBatteryId>.Filter.Empty)
+            .Project(item => new { item.Status, item.IsDemo, item.Identifier }) // only what a count needs
+            .ToListAsync(cancellationToken);
+        var kinds = all.ToLookup(item => IsForTests(item.IsDemo, item.Identifier), item => item.Status);
+        IReadOnlyDictionary<string, int> ByStatus(IEnumerable<string> statuses) =>
+            ReleasedIdStatuses.All.ToDictionary(status => status, status => statuses.Count(each => each == status), StringComparer.Ordinal);
         return (ByStatus(kinds[false]), ByStatus(kinds[true]));
     }
 
@@ -643,8 +644,10 @@ public sealed partial class BatteryIdPool(
     public static bool IsForTests(ReleasedBatteryId item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return item.IsDemo || IdentifierForms.IsTest(item.Identifier);
+        return IsForTests(item.IsDemo, item.Identifier);
     }
+
+    private static bool IsForTests(bool isDemo, string identifier) => isDemo || IdentifierForms.IsTest(identifier);
 
     /// <summary>
     /// The ID of the model a label and the export name for a released ID: its release's. For a real ID released for any

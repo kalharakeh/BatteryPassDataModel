@@ -60,7 +60,7 @@ public sealed class TestIdReleaseTests(MongoFixture mongo)
     {
         var (rig, pool) = await SeededAsync(mongo);
         using var _ = rig;
-        var counts = await pool.RealCountsAsync();
+        var counts = (await pool.CountsAsync()).Real;
         var controller = Controller(rig, test: true);
 
         Assert.IsType<RedirectResult>(await controller.ReleaseIds("Try-out", null, [], [], [], "TRY-0001\nTRY-0002", CancellationToken.None));
@@ -68,7 +68,7 @@ public sealed class TestIdReleaseTests(MongoFixture mongo)
         var released = await pool.GetAsync("TRY-0001");
         Assert.True(released!.IsDemo);
         Assert.Contains("-TEST-", released.Identifier, StringComparison.Ordinal);
-        Assert.Equal(counts, await pool.RealCountsAsync());
+        Assert.Equal(counts, (await pool.CountsAsync()).Real);
         Assert.Equal("Released 2 test battery IDs. They contain TEST and are counted apart from the real ones. \"Clear demo data\" on the Clusters tab removes them, with the test batteries made from them.", controller.TempData[ProductDataController.StatusKey]);
     }
 
@@ -113,7 +113,7 @@ public sealed class TestIdReleaseTests(MongoFixture mongo)
         var realBatch = (await rig.Store.ListBatchesAsync((await rig.Store.ListModelsAsync(familyId!)).Single(model => model.Name == "Compact 7M").Id)).Single();
         var demoBatch = (await rig.Store.FindPacksBySerialNumberAsync("DEMO-C7M-0001")).Single().BatchId;
         await Controller(rig, test: true).ReleaseIds("Try-out", null, [], [], [], "TRY-0001\nTRY-0002", CancellationToken.None);
-        var counts = await pool.RealCountsAsync();
+        var counts = (await pool.CountsAsync()).Real;
         var creation = rig.Services.GetRequiredService<PackCreationService>();
         var publication = rig.Services.GetRequiredService<PublicationService>();
 
@@ -130,7 +130,7 @@ public sealed class TestIdReleaseTests(MongoFixture mongo)
             Assert.True(published.Version is not null, published.Problem ?? string.Join("; ", published.Report?.Blocking ?? []));
         }
 
-        Assert.Equal(counts, await pool.RealCountsAsync());
+        Assert.Equal(counts, (await pool.CountsAsync()).Real);
 
         var cleared = await rig.Demo.ClearAsync(Who);
         Assert.Empty(cleared.Notes);

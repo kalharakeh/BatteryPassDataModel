@@ -19,8 +19,8 @@ public sealed class ApplicationAuditLogViewModel
     /// <summary>How many events each day of the filtered list has, newest day first, the days shown and the days after them.</summary>
     public IReadOnlyList<int> DayTotals { get; init; } = [];
 
-    /// <summary>The list is as long as it can be, so the oldest day may have more events than it counts.</summary>
-    public bool CutOff { get; init; }
+    /// <summary>The first day (0 is the newest) that may have more events than it counts, because a read limit left some out.</summary>
+    public int FirstShortDay { get; init; } = int.MaxValue;
 
     public bool HasMore { get; init; }
 

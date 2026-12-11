@@ -102,6 +102,24 @@ public sealed class AuditLines(DppStore store, DocumentStore documents, Attribut
         return events.GroupBy(auditEvent => DayOf(WhenOf(auditEvent), zone)).Select(day => day.Count()).ToArray();
     }
 
+    /// <summary>
+    /// Which day of the list (0 is the newest) is the first that may have more events than it counts: the day of the
+    /// newest event a read limit left out, and every day before it. The number of days when none is.
+    /// </summary>
+    public static int FirstShortDay(IReadOnlyList<BsonDocument> events, TimeZoneInfo zone, string? cutOffAt)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+        var days = events.Select(auditEvent => DayOf(WhenOf(auditEvent), zone)).Distinct().ToList();
+        if (cutOffAt is null)
+        {
+            return days.Count;
+        }
+
+        var cut = DayOf(WhenOf(new BsonDocument("createdAt", cutOffAt)), zone);
+        var first = days.FindIndex(day => day is null || day <= cut);
+        return first < 0 ? days.Count : first;
+    }
+
     private static DateTimeOffset? WhenOf(BsonDocument auditEvent) =>
         DateTimeOffset.TryParse(BsonHelpers.GetString(auditEvent, "createdAt"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed)
             ? parsed
