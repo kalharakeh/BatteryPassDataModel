@@ -22,6 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="..\web\BatteryPassWeb.csproj" />
     <ProjectReference Include="..\tools\V3Reset\V3Reset.csproj" />
+    <ProjectReference Include="..\tools\CheckDuplicateEmails\CheckDuplicateEmails.csproj" />
   </ItemGroup>
 
   <ItemGroup>

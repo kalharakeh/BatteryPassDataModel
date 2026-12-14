@@ -137,14 +137,22 @@ public sealed class AccountController : Controller
                     Email = model.Email,
                     Name = name,
                     RoleLabel = model.RoleLabel,
-                    ErrorMessage = "That email is already used by another account."
+                    ErrorMessage = AddressTaken
                 });
             }
         }
 
         var passwordHash = string.IsNullOrWhiteSpace(password) ? string.Empty : BCryptNet.HashPassword(password);
         await _clusterRepository.UpdateUserProfileAsync(currentEmail, name, passwordHash, cancellationToken);
-        await _clusterRepository.UpdateUserEmailAsync(currentEmail, newEmail, cancellationToken);
+        var addressTaken = false;
+        if (emailChanges && !await _clusterRepository.UpdateUserEmailAsync(currentEmail, newEmail, cancellationToken))
+        {
+            // Another account took the address a moment ago (the unique index, decision 138): the rest is saved, the address stays.
+            addressTaken = true;
+            emailChanges = false;
+            newEmail = currentEmail;
+        }
+
         await _applicationAuditService.AppendApplicationAuditEventAsync(
             "account.profile.updated",
             currentEmail,
@@ -174,9 +182,13 @@ public sealed class AccountController : Controller
             Email = emailChanges ? newEmail : currentEmail,
             Name = name,
             RoleLabel = principal == null ? AccessControlService.DisplayRoleLabel(User) : AccessControlService.DisplayRoleLabel(principal),
-            StatusMessage = "Account updated."
+            StatusMessage = "Account updated.",
+            ErrorMessage = addressTaken ? AddressTaken : string.Empty
         });
     }
+
+    /// <summary>A new address that another account has (finding W7; the unique index of decision 138).</summary>
+    public const string AddressTaken = "That email is already used by another account.";
 
     private async Task<AccountProfileViewModel> BuildModelAsync(CancellationToken cancellationToken)
     {

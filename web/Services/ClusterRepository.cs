@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using MongoDB.Bson;
 using MongoDB.Driver;
 
@@ -6,6 +7,7 @@ namespace BatteryPassWeb.Services;
 public sealed class ClusterRepository
 {
     private readonly MongoContext _mongoContext;
+    private readonly ILogger<ClusterRepository>? _logger;
 
     /// <summary>
     /// Compares addresses without regard to capitals (finding U28): new writers store them in lower case, but an older
@@ -45,9 +47,10 @@ public sealed class ClusterRepository
 
     public static readonly Collation IgnoreCase = new("en", strength: CollationStrength.Secondary);
 
-    public ClusterRepository(MongoContext mongoContext)
+    public ClusterRepository(MongoContext mongoContext, ILogger<ClusterRepository>? logger = null)
     {
         _mongoContext = mongoContext;
+        _logger = logger;
     }
 
     /// <summary>An address as the app writes it: no outer spaces, lower case.</summary>
@@ -102,6 +105,91 @@ public sealed class ClusterRepository
             cancellationToken: cancellationToken);
         await SignInAttempts.EnsureIndexesAsync(_mongoContext.Database, cancellationToken);
     }
+
+    /// <summary>The unique index on <c>users.email</c> that ignores capitals (decision 138, point 5).</summary>
+    public const string UniqueEmailIndex = "email_unique_ignoring_capitals";
+
+    /// <summary>The start of the warning when two or more accounts share an address; the addresses follow.</summary>
+    public const string DuplicateEmailsWarning = "Two or more accounts share an e-mail address, so the app can't make addresses unique yet";
+
+    /// <summary>An address that two or more accounts share, in the app's form, with each account's address as stored.</summary>
+    public sealed record DuplicateEmail(string Address, IReadOnlyList<string> AsStored);
+
+    /// <summary>
+    /// One account per address (decision 138, point 5): a unique index on <c>users.email</c> that ignores capitals, as the
+    /// app compares addresses. Accounts without an address don't count. When the database already holds two accounts with
+    /// one address (capitals and outer spaces aside), nothing changes: the app logs one warning that names the addresses
+    /// (no passwords, no tokens), makes no index, and each account still signs in as before. Made once, at start
+    /// (<see cref="ExternalApiInitializer"/>). Returns whether the index is in place.
+    /// </summary>
+    public async Task<bool> EnsureUniqueEmailsAsync(CancellationToken cancellationToken = default)
+    {
+        if (_mongoContext.Database is not { } database)
+        {
+            return false;
+        }
+
+        if (await FindDuplicateEmailsAsync(database, cancellationToken) is { Count: > 0 } duplicates)
+        {
+            _logger?.LogWarning(
+                "{Warning}: {Addresses}. Each account still signs in as before. Leave one account per address (delete the extra one, or its owner changes its address), then restart the app; tools/CheckDuplicateEmails lists them.",
+                DuplicateEmailsWarning,
+                string.Join(", ", duplicates.Select(duplicate => $"{duplicate.Address} ({duplicate.AsStored.Count} accounts)")));
+            return false;
+        }
+
+        try
+        {
+            await database.GetCollection<BsonDocument>("users").Indexes.CreateOneAsync(
+                new CreateIndexModel<BsonDocument>(
+                    Builders<BsonDocument>.IndexKeys.Ascending("email"),
+                    new CreateIndexOptions<BsonDocument>
+                    {
+                        Name = UniqueEmailIndex,
+                        Unique = true,
+                        Collation = IgnoreCase,
+                        PartialFilterExpression = Builders<BsonDocument>.Filter.Type("email", BsonType.String),
+                    }),
+                cancellationToken: cancellationToken);
+            return true;
+        }
+        catch (MongoCommandException exception)
+        {
+            // An account made between the look and the index, or an index of the same name made otherwise: the app starts all the same.
+            _logger?.LogWarning("{Warning}: the database refused the index ({Reason}). tools/CheckDuplicateEmails lists any shared address.", DuplicateEmailsWarning, exception.CodeName);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// The addresses two or more accounts share, capitals and outer spaces aside (the app's own comparison, U28), each with
+    /// the accounts' addresses as stored. Only reads. Used by the start and by tools/CheckDuplicateEmails.
+    /// </summary>
+    public static async Task<IReadOnlyList<DuplicateEmail>> FindDuplicateEmailsAsync(IMongoDatabase database, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        var groups = await database.GetCollection<BsonDocument>("users")
+            .Aggregate(new AggregateOptions { Collation = IgnoreCase })
+            .Match(Builders<BsonDocument>.Filter.Type("email", BsonType.String))
+            .Group(new BsonDocument
+            {
+                ["_id"] = new BsonDocument("$trim", new BsonDocument("input", "$email")),
+                ["count"] = new BsonDocument("$sum", 1),
+                ["emails"] = new BsonDocument("$push", "$email"),
+            })
+            .Match(Builders<BsonDocument>.Filter.Gt("count", 1))
+            .ToListAsync(cancellationToken);
+        return groups
+            .Select(group => new DuplicateEmail(
+                NormalizeEmail(group["_id"].AsString),
+                group["emails"].AsBsonArray.Select(email => email.AsString).Order(StringComparer.Ordinal).ToArray()))
+            .OrderBy(duplicate => duplicate.Address, StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    /// <summary>Whether a write was refused because another account has the address (the unique index above).</summary>
+    public static bool IsAddressTaken(MongoWriteException exception) =>
+        exception.WriteError?.Category == ServerErrorCategory.DuplicateKey;
 
     public async Task<IReadOnlyList<BsonDocument>> ListClustersAsync(CancellationToken cancellationToken = default)
     {
@@ -190,7 +278,8 @@ public sealed class ClusterRepository
             .CountDocumentsAsync(Builders<BsonDocument>.Filter.Eq("clusterId", NormalizeClusterId(clusterId)), cancellationToken: cancellationToken);
     }
 
-    public async Task UpsertUserAsync(
+    /// <returns>False, and nothing written, when another account has the address in other capitals (the unique index).</returns>
+    public async Task<bool> UpsertUserAsync(
         string email,
         string name,
         IReadOnlyList<string> roles,
@@ -199,7 +288,7 @@ public sealed class ClusterRepository
     {
         if (_mongoContext.Database == null || string.IsNullOrWhiteSpace(email))
         {
-            return;
+            return false;
         }
 
         var normalizedEmail = email.Trim().ToLowerInvariant();
@@ -229,15 +318,25 @@ public sealed class ClusterRepository
         }
 
         // An account stored with capitals is updated where it is, so no second one is made (finding U28).
-        await _mongoContext.Database.GetCollection<BsonDocument>("users").UpdateOneAsync(
-            await UserFilterAsync(normalizedEmail, cancellationToken),
-            Builders<BsonDocument>.Update.Combine(updates),
-            new UpdateOptions { IsUpsert = true },
-            cancellationToken);
+        try
+        {
+            await _mongoContext.Database.GetCollection<BsonDocument>("users").UpdateOneAsync(
+                await UserFilterAsync(normalizedEmail, cancellationToken),
+                Builders<BsonDocument>.Update.Combine(updates),
+                new UpdateOptions { IsUpsert = true },
+                cancellationToken);
+        }
+        catch (MongoWriteException exception) when (IsAddressTaken(exception))
+        {
+            return false; // another account was made with this address a moment ago
+        }
+
         if (!string.IsNullOrWhiteSpace(passwordHash))
         {
             await PasswordSetAsync(normalizedEmail, cancellationToken);
         }
+
+        return true;
     }
 
     /// <summary>
@@ -268,20 +367,27 @@ public sealed class ClusterRepository
 
         var normalizedEmail = NormalizeEmail(email);
         var now = DateTime.UtcNow.ToString("O");
-        var result = await _mongoContext.Database.GetCollection<BsonDocument>("users").UpdateOneAsync(
-            Builders<BsonDocument>.Filter.Eq("email", normalizedEmail),
-            Builders<BsonDocument>.Update
-                .SetOnInsert("email", normalizedEmail)
-                .SetOnInsert("name", string.IsNullOrWhiteSpace(name) ? normalizedEmail : name.Trim())
-                .SetOnInsert("roles", new BsonArray { AccessControlService.RoleNormalUser })
-                .SetOnInsert("passwordHash", passwordHash)
-                .SetOnInsert(CreatedInClusterField, NormalizeClusterId(clusterId))
-                .SetOnInsert(DemoMark, isDemo)
-                .SetOnInsert("createdAt", now)
-                .SetOnInsert("updatedAt", now),
-            new UpdateOptions { IsUpsert = true, Collation = IgnoreCase },
-            cancellationToken);
-        return result.UpsertedId is not null;
+        try
+        {
+            var result = await _mongoContext.Database.GetCollection<BsonDocument>("users").UpdateOneAsync(
+                Builders<BsonDocument>.Filter.Eq("email", normalizedEmail),
+                Builders<BsonDocument>.Update
+                    .SetOnInsert("email", normalizedEmail)
+                    .SetOnInsert("name", string.IsNullOrWhiteSpace(name) ? normalizedEmail : name.Trim())
+                    .SetOnInsert("roles", new BsonArray { AccessControlService.RoleNormalUser })
+                    .SetOnInsert("passwordHash", passwordHash)
+                    .SetOnInsert(CreatedInClusterField, NormalizeClusterId(clusterId))
+                    .SetOnInsert(DemoMark, isDemo)
+                    .SetOnInsert("createdAt", now)
+                    .SetOnInsert("updatedAt", now),
+                new UpdateOptions { IsUpsert = true, Collation = IgnoreCase },
+                cancellationToken);
+            return result.UpsertedId is not null;
+        }
+        catch (MongoWriteException exception) when (IsAddressTaken(exception))
+        {
+            return false; // made a moment ago by someone else: it only joins, as an existing account does
+        }
     }
 
     /// <summary>
@@ -313,9 +419,16 @@ public sealed class ClusterRepository
             update = update.SetOnInsert(CreatedInClusterField, NormalizeClusterId(clusterId));
         }
 
-        var result = await _mongoContext.Database.GetCollection<BsonDocument>("users").UpdateOneAsync(
-            Builders<BsonDocument>.Filter.Eq("email", normalizedEmail), update, new UpdateOptions { IsUpsert = true, Collation = IgnoreCase }, cancellationToken);
-        return result.UpsertedId is not null;
+        try
+        {
+            var result = await _mongoContext.Database.GetCollection<BsonDocument>("users").UpdateOneAsync(
+                Builders<BsonDocument>.Filter.Eq("email", normalizedEmail), update, new UpdateOptions { IsUpsert = true, Collation = IgnoreCase }, cancellationToken);
+            return result.UpsertedId is not null;
+        }
+        catch (MongoWriteException exception) when (IsAddressTaken(exception))
+        {
+            return false; // made a moment ago by someone else
+        }
     }
 
     /// <summary>Ties an existing account to a customer that gives it guest access (<see cref="GuestOfField"/>), before the grant is stored.</summary>
@@ -439,27 +552,46 @@ public sealed class ClusterRepository
         await PasswordSetAsync(email, cancellationToken);
     }
 
-    public async Task UpdateUserEmailAsync(string currentEmail, string newEmail, CancellationToken cancellationToken = default)
+    /// <returns>
+    /// False, and nothing changed, when another account has the new address, whatever its capitals: the unique index refuses
+    /// it, or, on a database where duplicates kept the index away, the look-up before the write.
+    /// </returns>
+    public async Task<bool> UpdateUserEmailAsync(string currentEmail, string newEmail, CancellationToken cancellationToken = default)
     {
         if (_mongoContext.Database == null || string.IsNullOrWhiteSpace(currentEmail) || string.IsNullOrWhiteSpace(newEmail))
         {
-            return;
+            return false;
         }
 
         var current = currentEmail.Trim().ToLowerInvariant();
         var next = newEmail.Trim().ToLowerInvariant();
         if (current.Equals(next, StringComparison.OrdinalIgnoreCase))
         {
-            return;
+            return true;
+        }
+
+        var account = await FindUserAsync(_mongoContext.Database, currentEmail, cancellationToken);
+        if (await FindUserAsync(_mongoContext.Database, next, cancellationToken) is { } owner
+            && (account is null || owner["_id"] != account["_id"]))
+        {
+            return false;
         }
 
         var now = DateTime.UtcNow.ToString("O");
-        await _mongoContext.Database.GetCollection<BsonDocument>("users").UpdateOneAsync(
-            await UserFilterAsync(currentEmail, cancellationToken),
-            Builders<BsonDocument>.Update
-                .Set("email", next)
-                .Set("updatedAt", now),
-            cancellationToken: cancellationToken);
+        try
+        {
+            await _mongoContext.Database.GetCollection<BsonDocument>("users").UpdateOneAsync(
+                await UserFilterAsync(currentEmail, cancellationToken),
+                Builders<BsonDocument>.Update
+                    .Set("email", next)
+                    .Set("updatedAt", now),
+                cancellationToken: cancellationToken);
+        }
+        catch (MongoWriteException exception) when (IsAddressTaken(exception))
+        {
+            return false;
+        }
+
         await _mongoContext.Database.GetCollection<BsonDocument>("clusterMemberships").UpdateManyAsync(
             MembershipsOf(current),
             Builders<BsonDocument>.Update
@@ -467,6 +599,7 @@ public sealed class ClusterRepository
                 .Set("updatedAt", now),
             new UpdateOptions { Collation = IgnoreCase },
             cancellationToken);
+        return true;
     }
 
     public async Task UpsertClusterAsync(string clusterId, string name, CancellationToken cancellationToken = default)

@@ -1,7 +1,7 @@
 namespace BatteryPassWeb.Services;
 
 /// <summary>
-/// Prepares the API tokens at startup: their indexes, the clusters' indexes, and each registered cluster's default read
+/// Prepares the API tokens at startup: their indexes, the clusters' indexes, the accounts' unique address, and each registered cluster's default read
 /// and read-write tokens (a cluster token neither creates nor publishes, so it gets no "Full access" token). The old
 /// model's sample passport, sample tokens and data repairs went with step 3d-1.
 /// </summary>
@@ -35,6 +35,7 @@ public sealed class ExternalApiInitializer
 
             await _externalApiRepository.EnsureIndexesAsync(cancellationToken);
             await _clusterRepository.EnsureIndexesAsync(cancellationToken);
+            await _clusterRepository.EnsureUniqueEmailsAsync(cancellationToken); // warns and goes on when addresses are shared (decision 138)
             await EnsureClusterTokensAsync(cancellationToken);
             _initialized = true;
         }

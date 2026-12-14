@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>CheckDuplicateEmails</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Reuses the app's own look-up, so the check finds exactly what the app warns about at start. -->
+    <ProjectReference Include="..\..\web\BatteryPassWeb.csproj" />
+  </ItemGroup>
+
+</Project>

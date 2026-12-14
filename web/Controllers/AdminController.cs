@@ -671,7 +671,13 @@ public class AdminController : Controller
     /// </summary>
     private async Task<IActionResult> AddAndInviteAsync(string email, string displayName, IReadOnlyCollection<string> roles, string back, CancellationToken cancellationToken)
     {
-        await _clusterRepository.UpsertUserAsync(email, displayName, roles.ToList(), passwordHash: null, cancellationToken);
+        if (!await _clusterRepository.UpsertUserAsync(email, displayName, roles.ToList(), passwordHash: null, cancellationToken))
+        {
+            // Made a moment ago in other capitals: the unique index refused a second account (decision 138).
+            TempData["ErrorMessage"] = AlreadyHasAnAccount;
+            return Redirect(back);
+        }
+
         var clusterId = Text(Request.Form, "clusterId");
         if (!string.IsNullOrWhiteSpace(clusterId))
         {
