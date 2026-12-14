@@ -3,7 +3,8 @@
   --bp-surface: #ffffff;
   --bp-border: #d1d7e0;
   --bp-text: #0a2850;
-  --bp-muted: #6e829f;
+  /* The secondary grey: 5.7 : 1 on white, 5.3 on the page grey, 4.9 on the pale blue tints (L02; was #6e829f, 3.9 : 1). */
+  --bp-muted: #546885;
   --bp-primary: #2a6ecf;
   --bp-primary-dark: #2058a8;
   --bp-danger: #b20018;

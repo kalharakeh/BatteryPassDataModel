@@ -40,7 +40,7 @@
   font-weight: 750;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  opacity: 0.72;
+  opacity: 1; /* was 0.72: the kind's small capitals fell to 3.6 : 1 on the badge (L02) */
 }
 
 .bp-badge small {
@@ -1418,3 +1418,9 @@ th .bp-status-help-words {
 }
 
 [data-theme="dark"] .bp-symbol-grid small { color: #cbd5e1; }
+
+/* Dark mode: the passport page's small grey texts kept the light theme's #667085 (3.3 : 1 on the dark card); they take the
+   theme's own secondary grey now, 7 : 1 (L02). */
+[data-theme="dark"] :is(.bp-hero-compact .bp-passport-modules small, .bp-hero-compact .bp-id-list .bp-id-label, .bp-hero-compact dt, .bp-tab-origin, .bp-fact-label, .bp-record-fullname, .bp-doc-list .bp-doc-open, .bp-doc-list .bp-doc-name, .bp-fold-chevron, .bp-tab-groups .bp-section-subtitle) {
+  color: var(--bp-muted);
+}

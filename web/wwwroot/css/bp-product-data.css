@@ -491,6 +491,10 @@ dialog.bp-dialog::backdrop {
   font-weight: 700;
 }
 
+[data-theme="dark"] .bp-done-mark {
+  color: #4ade80;
+}
+
 .bp-editor-progress {
   display: grid;
   justify-items: end;
@@ -1882,7 +1886,7 @@ main .bp-field-marker.is-published {
 
 .bp-battery-fixed-note {
   margin: 8px 4px 0;
-  color: #6b7a90;
+  color: var(--bp-muted);
   font-size: 0.9rem;
 }
 
@@ -3262,7 +3266,7 @@ main .bp-field-marker.is-published {
 .bp-bnav .bp-edit-nav-button.is-active {
   border-left-color: var(--bp-primary);
   background: rgba(42, 110, 207, 0.08);
-  color: var(--bp-primary);
+  color: var(--bp-primary-dark); /* the lighter blue was 4.2 : 1 on its tint (L02) */
 }
 
 .bp-bnav .bp-edit-nav-button .bp-i {
