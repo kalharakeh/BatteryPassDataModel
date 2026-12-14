@@ -68,14 +68,16 @@
     else
     {
         <h2>Values from a file</h2>
+        @* W11: one plain line first; most people never load a file by hand. *@
+        <p class="mb-1"><strong>Most batteries never need this:</strong> their battery system sends the values itself.</p>
         <p class="mb-0">
             @if (Model.ForTeam)
             {
-                <text>A JSON file for this battery: the app's upload format, or the battery system's export as it is (it also sets the module list).</text>
+                <text>To load values by hand, choose a JSON file for this battery: the battery system's export as it is (it also sets the module list), or a file made for this app.</text>
             }
             else
             {
-                <text>A JSON file for this battery: your battery system's export as it is, or the app's upload format. It changes the live values and the module list.</text>
+                <text>To load values by hand, choose a JSON file for this battery: your battery system's export as it is, or a file made for this app. It changes the live values and the module list.</text>
             }
             You see what would change before anything is saved. The help page has an example of each.
         </p>
