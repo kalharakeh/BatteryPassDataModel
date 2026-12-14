@@ -82,9 +82,9 @@ public sealed class UsersTabTests
     {
         var tab = Tab;
 
-        Assert.True(tab.IndexOf("<h2>Signing out</h2>", StringComparison.Ordinal) > tab.IndexOf("</details>", StringComparison.Ordinal));
+        Assert.True(tab.IndexOf("<h2>Logging out</h2>", StringComparison.Ordinal) > tab.IndexOf("</details>", StringComparison.Ordinal));
         Assert.Contains("action=\"/admin/clusters/session-timeout\"", tab, StringComparison.Ordinal);
-        Assert.Contains("name=\"sessionTimeoutMinutes\" aria-label=\"Sign out after\"", tab, StringComparison.Ordinal);
+        Assert.Contains("name=\"sessionTimeoutMinutes\" aria-label=\"Log out after\"", tab, StringComparison.Ordinal);
     }
 
     [Fact]

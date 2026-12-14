@@ -947,7 +947,7 @@ public sealed class AuthService : IDisposable, IAsyncDisposable
                 email,
                 "anonymous",
                 "login",
-                "Someone tried to sign in with an invitation that had expired.",
+                "Someone tried to log in with an invitation that had expired.",
                 new BsonDocument { ["email"] = email },
                 "account",
                 email,

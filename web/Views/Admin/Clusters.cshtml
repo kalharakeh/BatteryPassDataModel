@@ -260,7 +260,7 @@
         <section class="bp-card bp-console-form-card bp-setting-card mt-4" data-demo-data-card>
             <div>
                 <h2>Demo data <span class="bp-soft-tag ms-1" data-demo-data-state>@(Model.HasDemoData ? "Loaded" : "Not loaded")</span></h2>
-                <p>The Compact and Core families with @Model.DemoBatteryCount batteries in several states, three demo clusters, an account for every role but the team admin, and API tokens. Real data is never changed. Sign in with your own team account; the demo accounts cover the other roles.</p>
+                <p>The Compact and Core families with @Model.DemoBatteryCount batteries in several states, three demo clusters, an account for every role but the team admin, and API tokens. Real data is never changed. Log in with your own team account; the demo accounts cover the other roles.</p>
                 @if (!demoDataEnabled)
                 {
                     <p class="mt-1" data-demo-data-off>@DemoDataSwitch.Off</p>
@@ -297,7 +297,7 @@
         <section class="bp-card bp-console-form-card bp-tab-intro mt-4">
             <div>
                 <h2>Users</h2>
-                <p>Everyone who can sign in: their access across the app, and the clusters they belong to.</p>
+                <p>Everyone who can log in: their access across the app, and the clusters they belong to.</p>
             </div>
             <div class="bp-tab-intro-actions">
                 <span class="bp-counts">@Count(Model.Users.Count, "user", "users")</span>
@@ -311,7 +311,7 @@
                 @Html.AntiForgeryToken()
                 <div>
                     <h2 id="add-user-title">Add a user</h2>
-                    <p class="bp-help-text mb-0">We e-mail them an invitation with a one-time password. It works for 7 days; at their first sign-in they choose their own password. Their clusters are added afterwards, from their row. To change someone who already has an account, open their row in the list.</p>
+                    <p class="bp-help-text mb-0">We e-mail them an invitation with a one-time password. It works for 7 days; at their first log-in they choose their own password. Their clusters are added afterwards, from their row. To change someone who already has an account, open their row in the list.</p>
                 </div>
                 <div class="bp-field-pairs">
                     <label>
@@ -578,13 +578,13 @@
 
         <section class="bp-card bp-console-form-card bp-setting-card mt-4">
             <div>
-                <h2>Signing out</h2>
-                <p>Everyone is signed out after this long without activity.</p>
+                <h2>Logging out</h2>
+                <p>Everyone is logged out after this long without activity.</p>
             </div>
             <form method="post" action="/admin/clusters/session-timeout">
                 @Html.AntiForgeryToken()
                 <span class="bp-select-shell">
-                    <select name="sessionTimeoutMinutes" aria-label="Sign out after">
+                    <select name="sessionTimeoutMinutes" aria-label="Log out after">
                         @foreach (var option in sessionTimeoutOptions)
                         {
                             <option value="@option.Key" selected="@(option.Key == Model.SessionTimeoutMinutes)">@option.Value</option>

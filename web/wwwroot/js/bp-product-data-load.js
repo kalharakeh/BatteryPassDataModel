@@ -106,7 +106,7 @@
                 }
 
                 if (!response.ok || response.redirected) {
-                    throw new Error('The check could not be run. Reload the page, sign in again if it asks, and try again.');
+                    throw new Error('The check could not be run. Reload the page, log in again if it asks, and try again.');
                 }
 
                 return response.text();
@@ -115,7 +115,7 @@
                 const holder = document.createElement('div');
                 holder.innerHTML = html;
                 if (!holder.querySelector('[data-load-check]')) {
-                    throw new Error('The check could not be run. Reload the page, sign in again if it asks, and try again.');
+                    throw new Error('The check could not be run. Reload the page, log in again if it asks, and try again.');
                 }
 
                 result.replaceChildren(...holder.childNodes);
