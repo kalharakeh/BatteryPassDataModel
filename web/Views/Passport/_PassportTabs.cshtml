@@ -26,7 +26,7 @@
         .Concat(tabs.Skip(Model.Audiences.Count).Select(tab => (tab.Section.Key, tab.Section.Tab, Restricted: false)))
         .ToArray();
 }
-<section class="bp-card bp-report-wide-section">
+<section class="bp-card bp-report-wide-section bp-plain-labels">
     <ul class="nav nav-tabs bp-tabs" id="passport-tabs" role="tablist" style="flex-wrap:wrap;overflow-x:visible">
         @for (var index = 0; index < buttons.Length; index++)
         {
@@ -312,8 +312,8 @@
     private static bool IsLongText(ShownValue value) =>
         value.Lines.Count == 1 && value.Lines[0] is { Label: null, Href: null } line && line.Text.Length > 160;
 
-    private static string Name(ShownValue value) =>
-        value.Attribute.IsExtension ? $"{value.Attribute.Label} {value.Attribute.Name}" : value.Attribute.Name;
+    // Plain labels (G1 item 2): the attribute's own name, without "#79" or "E22"; the reference sits behind the ⓘ.
+    private static string Name(ShownValue value) => value.Attribute.Name;
 
     // "E11 · The user's role in preventing waste": the group's title already says "End of life".
     private static string FoldTitle(ShownValue value)
@@ -327,7 +327,7 @@
             name = char.ToUpperInvariant(name[0]) + name[1..];
         }
 
-        return value.Attribute.IsExtension ? $"{value.Attribute.Label} · {name}" : name;
+        return name;
     }
 
     private static string OriginWords(ValueOrigin origin) =>
@@ -339,24 +339,24 @@
     private static bool Changes(ShownValue value) =>
         value.Attribute.Change is BatteryPassWeb.Dpp.Catalog.ChangeRule.Live or BatteryPassWeb.Dpp.Catalog.ChangeRule.OnStatusChange or BatteryPassWeb.Dpp.Catalog.ChangeRule.RestatedOnStatusChange;
 
-    private static string? OriginFlag(ShownValue value) => value.Origin is null ? null : string.Empty;
+    // Every value has the ⓘ now: it carries the regulation's reference even when the value has no source line.
+    private static string? OriginFlag(ShownValue value) => string.Empty;
 
-    private static string? OriginTab(ShownValue value) => value.Origin is null ? null : "0";
+    private static string? OriginTab(ShownValue value) => "0";
 
     private void OriginNote(ShownValue value)
     {
-        if (value.Origin is not { } origin)
-        {
-            return;
-        }
-
-        <span class="bp-origin@(Changes(value) ? string.Empty : " bp-origin-inline")">
-            @if (Changes(value))
+        var origin = value.Origin;
+        <span class="bp-origin@(origin is not null && Changes(value) ? string.Empty : " bp-origin-inline")">
+            @if (origin is not null && Changes(value))
             {
                 <span class="bp-origin-date">@(origin.Measured ? "Measured" : "Entered") @ValueWords.Date(origin.GeneratedAtUtc)</span>
             }
             <span class="bp-origin-info" aria-hidden="true">ⓘ</span>
-            <span class="bp-origin-detail">@OriginWords(origin)</span>
+            <span class="bp-origin-detail">@if (origin is not null)
+                {
+                    <span class="bp-origin-line">@OriginWords(origin)</span>
+                }<span class="bp-origin-reference">@BatteryPassWeb.Dpp.Catalog.AttributeCatalog.FileReference(value.Attribute)</span></span>
         </span>
     }
 

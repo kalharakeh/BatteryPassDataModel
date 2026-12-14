@@ -257,6 +257,33 @@ public static class AttributeCatalog
     /// </summary>
     public static IReadOnlySet<int> RecycledContentShares { get; } = new HashSet<int> { 49, 50, 51, 52 };
 
+    /// <summary>
+    /// The V3 file's own name where the page name differs from it: the Commission's wording (decision 140) and #70's
+    /// "Power limit". Every other file attribute carries the file's name as it is.
+    /// </summary>
+    public static IReadOnlyDictionary<int, string> FileNames { get; } = new Dictionary<int, string>
+    {
+        [14] = "Economic operator information",
+        [19] = "Warranty period of the battery",
+        [21] = "Battery mass",
+        [43] = "Materials used in cathode, anode and electrolyte",
+        [44] = "Hazardous substances and their impact",
+        [45] = "Dismantling information: Manuals for the removal and the disassembly of the battery pack",
+        [70] = "Maximum permitted battery power",
+        [79] = "Internal resistance increase of pack (cell and module recommended)",
+        [85] = "C-rate of relevant cycle-life test",
+        [88] = "Temperature range idle state, lower boundary",
+        [89] = "Temperature range idle state, upper boundary",
+        [92] = "Information on accidents",
+    };
+
+    /// <summary>
+    /// The regulation's reference behind a passport value's ⓘ (G1, decision 138a): "#79 · " and the V3 file's name, or
+    /// the code alone ("E22") for a value added beyond the file. The passport pages' labels carry the plain name.
+    /// </summary>
+    public static string FileReference(AttributeDefinition attribute) =>
+        attribute.IsExtension ? attribute.Label : $"{attribute.Label} · {FileNames.GetValueOrDefault(attribute.Number, attribute.Name)}";
+
     /// <summary>The line under each recycled content share in the editors (decision 140).</summary>
     public const string RecycledContentLater = "Not needed from February 2027; required later, as Article 8 sets out.";
 

@@ -42,7 +42,8 @@ public sealed class CalmerSourceLineTests
         Assert.DoesNotContain("commonOrigin", Tabs, StringComparison.Ordinal);
         Assert.Contains("<span class=\"bp-origin-date\">@(origin.Measured ? \"Measured\" : \"Entered\") @ValueWords.Date(origin.GeneratedAtUtc)</span>", Tabs, StringComparison.Ordinal);
         Assert.Contains("<span class=\"bp-origin-info\" aria-hidden=\"true\">ⓘ</span>", Tabs, StringComparison.Ordinal);
-        Assert.Contains("<span class=\"bp-origin-detail\">@OriginWords(origin)</span>", Tabs, StringComparison.Ordinal);
+        // The detail holds the source line, then the regulation's reference (G1 item 2, PlainPassportLabelsTests).
+        Assert.Contains("<span class=\"bp-origin-line\">@OriginWords(origin)</span>", Tabs, StringComparison.Ordinal);
         // Only values that change keep the date; a fixed value has the ⓘ alone.
         Assert.Contains("value.Attribute.Change is BatteryPassWeb.Dpp.Catalog.ChangeRule.Live or BatteryPassWeb.Dpp.Catalog.ChangeRule.OnStatusChange or BatteryPassWeb.Dpp.Catalog.ChangeRule.RestatedOnStatusChange;", Tabs, StringComparison.Ordinal);
         // The value takes the focus, so a keyboard or a tap shows the detail too.

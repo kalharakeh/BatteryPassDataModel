@@ -65,6 +65,8 @@ public sealed partial class LongListComplianceTests
         // #70 reads "Power limit", the EU format's name (package ET, Jessica's test comments of 10 Dec 2026); eleven more
         // read the Commission's wording (package E2, decision 140; CommissionNamesTests).
         Assert.Equal(number == 70 ? "Power limit" : CommissionNames.GetValueOrDefault(number, Normalize(row.Attribute)), attribute.Name);
+        // The ⓘ on the passport pages names the file's own wording (G1 item 2): it must stay the file's.
+        Assert.Equal(Normalize(row.Attribute), AttributeCatalog.FileNames.GetValueOrDefault(number, attribute.Name));
         Assert.Equal(ExpectedAudience(row.Access), attribute.Audience);
         Assert.Equal(ExpectedSharedWith(row.Access), attribute.SharedWith);
         Assert.Equal(ExpectedLevel(number, row.Granularity), attribute.Level);

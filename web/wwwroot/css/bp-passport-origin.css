@@ -70,6 +70,19 @@
     font-size: .8125rem;
 }
 
+/* Under the ⓘ: the source line (if any), then the regulation's reference, "#79 · <the V3 file's name>" (G1 item 2). */
+.bp-origin-detail > .bp-origin-line,
+.bp-origin-detail > .bp-origin-reference {
+    display: block;
+}
+
+/* Plain labels on the passport tabs only (G1 item 2, decision 138a): the attribute's name in sentence case, not
+   capitals. Other pages that use .bp-field-grid (the header card, the accident page, the team pages) keep theirs. */
+.bp-plain-labels .bp-field-grid dt {
+    font-size: .8125rem;
+    text-transform: none;
+}
+
 /* #23: the crossed-out wheeled bin, drawn in the app (decision 126). */
 .bp-collection-symbol-body {
     display: flex;
