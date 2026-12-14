@@ -799,7 +799,7 @@ th .bp-status-help-words {
 .bp-live-spark { width: 128px; height: 48px; overflow: visible; }
 .bp-live-spark polyline { fill: none; stroke: var(--bp-primary); stroke-opacity: 0.45; stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .bp-live-spark circle { fill: var(--bp-primary); }
-.bp-live-hists { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.bp-live-hists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 12px; margin-bottom: 12px; }
 .bp-live-card { min-width: 0; padding: 14px 16px; border: 1px solid var(--bp-border); border-radius: 10px; background: var(--bp-surface); }
 .bp-live-card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
 .bp-live-card-title { margin: 0; font-size: 0.95rem; font-weight: 650; }
