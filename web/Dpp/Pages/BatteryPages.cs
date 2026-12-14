@@ -85,6 +85,9 @@ public sealed record BatteriesPage(IReadOnlyList<BatteryRow> Rows, string Query,
 public sealed record RegistryCardView(string Action, RegistryRecord? Record, string Today);
 
 /// <summary>A batch a new battery can be made in, named by its family, model, year and site.</summary>
+/// <summary>One choice in a draft's "Change the batch" or "Change the economic operator" window (finding U17).</summary>
+public sealed record DraftChoice(string Id, string Label);
+
 public sealed record BatchChoice(string BatchId, string FamilyName, string ModelName, int Year, string SiteName)
 {
     public string Label => $"{ModelName} · {Year} · {SiteName}";
@@ -263,6 +266,15 @@ public sealed record BatteryPage(
 
     /// <summary>The battery's passports, oldest first, when it was placed on the market again (redesign R6); empty otherwise.</summary>
     public IReadOnlyList<ChainLink> Chain { get; init; } = [];
+
+    /// <summary>
+    /// A draft's batches to change to (finding U17): those of its own model; empty once published, and for a new
+    /// passport's draft, which keeps its battery's batch (decision 34).
+    /// </summary>
+    public IReadOnlyList<DraftChoice> BatchChoices { get; init; } = [];
+
+    /// <summary>A draft's economic operators to change to (finding U17), as the create page lists them; empty once published.</summary>
+    public IReadOnlyList<DraftChoice> OperatorChoices { get; init; } = [];
 
     /// <summary>The team's "Passport status" card (mock-up S5, step 4c-2): invalid, marked for deletion, and their undo.</summary>
     public PassportMarkView Marks => new(
@@ -996,8 +1008,30 @@ public sealed class BatteryPages(
                 : null,
             ServiceProviderHint = SaysNone(Text(pack, PackCreationService.ServiceProviderKey)) ? ServiceProviderHintWords : null,
             ShowsSoftwareVersion = editor.SoftwareVersions.IsOn,
+            BatchChoices = versions.Count > 0 || pack.SuccessorOf is not null ? [] : await BatchChoicesAsync(sources.Model.Id, cancellationToken),
+            OperatorChoices = versions.Count > 0 ? [] : await OperatorChoicesAsync(cancellationToken),
         };
     }
+
+    /// <summary>The batches of this model, newest year first, as "2026 · Plant": a draft's batch changes within its model (U17).</summary>
+    private async Task<IReadOnlyList<DraftChoice>> BatchChoicesAsync(string modelId, CancellationToken cancellationToken)
+    {
+        var sites = (await store.ListAsync<ManufacturingSite>(cancellationToken)).ToDictionary(site => site.Id, StringComparer.Ordinal);
+        return (await store.ListAsync<ProductionBatch>(cancellationToken))
+            .Where(batch => batch.ModelId == modelId)
+            .Select(batch => (batch, site: sites.GetValueOrDefault(batch.SiteId)?.Name ?? batch.SiteId))
+            .OrderByDescending(each => each.batch.Year)
+            .ThenBy(each => each.site, StringComparer.OrdinalIgnoreCase)
+            .Select(each => new DraftChoice(each.batch.Id, $"{each.batch.Year} · {each.site}"))
+            .ToArray();
+    }
+
+    /// <summary>Every economic operator by name, as the create page lists them (U17).</summary>
+    private async Task<IReadOnlyList<DraftChoice>> OperatorChoicesAsync(CancellationToken cancellationToken) =>
+        (await store.ListAsync<EconomicOperator>(cancellationToken))
+            .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(item => new DraftChoice(item.Id, item.Name))
+            .ToArray();
 
     /// <summary>R06 (decision 77): what the battery page says when #13 says "None"; the provider is the one new batteries get.</summary>
     public static readonly string ServiceProviderHintWords =
@@ -1095,6 +1129,120 @@ public sealed class BatteryPages(
             cancellationToken: cancellationToken);
         return null;
     }
+
+    public const string BatchChangedEvent = "dpp.pack-batch-changed";
+
+    public const string OperatorChangedEvent = "dpp.pack-operator-changed";
+
+    /// <summary>Why a published battery's batch or operator doesn't change (finding U17).</summary>
+    public const string OnlyADraft = "only a draft's batch and economic operator change; this passport is published";
+
+    /// <summary>Why a draft's batch must stay within its model (finding U17; the manager, 14 Dec 2026).</summary>
+    public const string SameModelOnly = "choose a batch of the same model; for another model, remove the draft and create it again";
+
+    /// <summary>Why a new passport's draft keeps its batch (decision 34: it starts from the old battery's batch).</summary>
+    public const string SuccessorKeepsBatch = "a new passport keeps its battery's batch";
+
+    /// <summary>
+    /// Moves a draft to another batch of its model (finding U17, decision 138 point 4). Its model, so its values, battery
+    /// ID, serial format and software version, stay as they are; the demo rule of the create page applies. Logged. Null
+    /// when it changed.
+    /// </summary>
+    public async Task<string?> SetBatchAsync(string who, string packId, string? batchId, CancellationToken cancellationToken = default)
+    {
+        if (await store.LoadSourcesAsync(packId, cancellationToken) is not { } sources)
+        {
+            return "the battery was not found";
+        }
+
+        if (await store.GetLatestVersionNumberAsync(packId, cancellationToken) > 0)
+        {
+            return OnlyADraft;
+        }
+
+        if (sources.Pack.SuccessorOf is not null)
+        {
+            return SuccessorKeepsBatch;
+        }
+
+        var wanted = string.IsNullOrWhiteSpace(batchId) ? null : batchId.Trim();
+        if (wanted is null || await store.GetAsync<ProductionBatch>(wanted, cancellationToken) is not { } batch)
+        {
+            return "choose a batch";
+        }
+
+        if (batch.Id == sources.Batch.Id)
+        {
+            return "it is already in this batch";
+        }
+
+        if (batch.ModelId != sources.Model.Id)
+        {
+            return SameModelOnly;
+        }
+
+        if (DemoDataRule.HasRealId(sources.Pack) && DemoDataRule.UsesDemoData(batch, sources.Model, sources.Operator))
+        {
+            return DemoDataRule.MessageFor(batch, sources.Model, sources.Operator).TrimEnd('.');
+        }
+
+        await store.SetPackBatchAsync(packId, batch.Id, cancellationToken);
+        await LogDraftChangeAsync(who, sources.Pack, BatchChangedEvent, "batch", sources.Batch.Id, batch.Id, await BatchWordsAsync(sources.Batch, cancellationToken), await BatchWordsAsync(batch, cancellationToken), cancellationToken);
+        return null;
+    }
+
+    /// <summary>
+    /// Gives a draft another economic operator (finding U17, decision 138 point 4), from the create page's list; the demo
+    /// rule of the create page applies. A new passport's draft may change its operator too (decision 34). Logged. Null when
+    /// it changed.
+    /// </summary>
+    public async Task<string?> SetOperatorAsync(string who, string packId, string? operatorId, CancellationToken cancellationToken = default)
+    {
+        if (await store.LoadSourcesAsync(packId, cancellationToken) is not { } sources)
+        {
+            return "the battery was not found";
+        }
+
+        if (await store.GetLatestVersionNumberAsync(packId, cancellationToken) > 0)
+        {
+            return OnlyADraft;
+        }
+
+        var wanted = string.IsNullOrWhiteSpace(operatorId) ? null : operatorId.Trim();
+        if (wanted is null || await store.GetAsync<EconomicOperator>(wanted, cancellationToken) is not { } economicOperator)
+        {
+            return "choose an economic operator";
+        }
+
+        if (economicOperator.Id == sources.Operator.Id)
+        {
+            return "it already has this operator";
+        }
+
+        if (DemoDataRule.HasRealId(sources.Pack) && DemoDataRule.UsesDemoData(sources.Batch, sources.Model, economicOperator))
+        {
+            return DemoDataRule.MessageFor(sources.Batch, sources.Model, economicOperator).TrimEnd('.');
+        }
+
+        await store.SetPackOperatorAsync(packId, economicOperator.Id, cancellationToken);
+        await LogDraftChangeAsync(who, sources.Pack, OperatorChangedEvent, "economic operator", sources.Operator.Id, economicOperator.Id, sources.Operator.Name, economicOperator.Name, cancellationToken);
+        return null;
+    }
+
+    private async Task<string> BatchWordsAsync(ProductionBatch batch, CancellationToken cancellationToken) =>
+        $"{batch.Year} · {(await store.GetAsync<ManufacturingSite>(batch.SiteId, cancellationToken))?.Name ?? batch.SiteId}";
+
+    private Task LogDraftChangeAsync(string who, BatteryPack pack, string eventType, string what, string fromId, string toId, string fromWords, string toWords, CancellationToken cancellationToken) =>
+        audit.AppendApplicationAuditEventAsync(
+            eventType,
+            who,
+            "Team",
+            "form",
+            $"Draft battery {Text(pack, "batterySerialNumber") ?? pack.Id}: {what} changed from {fromWords} to {toWords}",
+            new MongoDB.Bson.BsonDocument { ["from"] = fromId, ["to"] = toId },
+            entityType: "dpp-pack",
+            entityId: pack.Id,
+            cancellationToken: cancellationToken);
 
     /// <summary>The battery's module list as the team typed it (decision 31). Null when it was saved.</summary>
     /// <summary>Why an earlier passport takes no change (redesign R7): it is kept as it was when it was replaced.</summary>

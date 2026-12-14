@@ -303,6 +303,26 @@ public sealed class BatteriesController(BatteryPages pages, DocumentService docu
         return Redirect(BatteryPages.BatteryHref(packId));
     }
 
+    /// <summary>A draft's "Change" for its batch (finding U17): another batch of its model.</summary>
+    [HttpPost("{packId}/batch")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetBatch(string packId, [FromForm] string? batchId, CancellationToken cancellationToken)
+    {
+        var problem = await pages.SetBatchAsync(Who, packId, batchId, cancellationToken);
+        Card(packId, "cluster", problem is null ? "Batch changed." : null, problem is null ? null : $"The batch wasn't changed: {problem}.");
+        return Redirect(BatteryPages.BatteryHref(packId));
+    }
+
+    /// <summary>A draft's "Change" for its economic operator (finding U17).</summary>
+    [HttpPost("{packId}/operator")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetOperator(string packId, [FromForm] string? operatorId, CancellationToken cancellationToken)
+    {
+        var problem = await pages.SetOperatorAsync(Who, packId, operatorId, cancellationToken);
+        Card(packId, "cluster", problem is null ? "Economic operator changed." : null, problem is null ? null : $"The economic operator wasn't changed: {problem}.");
+        return Redirect(BatteryPages.BatteryHref(packId));
+    }
+
     /// <summary>The team cancels a hand-over waiting for the receiving cluster's answer (design 7.8, step 4d).</summary>
     [HttpPost("{packId}/handover/cancel")]
     [ValidateAntiForgeryToken]

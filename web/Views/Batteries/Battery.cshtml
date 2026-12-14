@@ -118,13 +118,13 @@
                 <details class="bp-bh-details" open data-fold-on-phone>
                     <summary>More details</summary>
                     <dl class="bp-bh-facts">
-                        <div><dt>Batch</dt><dd class="text-wrap" title="@Model.BatchLabel"><a href="/admin/batches/@Uri.EscapeDataString(sources.Batch.Id)">@Model.BatchLabel</a></dd></div>
+                        <div><dt>Batch @if (Model.BatchChoices.Count > 0) {<button type="button" class="bp-text-button" data-open-dialog="batch-dialog">Change</button>}</dt><dd class="text-wrap" title="@Model.BatchLabel"><a href="/admin/batches/@Uri.EscapeDataString(sources.Batch.Id)">@Model.BatchLabel</a></dd></div>
                         @* Hidden while DPP_SOFTWARE_VERSIONS is off (decision 127). *@
                         @if (Model.ShowsSoftwareVersion)
                         {
                         <div><dt>Software version</dt><dd class="text-wrap@(sources.Version is null ? " bp-batteries-muted" : null)" data-software-version>@if (sources.Version is { } softwareVersion) {<a href="@ProductDataPages.SoftwareVersionHref(softwareVersion.Id)">@softwareVersion.Number</a>} else {<text>None yet</text>}</dd></div>
                         }
-                        <div><dt>Economic operator</dt><dd class="text-wrap" title="@sources.Operator.Name"><a href="@ProductDataPages.SitesHref("operator", sources.Operator.Id)">@sources.Operator.Name</a></dd></div>
+                        <div><dt>Economic operator @if (Model.OperatorChoices.Count > 0) {<button type="button" class="bp-text-button" data-open-dialog="operator-dialog">Change</button>}</dt><dd class="text-wrap" title="@sources.Operator.Name"><a href="@ProductDataPages.SitesHref("operator", sources.Operator.Id)">@sources.Operator.Name</a></dd></div>
                         <div><dt>Cluster @if (!publication.Replaced) {<button type="button" class="bp-text-button" data-open-dialog="cluster-dialog">Change</button>}</dt><dd class="text-wrap@(Model.Pack.ClusterId is null ? " bp-batteries-muted" : null)">@Model.ClusterLabel</dd></div>
                         @if (publication.IsPublished)
                         {
@@ -467,6 +467,53 @@
     @if (Model.RemovePassport is { } removal && !Model.RemovalStarted)
     {
         @await Html.PartialAsync("~/Views/Batteries/_RemovePassportDialog.cshtml", (Model.RemovePassportAction, removal))
+    }
+    @* Finding U17: a draft changes its batch (within its model) and its economic operator. *@
+    @if (Model.BatchChoices.Count > 0)
+    {
+        <dialog id="batch-dialog" class="bp-modal-panel bp-dialog" aria-labelledby="batch-dialog-title">
+            <form method="post" action="@href/batch">
+                @Html.AntiForgeryToken()
+                <h2 id="batch-dialog-title">Change the batch</h2>
+                <p class="bp-help-text">Only while the battery is a draft. The batches of its model are listed; for another model, remove the draft and create it again. Its values, battery ID and software version stay.</p>
+                <label class="bp-product-version-selected-field">
+                    <span>Batch</span>
+                    <select name="batchId">
+                        @foreach (var choice in Model.BatchChoices)
+                        {
+                            <option value="@choice.Id" selected="@(choice.Id == sources.Batch.Id)">@choice.Label</option>
+                        }
+                    </select>
+                </label>
+                <div class="bp-dialog-actions">
+                    <button type="submit" formmethod="dialog" formnovalidate class="bp-secondary-button">Cancel</button>
+                    <button type="submit" class="bp-primary-button">Save batch</button>
+                </div>
+            </form>
+        </dialog>
+    }
+    @if (Model.OperatorChoices.Count > 0)
+    {
+        <dialog id="operator-dialog" class="bp-modal-panel bp-dialog" aria-labelledby="operator-dialog-title">
+            <form method="post" action="@href/operator">
+                @Html.AntiForgeryToken()
+                <h2 id="operator-dialog-title">Change the economic operator</h2>
+                <p class="bp-help-text">Only while the battery is a draft. The operator that places the battery on the market (#7 and #14 on its passport).</p>
+                <label class="bp-product-version-selected-field">
+                    <span>Economic operator</span>
+                    <select name="operatorId">
+                        @foreach (var choice in Model.OperatorChoices)
+                        {
+                            <option value="@choice.Id" selected="@(choice.Id == sources.Operator.Id)">@choice.Label</option>
+                        }
+                    </select>
+                </label>
+                <div class="bp-dialog-actions">
+                    <button type="submit" formmethod="dialog" formnovalidate class="bp-secondary-button">Cancel</button>
+                    <button type="submit" class="bp-primary-button">Save operator</button>
+                </div>
+            </form>
+        </dialog>
     }
     <dialog id="cluster-dialog" class="bp-modal-panel bp-dialog" aria-labelledby="cluster-dialog-title">
         <form method="post" action="@href/cluster">

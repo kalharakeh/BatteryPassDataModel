@@ -681,6 +681,14 @@ public sealed class DppStore
     }
 
     /// <summary>Moves a pack to another cluster, or to none; false when no pack has that id. The cluster isn't passport data.</summary>
+    /// <summary>A draft's batch (finding U17): only <see cref="Pages.BatteryPages.SetBatchAsync"/> changes it, while it is a draft.</summary>
+    public async Task<bool> SetPackBatchAsync(string packId, string batchId, CancellationToken cancellationToken = default) =>
+        (await Collection<BatteryPack>().UpdateOneAsync(pack => pack.Id == packId, Builders<BatteryPack>.Update.Set(pack => pack.BatchId, batchId), cancellationToken: cancellationToken)).MatchedCount == 1;
+
+    /// <summary>A draft's economic operator (finding U17): only <see cref="Pages.BatteryPages.SetOperatorAsync"/> changes it, while it is a draft.</summary>
+    public async Task<bool> SetPackOperatorAsync(string packId, string operatorId, CancellationToken cancellationToken = default) =>
+        (await Collection<BatteryPack>().UpdateOneAsync(pack => pack.Id == packId, Builders<BatteryPack>.Update.Set(pack => pack.OperatorId, operatorId), cancellationToken: cancellationToken)).MatchedCount == 1;
+
     public async Task<bool> SetPackClusterAsync(string packId, string? clusterId, CancellationToken cancellationToken = default)
     {
         var result = await Collection<BatteryPack>().UpdateOneAsync(
