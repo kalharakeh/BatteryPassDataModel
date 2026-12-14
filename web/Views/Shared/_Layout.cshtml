@@ -34,6 +34,7 @@
 </head>
 <body>
     @await Html.PartialAsync("_Icons")
+    <a class="bp-skip-link" href="#main-content">Skip to content</a>
     <div class="bp-shell">
         @* The one top bar (finding L04, the owner's picture of 13 Nov 2026): the name, the main links, the account menu. On a
            phone the links move into the account menu; a visitor keeps Help, the theme and Log in in the bar. *@
@@ -123,7 +124,7 @@
             <script src="~/js/bp-topbar.js" asp-append-version="true" defer></script>
         </header>
 
-        <main class="bp-main @mainClass">
+        <main id="main-content" tabindex="-1" class="bp-main @mainClass">
             @RenderBody()
         </main>
 

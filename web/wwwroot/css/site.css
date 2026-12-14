@@ -2622,6 +2622,33 @@ a:hover {
   color: #04152b;
 }
 
+/* "Skip to content" (P04): the first stop on every page, out of sight until the keyboard reaches it. */
+.bp-skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1100;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--bp-surface);
+  color: var(--bp-text);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 0 0 2px var(--bp-primary-dark), 0 6px 18px rgba(10, 40, 80, 0.25);
+  transform: translateY(-200%);
+}
+
+.bp-skip-link:focus,
+.bp-skip-link:focus-visible {
+  transform: none;
+  outline: 3px solid var(--bp-primary);
+  outline-offset: 2px;
+}
+
+main:focus {
+  outline: none;
+}
+
 .bp-software-panel {
   display: grid;
   gap: 18px;
