@@ -289,6 +289,12 @@ public sealed record BatteryPage(
     /// <summary>The passport values editor as the page shows it: read-only, with the reason, once nothing changes (redesign R1).</summary>
     public RecordEditorView Editor => Cards.FrozenNote is { } note ? Values with { FrozenNote = note } : Values;
 
+    /// <summary>
+    /// U13: once the passport is published the battery's own values are few (#13; the others are fixed and shown at the
+    /// top), so they sit in the overview instead of a section of their own. A values save then comes back to the overview.
+    /// </summary>
+    public bool ValuesInTheOverview => Publication.IsPublished;
+
     /// <summary>What the overview asks the team to do: the missing values by group, the problems, and publishing once ready.</summary>
     public int NeedsYou => Publication.Missing.Count + Publication.Problems.Count + (Publication.QuestionsHref is null ? 0 : 1)
         + (!Publication.IsPublished && Publication.Ready ? 1 : 0);
@@ -301,11 +307,18 @@ public sealed record BatteryPage(
     {
         get
         {
+            // W06: a draft's count of missing values is in its overview only; the menu says where it stands in words.
             var sections = new List<BatterySection>
             {
-                new(BatterySections.Overview, "Overview", "overview", NeedsYou == 0 ? "Nothing needs you" : $"{Words.Count(NeedsYou, "thing")} to do"),
-                new("values", "Passport values", "values", Editor.Missing > 0 ? $"{Editor.Missing} missing" : Editor.QuestionsUnanswered ? "Model questions to answer" : "All filled in"),
+                new(BatterySections.Overview, "Overview", "overview", !Publication.IsPublished
+                    ? Publication.Ready ? "Ready to publish" : "Not ready to publish"
+                    : NeedsYou == 0 ? "Nothing needs you" : $"{Words.Count(NeedsYou, "thing")} to do"),
             };
+            if (!ValuesInTheOverview)
+            {
+                sections.Add(new("values", "Passport values", "values", Editor.Missing > 0 ? "To fill in" : Editor.QuestionsUnanswered ? "Model questions to answer" : "All filled in"));
+            }
+
             if (Status is { } status)
             {
                 sections.Add(new("status", "Status", "swap", BatterySections.StatusHint(status)));

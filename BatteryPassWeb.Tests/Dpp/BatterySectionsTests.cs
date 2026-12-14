@@ -42,12 +42,12 @@ public sealed class BatterySectionsTests(MongoFixture mongo)
         var published = (await BatteryTesting.Pages(rig).BatteryAsync(rig.PackId))!.Sections;
         var unpublished = (await BatteryTesting.Pages(draft).BatteryAsync(draft.PackId))!.Sections;
 
-        Assert.Equal(["overview", "values", "status", "live", "accidents", "modules", "versions", "registry"], published.Select(section => section.Id)); // no Passport status section (R5); the EU registry last (R02)
+        Assert.Equal(["overview", "status", "live", "accidents", "modules", "versions", "registry"], published.Select(section => section.Id)); // no Passport status section (R5); the EU registry last (R02); once published the values sit in the overview (U13)
         Assert.Equal("Nothing needs you", published[0].Hint);
         Assert.Equal("Original", published.Single(section => section.Id == "status").Hint);
         Assert.Equal(1, published.Single(section => section.Id == "versions").Count);
         Assert.Equal(["overview", "values", "status", "live", "accidents", "modules", "versions"], unpublished.Select(section => section.Id));
-        Assert.EndsWith("to do", unpublished[0].Hint, StringComparison.Ordinal);
+        Assert.Contains(unpublished[0].Hint, new[] { "Ready to publish", "Not ready to publish" }); // one count, in the overview (W06)
     }
 
     [Fact]

@@ -36,6 +36,20 @@
     {
         @await Html.PartialAsync("~/Views/Batteries/_CardMessages.cshtml", name)
     }
+
+    // The battery's own passport values: a section of their own on a draft, part of the overview once published (U13).
+    async Task ValuesAsync()
+    {
+        @await Html.PartialAsync("~/Views/ProductData/_RecordEditor.cshtml", Model.Editor)
+        @if (Model.ServiceProviderHint is { } providerHint)
+        {
+            <p class="bp-battery-fixed-note">@providerHint</p>
+        }
+        @if (publication.IsPublished)
+        {
+            <p class="bp-battery-fixed-note">The serial number, manufacturing date and warranty are fixed now that the passport is published; they're shown at the top.</p>
+        }
+    }
 }
 
 <main class="bp-page bp-admin-page bp-battery-page">
@@ -375,6 +389,14 @@
                     </div>
                 </section>
 
+                @if (Model.ValuesInTheOverview)
+                {
+                    @* U13: once published, the battery's own values (#13) sit here, not in a section of their own. *@
+                    <div id="values">
+                        @{ await ValuesAsync(); }
+                    </div>
+                }
+
                 @if (!publication.IsPublished)
                 {
                     <details class="bp-card bp-remove-record mt-4" id="remove" open="@(card == "remove" || Context.Request.Query["open"] == "remove")">
@@ -396,17 +418,12 @@
                 }
             </div>
 
-            <div data-section="values" hidden="@Hidden("values")" id="values">
-                @await Html.PartialAsync("~/Views/ProductData/_RecordEditor.cshtml", Model.Editor)
-                @if (Model.ServiceProviderHint is { } providerHint)
-                {
-                    <p class="bp-battery-fixed-note">@providerHint</p>
-                }
-                @if (publication.IsPublished)
-                {
-                    <p class="bp-battery-fixed-note">The serial number, manufacturing date and warranty are fixed now that the passport is published; they're shown at the top.</p>
-                }
-            </div>
+            @if (!Model.ValuesInTheOverview)
+            {
+                <div data-section="values" hidden="@Hidden("values")" id="values">
+                    @{ await ValuesAsync(); }
+                </div>
+            }
 
             @if (Model.Status is { } statusCard)
             {

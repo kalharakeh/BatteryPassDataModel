@@ -22,7 +22,7 @@
                 {
                     <svg class="bp-spark" viewBox="0 0 140 36" preserveAspectRatio="none" role="img" aria-label="@tile.TrendWords"><polyline points="@line" /></svg>
                 }
-                else
+                else if (tile.TrendWords.Length > 0)
                 {
                     <span class="bp-tile-flat">@tile.TrendWords</span>
                 }
