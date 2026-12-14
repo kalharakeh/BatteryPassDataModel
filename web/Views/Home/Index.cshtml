@@ -3,7 +3,7 @@
     var searchQuery = ViewData["SearchQuery"] as string ?? string.Empty;
     var searchWasNotFound = ViewData["SearchNotFound"] is true;
 }
-<main class="bp-landing">
+<div class="bp-landing">
     <div class="bp-landing-content">
         <div>
             <h1>Find a battery passport</h1>
@@ -84,7 +84,7 @@
             <p class="bp-qr-status" data-qr-status>QR scan failed? Type the battery's serial number in the search field.</p>
         </section>
     </div>
-</main>
+</div>
 
 @section Scripts {
     <script src="~/lib/jsqr/jsQR.js" asp-append-version="true"></script>

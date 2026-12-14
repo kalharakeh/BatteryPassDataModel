@@ -6,7 +6,7 @@
     // list (decision 124): the Registry's hand-overs and use notice are here too.
     ViewData["Title"] = "Batteries";
 }
-<main class="bp-page bp-admin-page">
+<div class="bp-page bp-admin-page">
     <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
     @await Html.PartialAsync("_ClusterAdminTabs", "batteries")
     @await Html.PartialAsync("~/Views/ProductData/_Messages.cshtml")
@@ -21,4 +21,4 @@
         ClusterWord = Model.Team ? "Cluster" : "Customer",
         Filtering = Model.Filtering,
     })
-</main>
+</div>

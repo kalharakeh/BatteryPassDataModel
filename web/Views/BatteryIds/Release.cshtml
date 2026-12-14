@@ -12,7 +12,7 @@
     var labels = $"/admin/battery-ids/labels?release={Uri.EscapeDataString(release.ReleaseId)}&voided=true";
 }
 
-<main class="bp-page bp-admin-page">
+<div class="bp-page bp-admin-page">
     <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/bp-battery-ids.css" asp-append-version="true" />
     <nav class="bp-breadcrumb" aria-label="Breadcrumb">
@@ -61,7 +61,7 @@
     </section>
 
     @await Html.PartialAsync("_VoidDialogs", here)
-</main>
+</div>
 
 @section Scripts {
     <script src="~/js/bp-admin-pages.js" asp-append-version="true"></script>

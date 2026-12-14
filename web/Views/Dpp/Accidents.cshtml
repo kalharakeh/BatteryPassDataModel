@@ -11,7 +11,7 @@
         ? $"{bytes} bytes"
         : bytes < 1048576 ? $"{(bytes / 1024.0).ToString("0", CultureInfo.InvariantCulture)} KB" : $"{(bytes / 1048576.0).ToString("0.#", CultureInfo.InvariantCulture)} MB";
 }
-<main class="bp-page">
+<div class="bp-page">
     <section class="bp-card bp-report-wide-section">
         <span class="bp-summary-title">Accident reports</span>
         <h1 class="h3 mt-2 mb-2" title="Battery serial number">@Model.SerialNumber</h1>
@@ -53,4 +53,4 @@
             </div>
         }
     </section>
-</main>
+</div>

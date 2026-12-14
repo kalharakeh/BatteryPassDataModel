@@ -31,7 +31,7 @@
     }
 }
 
-<main class="bp-page bp-admin-page">
+<div class="bp-page bp-admin-page">
     <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
     <nav class="bp-breadcrumb" aria-label="Breadcrumb">
         <a href="/admin/families">Battery families</a>
@@ -522,7 +522,7 @@
     </div>
     @* Asks before a removal that can't be undone (redesign R6). *@
     @await Html.PartialAsync("_ConfirmModal")
-</main>
+</div>
 
 @section Scripts {
     <script src="~/js/bp-record-editor.js" asp-append-version="true"></script>

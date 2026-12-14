@@ -9,7 +9,7 @@
 }
 
 @* R4c: the Registry IDs the EU's dashboard returns, pasted in one go. The app's own data, never passport data. *@
-<main class="bp-page bp-admin-page">
+<div class="bp-page bp-admin-page">
     <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
     @await Html.PartialAsync("_AdminTabs", "batteries")
     @await Html.PartialAsync("~/Views/ProductData/_Messages.cshtml")
@@ -109,4 +109,4 @@
             }
         </section>
     }
-</main>
+</div>

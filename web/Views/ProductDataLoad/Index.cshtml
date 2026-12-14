@@ -6,7 +6,7 @@
     var loadMegabytes = Model.MaxLoadBytes / (1024 * 1024);
 }
 
-<main class="bp-page bp-admin-page">
+<div class="bp-page bp-admin-page">
     <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
     <nav class="bp-breadcrumb" aria-label="Breadcrumb">
         <a href="/admin/families">Battery families</a>
@@ -69,7 +69,7 @@
             @await Html.PartialAsync("_Check", Model)
         }
     </div>
-</main>
+</div>
 
 @section Scripts {
     <script src="~/js/bp-product-data-load.js" asp-append-version="true"></script>

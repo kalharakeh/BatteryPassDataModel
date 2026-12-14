@@ -4,7 +4,7 @@
     ViewData["Title"] = "Battery families";
 }
 
-<main class="bp-page bp-admin-page">
+<div class="bp-page bp-admin-page">
     <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
     @await Html.PartialAsync("_AdminTabs", "products")
     @await Html.PartialAsync("_Messages")
@@ -86,7 +86,7 @@
             }
         </section>
     }
-</main>
+</div>
 
 @section Scripts {
     <script src="~/js/bp-record-editor.js" asp-append-version="true"></script>

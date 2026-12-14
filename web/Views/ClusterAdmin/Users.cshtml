@@ -23,7 +23,7 @@
     string Count(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
 }
 
-<main class="bp-page bp-admin-page">
+<div class="bp-page bp-admin-page">
     <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/bp-user-forms.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/bp-lists.css" asp-append-version="true" />
@@ -297,7 +297,7 @@
     }
 
     @await Html.PartialAsync("_ConfirmModal")
-</main>
+</div>
 
 @section Scripts {
     <script src="~/js/bp-admin-pages.js" asp-append-version="true"></script>

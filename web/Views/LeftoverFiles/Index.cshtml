@@ -9,7 +9,7 @@
     static string When(DateTime utc) => utc == DateTime.MinValue ? "unknown" : utc.ToString("d MMM yyyy HH:mm 'UTC'", CultureInfo.GetCultureInfo("en-GB"));
 }
 
-<main class="bp-page bp-admin-page">
+<div class="bp-page bp-admin-page">
     <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/bp-lists.css" asp-append-version="true" />
     @await Html.PartialAsync("_AdminTabs", string.Empty)
@@ -69,4 +69,4 @@
             </div>
         }
     </section>
-</main>
+</div>

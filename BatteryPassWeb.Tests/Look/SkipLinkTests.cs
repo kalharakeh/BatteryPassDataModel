@@ -50,4 +50,15 @@ public sealed class SkipLinkTests
 
         Assert.Equal(["Labels.cshtml"], own);
     }
+
+    [Fact]
+    public void OnlyTheLayoutAndThePrintedSheet_ShouldHaveAMainElement_SoThePagesDoNotNestOne()
+    {
+        var views = Path.GetDirectoryName(DppTestFiles.RepoFile("web", "Views", "Shared", "_Layout.cshtml"))! + "/..";
+        var withMain = Directory.EnumerateFiles(views, "*.cshtml", SearchOption.AllDirectories)
+            .Where(file => File.ReadAllText(file).Contains("<main", StringComparison.Ordinal))
+            .Select(file => Path.GetFileName(file)).Order(StringComparer.Ordinal).ToArray();
+
+        Assert.Equal(["Labels.cshtml", "_Layout.cshtml"], withMain);
+    }
 }

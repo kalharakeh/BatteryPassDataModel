@@ -69,7 +69,7 @@ public sealed class BatteryPageLayoutTests
         var bar = header[header.IndexOf("<div class=\"bp-bh-bar\">", StringComparison.Ordinal)..];
         var nav = View("Batteries", "_BatteryNav.cshtml");
 
-        Assert.Contains("<main class=\"bp-page bp-admin-page bp-battery-page\">", page, StringComparison.Ordinal);
+        Assert.Contains("<div class=\"bp-page bp-admin-page bp-battery-page\">", page, StringComparison.Ordinal);
         Assert.Contains("@if (Model.PictureHref is { } picture)", header, StringComparison.Ordinal);
         Assert.Contains("<div class=\"bp-bh-picture\"><img src=\"@picture\"", header, StringComparison.Ordinal); // a real picture, a column beside the text
         // The box fits the picture's visible shape: no minimum width, and the script cuts transparent margins off (owner, 2 Nov 2026).

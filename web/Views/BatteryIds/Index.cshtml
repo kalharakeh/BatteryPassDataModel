@@ -17,7 +17,7 @@
     string TabClass(string tab) => Model.Tab == tab ? "bp-subtab is-active" : "bp-subtab";
 }
 
-<main class="bp-page bp-admin-page">
+<div class="bp-page bp-admin-page">
     <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/bp-battery-ids.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/bp-lists.css" asp-append-version="true" />
@@ -278,7 +278,7 @@
     }
 
     @await Html.PartialAsync("_VoidDialogs", here)
-</main>
+</div>
 
 @section Scripts {
     <script src="~/js/bp-admin-pages.js" asp-append-version="true"></script>

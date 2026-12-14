@@ -5,7 +5,7 @@
     ViewData["Title"] = "Batteries";
 }
 
-<main class="bp-page bp-admin-page">
+<div class="bp-page bp-admin-page">
     <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
     @await Html.PartialAsync("_AdminTabs", "batteries")
     @await Html.PartialAsync("~/Views/ProductData/_Messages.cshtml")
@@ -80,4 +80,4 @@
         OnlyNotInTheRegistry = Model.OnlyNotInTheRegistry,
         Empty = "No batteries yet. Use Create battery to add the first; it starts as a draft.",
     })
-</main>
+</div>

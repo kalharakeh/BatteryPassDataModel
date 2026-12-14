@@ -37,7 +37,7 @@ script {
    plain column, and the hero has its own grid. */
 .bp-shell,
 main.bp-main,
-main.bp-page {
+.bp-page {
   display: block !important;
   width: auto !important;
   max-width: none !important;

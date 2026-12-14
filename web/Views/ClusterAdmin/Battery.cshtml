@@ -17,7 +17,7 @@
     var testIds = Identifiers.IsTestIdentifier(Model.Identifier);
 }
 
-<main class="bp-page bp-admin-page bp-battery-page">
+<div class="bp-page bp-admin-page bp-battery-page">
     <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
     <nav class="bp-breadcrumb" aria-label="Breadcrumb">
         <a href="/cluster-admin/batteries">Batteries</a>
@@ -207,7 +207,7 @@
             @await Html.PartialAsync("~/Views/ClusterAdmin/_HandOverDialog.cshtml", Model.HandOver)
         </div>
     }
-</main>
+</div>
 
 @section Scripts {
     <script src="~/js/bp-record-editor.js" asp-append-version="true"></script>

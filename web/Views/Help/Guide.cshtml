@@ -19,7 +19,7 @@
         (Role: AccessControlService.RoleLiTreatment, Who: "Authorised treatment and WEEE facilities", Sees: "the safety measures"),
     }.Where(role => User.IsInRole(role.Role)).ToArray();
 }
-<main class="bp-page bp-help-page">
+<div class="bp-page bp-help-page">
     <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
     <div class="bp-admin-heading">
         <h1>Help</h1>
@@ -347,4 +347,4 @@
             }
         </div>
     </div>
-</main>
+</div>

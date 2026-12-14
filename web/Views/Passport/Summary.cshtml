@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="~/css/bp-passport-origin.css" asp-append-version="true" />
 @* The same passport's public part as data (finding R07). *@
 <link rel="alternate" type="application/json" href="@Model.DataHref" />
-<main class="bp-page">
+<div class="bp-page">
     <partial name="_PassportHero" model="Model" view-data="ViewData" />
 
     @* Key figures (redesign R5, owner's item 4): the old report card, renamed and widened. *@
@@ -20,4 +20,4 @@
     }
 
     <partial name="_PassportTabs" model="Model" />
-</main>
+</div>

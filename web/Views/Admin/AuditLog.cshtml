@@ -15,7 +15,7 @@
     var moreHref = $"/admin/audit?{string.Join("&", query)}";
 }
 
-<main class="bp-page bp-admin-page bp-audit-log">
+<div class="bp-page bp-admin-page bp-audit-log">
     <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/bp-lists.css" asp-append-version="true" />
     @await Html.PartialAsync("_AdminTabs", "audit")
@@ -154,7 +154,7 @@
             </div>
         }
     </section>
-</main>
+</div>
 
 @functions {
     private IHtmlContent Option(string value, string label, string selectedValue)

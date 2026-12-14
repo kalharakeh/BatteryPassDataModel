@@ -5,7 +5,7 @@
 }
 
 @* Package SV1: a model's software version, with its Performance and durability values. *@
-<main class="bp-page bp-admin-page">
+<div class="bp-page bp-admin-page">
     <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
     <nav class="bp-breadcrumb" aria-label="Breadcrumb">
         <a href="/admin/families">Battery families</a>
@@ -25,7 +25,7 @@
     @await Html.PartialAsync("_Messages")
     @await Html.PartialAsync("_RecordEditor", Model.Editor)
     @await Html.PartialAsync("_ConfirmModal")
-</main>
+</div>
 
 @section Scripts {
     <script src="~/js/bp-record-editor.js" asp-append-version="true"></script>
