@@ -41,7 +41,8 @@ public sealed class TapTargetTests
         var status = Shared("bp-status.css");
 
         Assert.Contains(".bp-tap-link,\n.bp-tap-fold > summary,\n.bp-bh-details > summary,", status, StringComparison.Ordinal);
-        Assert.Contains(".bp-tap-fold > summary,\n.bp-attr-audience summary {\n  display: flex;", status, StringComparison.Ordinal);
+        // A summary stays a list item: "display: flex" took its opening triangle away.
+        Assert.Contains(".bp-tap-fold > summary,\n.bp-attr-audience summary {\n  line-height: 24px;\n}", status, StringComparison.Ordinal);
         Assert.Contains("  min-height: 24px;\n}\n\n.bp-tap-link,\n.bp-accident-readers a {\n  display: inline-flex;", status, StringComparison.Ordinal);
         Assert.Contains("class=\"bp-tap-link\" href=\"@ReaderPages.AccidentsHref(Model.Version.PackId)\"", File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "Passport", "_PassportTabs.cshtml")), StringComparison.Ordinal);
         Assert.Contains("<details class=\"mt-1 bp-tap-fold\">", File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "Passport", "_PassportTabs.cshtml")), StringComparison.Ordinal);

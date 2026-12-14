@@ -1437,10 +1437,10 @@ th .bp-status-help-words {
   align-items: center;
 }
 
+/* A summary stays a list item, so its opening triangle stays; the 24 px line centres the text in the box. */
 .bp-tap-fold > summary,
 .bp-attr-audience summary {
-  display: flex;
-  align-items: center;
+  line-height: 24px;
 }
 
 /* Dark mode: the passport page's small grey texts kept the light theme's #667085 (3.3 : 1 on the dark card); they take the
