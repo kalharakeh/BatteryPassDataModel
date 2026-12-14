@@ -6,6 +6,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>CheckDuplicateEmails</RootNamespace>
+    <!-- Run through dotnet, not an .exe of its own: some PCs refuse a freshly built .exe. -->
+    <UseAppHost>false</UseAppHost>
   </PropertyGroup>
 
   <ItemGroup>
