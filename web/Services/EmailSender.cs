@@ -168,7 +168,7 @@ public sealed class PowerAutomateEmailSender : IEmailSender
         if (!response.IsSuccessStatusCode)
         {
             _logger.LogWarning(
-                "Power Automate password reset webhook returned {StatusCode}.",
+                "Power Automate webhook returned {StatusCode}.",
                 (int)response.StatusCode);
             throw new InvalidOperationException($"Power Automate password reset webhook failed with HTTP {(int)response.StatusCode}.");
         }

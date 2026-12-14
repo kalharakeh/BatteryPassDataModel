@@ -220,7 +220,7 @@ public sealed class ClusterBatteriesController(ClusterBatteryPages pages, DppRea
     }
 
     /// <summary>What the sender's page says when the hand-over e-mail couldn't be sent (finding U19).</summary>
-    public const string HandOverMailNotSent = "The e-mail to their admins couldn't be sent. They still see the hand-over on their Registry.";
+    public const string HandOverMailNotSent = "The e-mail to their admins couldn't be sent. They still see the hand-over when they sign in.";
 
     /// <summary>The sender cancels its waiting hand-over (step 4d).</summary>
     [HttpPost("{packId}/handover/cancel")]

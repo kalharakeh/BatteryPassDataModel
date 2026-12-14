@@ -77,7 +77,7 @@ public sealed class HandOverMailTests(MongoFixture mongo)
         var first = mail.Mails[0];
         Assert.Equal(("Customer North", "Customer South"), (first.FromCluster, first.ToCluster));
         Assert.Equal((await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values["batterySerialNumber"].Value!.GetValue<string>(), first.BatterySerialNumber);
-        Assert.Equal("https://bp.example.test/registry#waiting", first.AcceptUrl);
+        Assert.Equal("https://bp.example.test/cluster-admin/batteries#waiting", first.AcceptUrl);
         Assert.Null(sender.TempData[BatteriesController.CardErrorKey]);
         Assert.Equal("Asked. The battery stays with you until Customer South accepts.", sender.TempData[BatteriesController.CardStatusKey]);
     }
@@ -133,7 +133,7 @@ public sealed class HandOverMailTests(MongoFixture mongo)
         new(Options.Create(new BatteryPassOptions { PowerAutomateResetWebhookUrl = "https://flow.example.test/hook" }), new HttpClient(handler), NullLogger<PowerAutomateEmailSender>.Instance);
 
     private static HandOverMailer Mailer(PublicationRig rig, IEmailSender mail) =>
-        new(mail, new ClusterRepository(rig.Context), rig.Store, Options.Create(new BatteryPassOptions { AppBaseUrl = "https://bp.example.test/" }), NullLogger<HandOverMailer>.Instance);
+        new(new ClusterRepository(rig.Context), rig.Store, Options.Create(new BatteryPassOptions { AppBaseUrl = "https://bp.example.test/" }), mail, NullLogger<HandOverMailer>.Instance);
 
     private static ClusterBatteriesController Controller(PublicationRig rig, string email)
     {

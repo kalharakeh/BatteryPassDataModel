@@ -8,13 +8,14 @@ namespace BatteryPassWeb.Dpp.Editing;
 /// <summary>
 /// Finding U19 (decision 138, point 4): when a hand-over is asked, each admin of the receiving cluster gets an e-mail
 /// through the owner's Power Automate flow (<c>kind: "hand-over"</c>): the battery, the sending cluster's name and the
-/// link to their Registry, where they accept or decline. A failed send never stops the hand-over; the sender's page says
-/// the e-mail couldn't be sent. The demo data's hand-over is asked without this, so "Reset demo data" mails nobody.
+/// link to their battery list's "Waiting for you" card, where they accept or decline. A failed send never stops the
+/// hand-over; the sender's page says the e-mail couldn't be sent. The demo data's hand-over is asked without this, so
+/// "Reset demo data" mails nobody. E-mail and logging come from Program.cs; without them nothing is sent.
 /// </summary>
-public sealed class HandOverMailer(IEmailSender sender, ClusterRepository clusters, DppStore store, IOptions<BatteryPassOptions> options, ILogger<HandOverMailer> logger)
+public sealed class HandOverMailer(ClusterRepository clusters, DppStore store, IOptions<BatteryPassOptions> options, IEmailSender? sender = null, ILogger<HandOverMailer>? logger = null)
 {
-    /// <summary>Where the receiver answers: the "Waiting for you" card on their Registry.</summary>
-    public const string AcceptPath = "/registry#waiting";
+    /// <summary>Where the receiver answers: the "Waiting for you" card on their battery list (Admin, Batteries: decision 124).</summary>
+    public const string AcceptPath = AccessControlService.CustomerAdminBatteries + "#waiting";
 
     /// <summary>
     /// Mails the receiving cluster's admins about this waiting hand-over. True when every mail went out (or there was no
@@ -36,7 +37,7 @@ public sealed class HandOverMailer(IEmailSender sender, ClusterRepository cluste
             return true;
         }
 
-        if (!sender.IsConfigured)
+        if (sender is null || !sender.IsConfigured)
         {
             return false;
         }
@@ -62,7 +63,7 @@ public sealed class HandOverMailer(IEmailSender sender, ClusterRepository cluste
             catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 // A time-out or a refusal by the flow: the hand-over stays asked; the page says so. No address is logged.
-                logger.LogWarning("A hand-over e-mail could not be sent: {Reason}", exception.GetType().Name);
+                logger?.LogWarning("A hand-over e-mail could not be sent: {Reason}", exception.GetType().Name);
                 allSent = false;
             }
         }
