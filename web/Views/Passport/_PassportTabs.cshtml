@@ -93,7 +93,15 @@
                             <div id="@KeyFigures.Anchor(value.Attribute.Number)">
                                 <dt>@Name(value)</dt>
                                 <dd data-origin-value="@OriginFlag(value)" tabindex="@OriginTab(value)">
-                                    @{ ValueLines(value); }
+                                    @if (value.Attribute.Number == 92 && ViewData[BatteryPassWeb.Controllers.PassportController.AccidentReportsKey] is int reports)
+                                    {
+                                        @* U24: how many reports there are, opening them; the stored link and its title stay as signed. *@
+                                        <a href="@ReaderPages.AccidentsHref(Model.Version.PackId)">@(reports == 0 ? "No accidents reported" : Words.Count(reports, "accident report"))</a>
+                                    }
+                                    else
+                                    {
+                                        ValueLines(value);
+                                    }
                                     @if (value.Histogram is not null && LiveTrends.Chart(value) is { } bars)
                                     {
                                         @* #87 shows the temperature histogram (E21) since decision 120: its bars, folded. *@

@@ -22,6 +22,9 @@ namespace BatteryPassWeb.Controllers;
 [Route("dpp")]
 public sealed class PassportController(DppReaders readers, PassportPages pages) : Controller
 {
+    /// <summary>The detail page's count of the battery's accident reports (U24); absent for a reader who may not see them.</summary>
+    public const string AccidentReportsKey = "AccidentReports";
+
     /// <summary>Where the detail page says what happened to "Mark as invalid".</summary>
     public const string MarkMessageKey = "PassportMarkMessage";
 
@@ -289,8 +292,9 @@ public sealed class PassportController(DppReaders readers, PassportPages pages) 
         [FromServices] BatteryApi? liveHistory = null,
         [FromServices] ClusterBatteryPages? manage = null,
         [FromServices] RestrictedReads? restricted = null,
-        [FromServices] BatteryPassWeb.Dpp.Store.DppStore? store = null) =>
-        Detail(BatteryPassWeb.Dpp.Identifiers.IdentifierForms.PassportAddress(options.Value.IdBaseUrl, Uri.UnescapeDataString(id), version), cancellationToken, liveHistory, manage, restricted, store);
+        [FromServices] BatteryPassWeb.Dpp.Store.DppStore? store = null,
+        [FromServices] BatteryPassWeb.Dpp.Documents.DocumentService? documents = null) =>
+        Detail(BatteryPassWeb.Dpp.Identifiers.IdentifierForms.PassportAddress(options.Value.IdBaseUrl, Uri.UnescapeDataString(id), version), cancellationToken, liveHistory, manage, restricted, store, documents);
 
     [HttpGet("{id}/detail")]
     public async Task<IActionResult> Detail(
@@ -299,7 +303,8 @@ public sealed class PassportController(DppReaders readers, PassportPages pages) 
         [FromServices] BatteryApi? liveHistory = null,
         [FromServices] ClusterBatteryPages? manage = null,
         [FromServices] RestrictedReads? restricted = null,
-        [FromServices] BatteryPassWeb.Dpp.Store.DppStore? store = null)
+        [FromServices] BatteryPassWeb.Dpp.Store.DppStore? store = null,
+        [FromServices] BatteryPassWeb.Dpp.Documents.DocumentService? documents = null)
     {
         if (User.Identity?.IsAuthenticated != true)
         {
@@ -341,6 +346,14 @@ public sealed class PassportController(DppReaders readers, PassportPages pages) 
             ViewData["LiveHistory"] = await liveHistory.AllReadingsAsync(reader, page.Version.PackId, cancellationToken);
             ViewData["LiveLatestReading"] = lastReading;
             ViewData["LiveReadingsShown"] = BatteryPassWeb.Dpp.Pages.LatestValues.Shown(Request?.Query["readings"].ToString());
+        }
+
+        // U24: the #92 entry says how many accident reports there are and opens them, for a reader who may see them; the
+        // current version only, as the reports belong to the battery, not to a version.
+        if (documents is not null && page.Current is null
+            && await documents.AccidentReportsAsync(reader, page.Version.PackId, cancellationToken) is { } reports)
+        {
+            ViewData[AccidentReportsKey] = reports.Count;
         }
 
         // The battery's cluster admins manage it from here too (step 4a); read it while its passport is marked (R6b).
