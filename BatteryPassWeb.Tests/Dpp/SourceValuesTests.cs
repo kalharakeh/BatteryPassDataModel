@@ -131,7 +131,7 @@ public sealed partial class SourceValuesTests(MongoFixture mongo)
         ["Dpp/Demo/DemoDataService.cs"] = (2, "splits the demo catalogue's model values into the model's and the version's"),
         ["Dpp/Editing/SavePipeline.cs"] = (1, "the model record a save targets"),
         ["Dpp/Loading/ProductDataLoader.cs"] = (1, "the loader's model rows, which hold no Performance row"),
-        ["Dpp/Pages/BatteryPages.cs"] = (1, "the model's uploaded documents; no Performance value is a document"),
+        ["Dpp/Pages/BatteryPages.cs"] = (3, "the model's uploaded documents, and #46/#47 compared by file for the EU view's spare-parts line (EV, decision 140 c); no Performance value is a document"),
         ["Dpp/Pages/ProductDataPages.cs"] = (6, "counts over the model editor's own attributes; one non-Performance branch; the model editor's own record, with its Performance keys split off while the versions are hidden (SVS)"),
     };
 
