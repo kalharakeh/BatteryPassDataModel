@@ -49,7 +49,7 @@ public sealed class KeyFiguresTests(MongoFixture mongo)
         Assert.Equal(("64", "Class B"), (figures.Carbon!.Value, figures.CarbonClass));
         Assert.Equal(("value-71", "value-30"), (figures.Using[3].Anchor, figures.Carbon.Anchor)); // where the detail page's links land
         Assert.Equal(new KeyFigure("flask", "Chemistry", "Li-ion NMC", null, "Critical raw materials: cobalt, lithium", 41), figures.Safety[0]);
-        Assert.Equal(new KeyFigure("thermo", "Storage and fire", "−20 to 45 °C", "when idle", "In a fire: water (fire class B)", 88), figures.Safety[1]);
+        Assert.Equal(new KeyFigure("thermo", "Storage and fire", "−20 to 45 °C", "when not in use", "In a fire: water (fire class B)", 88), figures.Safety[1]);
     }
 
     [Fact]

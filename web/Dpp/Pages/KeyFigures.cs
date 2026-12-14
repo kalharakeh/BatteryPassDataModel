@@ -94,7 +94,7 @@ public sealed record KeyFigures(
             var agent = find(26) is JsonArray agents ? agents.FirstOrDefault() : find(26);
             var fire = agent?["extinguishingAgent"]?.GetValue<string>();
             var fireClass = agent?["agentFireClass"]?.GetValue<string>();
-            safety.Add(new("thermo", "Storage and fire", $"{N(idleLow).Replace("-", "−", StringComparison.Ordinal)} to {N(idleHigh)} °C", "when idle",
+            safety.Add(new("thermo", "Storage and fire", $"{N(idleLow).Replace("-", "−", StringComparison.Ordinal)} to {N(idleHigh)} °C", "when not in use",
                 fire is null ? null : $"In a fire: {fire.ToLowerInvariant()}{(fireClass is null ? null : $" (fire class {fireClass})")}", 88));
         }
 

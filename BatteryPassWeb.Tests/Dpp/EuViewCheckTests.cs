@@ -130,8 +130,8 @@ public sealed class EuViewCheckTests(MongoFixture mongo)
         Assert.Equal([EuViewName.Pub, EuViewName.Res1], check.Failing);
         Assert.Equal("The EU view of version 3 doesn't pass the EU's checks (the public part, restricted part 1). It lacks:", check.Headline);
         Assert.Equal(
-            ["Manufacturing place: no value in E5 Manufacturing city or E6 Manufacturing region", "Safety measures: no value in #48 Safety measures"],
+            ["Manufacturing place: no value in E5 Manufacturing locality or E6 Manufacturing region", "Safety measures: no value in #48 Safety measures"],
             check.Lacking);
-        Assert.Equal(["Commercial warranty (months): #19 Warranty period of the battery \"P10D\" isn't in whole years or months (P8Y, P24M)"], check.LeftOut);
+        Assert.Equal(["Commercial warranty period for calendar life (months): #19 Commercial warranty period for calendar life \"P10D\" isn't in whole years or months (P8Y, P24M)"], check.LeftOut);
     }
 }

@@ -1256,7 +1256,7 @@ public sealed class BatteryPages(
         return report.Blocking.Count(item => item != PassportNeeds.QuestionsNotAnswered && Numbered(item) is not null);
     }
 
-    /// <summary>The attribute a report line such as "#21 Battery mass is missing" is about.</summary>
+    /// <summary>The attribute a report line such as "#21 Battery weight is missing" is about.</summary>
     private static AttributeDefinition? Numbered(string item) =>
         Regex.Match(item, @"^(#\d+|E\d+) ") is { Success: true } match
             ? AttributeCatalog.All.FirstOrDefault(attribute => attribute.Label == match.Groups[1].Value)

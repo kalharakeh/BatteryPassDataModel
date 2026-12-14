@@ -59,7 +59,7 @@ public sealed class ProductDataLoadCellFormatTests(MongoFixture mongo)
         var model = (await rig.Store.ListAsync<BatteryModel>()).Single(item => item.Name == "Core800");
         var rows = (JsonArray)model.Values["hazardousSubstancesAndTheirImpact"].Value!;
         Assert.Equal(["1.2", "0.5"], rows.Select(row => row!["concentration"]!.ToJsonString()));
-        Assert.Contains("Cobalt sulphate (CAS No 21324-40-3, 0.5)", check.Records.Single(record => record.Name == "Core800").Changes.Single(line => line.Name == "Hazardous substances and their impact").New);
+        Assert.Contains("Cobalt sulphate (CAS No 21324-40-3, 0.5)", check.Records.Single(record => record.Name == "Core800").Changes.Single(line => line.Name == "Hazardous substances (other than mercury, cadmium or lead)").New);
     }
 
     [Fact]

@@ -104,7 +104,7 @@ public sealed class ModelQuestionsTests
 
         var report = Checks.Check(passport, DppTestSeed.Answers);
 
-        Assert.Contains("#19 Warranty period of the battery is missing (needed because this model comes with a commercial warranty)", report.Blocking);
+        Assert.Contains("#19 Commercial warranty period for calendar life is missing (needed because this model comes with a commercial warranty)", report.Blocking);
     }
 
     [Fact]

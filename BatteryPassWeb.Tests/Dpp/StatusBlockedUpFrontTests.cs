@@ -54,7 +54,7 @@ public sealed class StatusBlockedUpFrontTests(MongoFixture mongo)
         Assert.True(team.CanChange);
         Assert.Null(team.WhyNot);
         Assert.False(admin.CanChange);
-        Assert.Contains("the Scania team adds #19 Warranty period of the battery", admin.WhyNot, StringComparison.Ordinal);
+        Assert.Contains("the Scania team adds #19 Commercial warranty period for calendar life", admin.WhyNot, StringComparison.Ordinal);
     }
 
     [Fact]

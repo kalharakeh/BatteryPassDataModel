@@ -32,6 +32,22 @@ public sealed partial class LongListComplianceTests
         return data;
     }
 
+    /// <summary>The file's attributes renamed to the Commission's wording (decision 140); the property stays.</summary>
+    private static readonly Dictionary<int, string> CommissionNames = new()
+    {
+        [14] = "Who registers / is responsible for the passport (economic operator)",
+        [19] = "Commercial warranty period for calendar life",
+        [21] = "Battery weight",
+        [43] = "Detailed composition (cathode, anode, electrolyte)",
+        [44] = "Hazardous substances (other than mercury, cadmium or lead)",
+        [45] = "Dismantling information",
+        [79] = "Internal resistance increase",
+        [85] = "Charge C-rate of relevant cycle-life test",
+        [88] = "Temperature range when not in use, lower limit",
+        [89] = "Temperature range when not in use, upper limit",
+        [92] = "Negative events (such as accidents)",
+    };
+
     [Fact]
     public void Catalogue_ShouldHaveExactlyTheFilesAttributes()
     {
@@ -46,8 +62,9 @@ public sealed partial class LongListComplianceTests
         var row = Rows.Value.Single(r => r.No == number);
         var attribute = AttributeCatalog.ByNumber(number);
 
-        // #70 reads "Power limit", the EU format's name (package ET, Jessica's test comments of 10 Dec 2026).
-        Assert.Equal(number == 70 ? "Power limit" : Normalize(row.Attribute), attribute.Name);
+        // #70 reads "Power limit", the EU format's name (package ET, Jessica's test comments of 10 Dec 2026); eleven more
+        // read the Commission's wording (package E2, decision 140; CommissionNamesTests).
+        Assert.Equal(number == 70 ? "Power limit" : CommissionNames.GetValueOrDefault(number, Normalize(row.Attribute)), attribute.Name);
         Assert.Equal(ExpectedAudience(row.Access), attribute.Audience);
         Assert.Equal(ExpectedSharedWith(row.Access), attribute.SharedWith);
         Assert.Equal(ExpectedLevel(number, row.Granularity), attribute.Level);

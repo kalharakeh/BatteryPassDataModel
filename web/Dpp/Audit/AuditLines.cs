@@ -60,7 +60,7 @@ public sealed record AuditLine(
 public sealed record AuditDay(string Title, IReadOnlyList<AuditLine> Lines);
 
 /// <summary>
-/// Turns audit events into plain English for the audit log: "Kassem changed the battery mass of model Universal",
+/// Turns audit events into plain English for the audit log: "Kassem changed the battery weight of model Universal",
 /// with each value before and after. Record names come from the records themselves (or, for removed ones, from what
 /// the event recorded), attribute names from the catalogue, and people's names from their accounts.
 /// </summary>

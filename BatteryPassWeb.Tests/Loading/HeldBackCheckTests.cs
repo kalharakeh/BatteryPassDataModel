@@ -45,8 +45,8 @@ public sealed class HeldBackCheckTests(MongoFixture mongo)
         Assert.Empty(check.Texts());
         var text = check.Publication?.Text ?? string.Empty;
         Assert.Contains("1 published battery of EXB-NMC-100 keeps its version until these are filled in:", text, StringComparison.Ordinal);
-        Assert.Contains("E10 Test of the idle temperature range", text, StringComparison.Ordinal);
-        Assert.Contains("E5 Manufacturing city", text, StringComparison.Ordinal);
+        Assert.Contains("E10 Reference test for the not-in-use temperature range", text, StringComparison.Ordinal);
+        Assert.Contains("E5 Manufacturing locality", text, StringComparison.Ordinal);
         Assert.DoesNotContain("It gets one new version", text, StringComparison.Ordinal);
         Assert.True(check.CanLoad); // the load is still allowed
     }

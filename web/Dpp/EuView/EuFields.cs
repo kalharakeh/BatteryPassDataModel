@@ -36,7 +36,7 @@ public static class EuFields
         new(ContentSpecificationIds, null, true, [], "Format version", _ => new JsonArray(EuFormat.ContentSpecificationIds.Select(id => (JsonNode)JsonValue.Create(id)!).ToArray())),
 
         // Public view (pub-batteries.schema.json).
-        new("registrantIdentity", Pub, true, [14], "Who registers the passport", s => Text(s.Value(14), "name") is { } name ? JsonValue.Create(name) : null),
+        new("registrantIdentity", Pub, true, [14], "Who registers / is responsible for the passport (economic operator)", s => Text(s.Value(14), "name") is { } name ? JsonValue.Create(name) : null),
         new("manufacturerIdentification", Pub, true, [15], "Manufacturer's name", ManufacturerIdentification),
         new("manufacturerPostalAddress", Pub, true, [15], "Manufacturer's postal address", s => Text(s.Value(15), "postalAddress") is { } address ? JsonValue.Create(address) : null),
         new("manufacturerContactDetails", Pub, false, [15], "Manufacturer's web and e-mail address", ManufacturerContact),
@@ -44,10 +44,10 @@ public static class EuFields
         new("batteryIdentification", Pub, true, [10, BatchLabel, 11], "Battery identification", BatteryIdentification),
         new("manufacturingPlace", Pub, true, [City, Region, Country], "Manufacturing place", ManufacturingPlace),
         new("manufacturingDate", Pub, true, [17], "Manufacturing date", ManufacturingDate),
-        new("batteryWeight", Pub, true, [21], "Battery mass", s => Measured(s, 21, "gramKilogramValue", "gramKilogramUnit")),
+        new("batteryWeight", Pub, true, [21], "Battery weight", s => Measured(s, 21, "gramKilogramValue", "gramKilogramUnit")),
         new("batteryCapacity", Pub, true, [57], "Battery capacity", s => Measured(s, 57, "amperehourMiliamperehourValue", "ampereHourMiliamperehourUnit")),
         new("batteryChemistry", Pub, true, [41], "Battery chemistry", Chemistry),
-        new("hazardousSubstances", Pub, true, [44], "Hazardous substances", HazardousSubstances),
+        new("hazardousSubstances", Pub, true, [44], "Hazardous substances (other than mercury, cadmium or lead)", HazardousSubstances),
         new("extinguishingAgent", Pub, true, [26], "Extinguishing agent", ExtinguishingAgent),
         new("criticalRawMaterials", Pub, true, [42], "Critical raw materials", CriticalRawMaterials),
         new("renewableContentShare", Pub, true, [53], "Renewable content share", s => Fixed(s, 53, "percentageValue", "percent")),
@@ -57,7 +57,7 @@ public static class EuFields
         new("originalPowerCapability", Pub, true, [67], "Original power capability", s => Fixed(s, 67, "wattValueAt80PercentStateOfCharge", "watt")),
         new("powerLimit", Pub, true, [70], "Power limit", PowerLimit),
         new("notInUseTemperatureRange", Pub, true, [IdleTest, 88, 89], "Temperature range when not in use", NotInUseTemperatureRange),
-        new("commercialWarrantyPeriod", Pub, false, [19], "Commercial warranty (months)", Warranty),
+        new("commercialWarrantyPeriod", Pub, false, [19], "Commercial warranty period for calendar life (months)", Warranty),
         new("internalCellResistance", Pub, true, [78], "Internal resistance of a cell", s => Resistance(s, "ohmValueForBatteryCell")),
         new("internalPackResistance", Pub, true, [78], "Internal resistance of the pack", s => Resistance(s, "ohmValueForBatteryPack")),
         new("separateCollectionSymbol", Pub, true, [23], "Separate collection symbol", s => s.Value(23) is null ? null : JsonValue.Create(true)),
@@ -70,10 +70,10 @@ public static class EuFields
         new("cycleLifeReferenceTest", Pub, false, [84], "Cycle-life reference test", s => LanguageText(s, 84, s.Value(84))),
         new("initialRoundTripEnergyEfficiency", Pub, false, [71], "Initial round trip energy efficiency", s => Fixed(s, 71, "percentageValue", "percent")),
         new("roundTripEfficiencyAtHalfCycleLife", Pub, false, [72], "Round trip energy efficiency at 50 % of cycle life", s => Fixed(s, 72, "percentageValue", "percent")),
-        new("cycleLifeChargeCRate", Pub, false, [85], "C-rate of the cycle-life test", s => Fixed(s, 85, "amperePerAmpereHourValue", "reciprocalHour")),
+        new("cycleLifeChargeCRate", Pub, false, [85], "Charge C-rate of relevant cycle-life test", s => Fixed(s, 85, "amperePerAmpereHourValue", "reciprocalHour")),
 
         // RES1 (res1-batteries.schema.json).
-        new("detailedComposition", Res1, true, [43], "Materials of cathode, anode and electrolyte", DetailedComposition),
+        new("detailedComposition", Res1, true, [43], "Detailed composition (cathode, anode, electrolyte)", DetailedComposition),
         new("sparePartReplacementDetails", Res1, true, [46], "Spare parts document", s => Document(s, 46)),
         new("dismantlingInformation", Res1, true, [45], "Dismantling information", s => Document(s, 45)),
         new("safetyMeasures", Res1, true, [48], "Safety measures", s => Document(s, 48)),
@@ -86,7 +86,7 @@ public static class EuFields
         new("batteryStatus", Res3, true, [22], "Battery status", s => Code(s, 22, Text(s.Value(22), "batteryStatusValues"), EuFormat.BatteryStatuses, EuFormat.BatteryStatusBase)),
         new("numberOfChargingCycles", Res3, false, [ChargingCycles, 83], "Charging cycles", s => Cycles(s, ChargingCycles)),
         new("numberOfDischargingCycles", Res3, false, [DischargingCycles, 83], "Discharging cycles", s => Cycles(s, DischargingCycles)),
-        new("negativeEvents", Res3, false, [92], "Accidents", NegativeEvents),
+        new("negativeEvents", Res3, false, [92], "Negative events (such as accidents)", NegativeEvents),
         new("environmentalConditionHistogramSet", Res3, false, [TemperatureHistogram], "Time at each temperature", TemperatureHistogramSet),
         new("stateOfChargeHistogram", Res3, false, [ChargeHistogram], "Time at each state of charge", s => Histogram(s, ChargeHistogram, Histograms.StateOfCharge) is { } histogram ? new JsonArray(histogram) : null),
         // #57 is public; RES3 repeats it for the battery's own data, so only a reader who sees that data (#22) gets it here.

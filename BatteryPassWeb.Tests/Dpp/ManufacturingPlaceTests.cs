@@ -110,7 +110,7 @@ public sealed class ManufacturingPlaceTests
         ident.Remove("manufacturingCountry");
         var report = checks.Check(passport, DppTestSeed.Answers);
         Assert.False(report.CanPublish);
-        Assert.Contains("E5 Manufacturing city is missing", report.Blocking);
+        Assert.Contains("E5 Manufacturing locality is missing", report.Blocking);
         Assert.Contains("E7 Manufacturing country is missing", report.Blocking);
     }
 

@@ -44,13 +44,13 @@ public static class AttributeCatalog
         new(11, "Battery serial number", Ident, "batterySerialNumber", L.Pack, A.Public, G.None, E.Team, C.Fixed, null, R.Mandatory, true),
         new(12, "Unique manufacturer identifier", Ident, "uniqueManufacturerIdentifier", L.Site, A.Authorities, G.None, E.Team, C.Fixed, null, R.Mandatory, true),
         new(13, "Third party service provider", Ident, "thirdPartyServiceProvider", L.Pack, A.Authorities, G.None, E.Team, C.IfProviderChanges, null, R.MandatoryEspr, true),
-        new(14, "Economic operator information", Ident, "economicOperatorInformation", L.Pack, A.Public, G.None, E.Team, C.Fixed, null, R.Mandatory, true),
+        new(14, "Who registers / is responsible for the passport (economic operator)", Ident, "economicOperatorInformation", L.Pack, A.Public, G.None, E.Team, C.Fixed, null, R.Mandatory, true),
         new(15, "Manufacturer information", Ident, "manufacturerInformation", L.Site, A.Public, G.None, E.Team, C.Fixed, null, R.Mandatory, true),
         new(16, "Manufacturing place", Ident, "manufacturingPlace", L.Site, A.Public, G.None, E.Team, C.Fixed, null, R.Mandatory, true),
         new(17, "Manufacturing date", Ident, "manufacturingDate", L.Pack, A.Public, G.None, E.Team, C.Fixed, null, R.Mandatory, true),
-        new(19, "Warranty period of the battery", Ident, "warrantyPeriod", L.Pack, A.Public, G.None, E.Team, C.Fixed, null, R.Conditional, true),
+        new(19, "Commercial warranty period for calendar life", Ident, "warrantyPeriod", L.Pack, A.Public, G.None, E.Team, C.Fixed, null, R.Conditional, true),
         new(20, "Battery category", Ident, "batteryCategory", L.Model, A.Public, G.None, E.Team, C.Fixed, null, R.Mandatory, true),
-        new(21, "Battery mass", Ident, "batteryMass", L.Model, A.Public, G.None, E.Team, C.Fixed, "kg", R.Mandatory, true),
+        new(21, "Battery weight", Ident, "batteryMass", L.Model, A.Public, G.None, E.Team, C.Fixed, "kg", R.Mandatory, true),
         new(22, "Battery status", Ident, "batteryStatus", L.Pack, A.Purchaser, G.None, PurchaserEditors, C.OnStatusChange, null, R.Mandatory, true),
         new(23, "Separate collection symbol", Symbols, "separateCollectionSymbol", L.Model, A.Public, G.None, E.Team, C.Fixed, null, R.Mandatory, true),
         new(24, "Symbols for cadmium and lead", Symbols, "symbolsForCadmiumAndLead", L.Model, A.Public, G.None, E.Team, C.Fixed, null, R.Conditional, true),
@@ -69,9 +69,9 @@ public static class AttributeCatalog
         new(38, "Information of due diligence report", DueDiligence, "informationOfDueDiligenceReport", L.Model, A.Public, G.None, E.Team, C.Fixed, null, R.Mandatory, false),
         new(41, "Battery chemistry", Materials, "batteryChemistry", L.Model, A.Public, G.None, E.Team, C.Fixed, null, R.Mandatory, true),
         new(42, "Critical raw materials", Materials, "criticalRawMaterials", L.Model, A.Public, G.None, E.Team, C.Fixed, null, R.Mandatory, true),
-        new(43, "Materials used in cathode, anode and electrolyte", Materials, "materialsUsedInCathodeAnodeAndElectrolyte", L.Model, A.Shared, G.Repair | G.Recycling, E.Team, C.Fixed, null, R.Mandatory, true),
-        new(44, "Hazardous substances and their impact", Materials, "hazardousSubstancesAndTheirImpact", L.Model, A.Public, G.None, E.Team, C.Fixed, null, R.Mandatory, true),
-        new(45, "Dismantling information: Manuals for the removal and the disassembly of the battery pack", Circularity, "dismantlingInformation", L.Model, A.Shared, G.Repair | G.Recycling, E.Team, C.Fixed, null, R.Mandatory, true),
+        new(43, "Detailed composition (cathode, anode, electrolyte)", Materials, "materialsUsedInCathodeAnodeAndElectrolyte", L.Model, A.Shared, G.Repair | G.Recycling, E.Team, C.Fixed, null, R.Mandatory, true),
+        new(44, "Hazardous substances (other than mercury, cadmium or lead)", Materials, "hazardousSubstancesAndTheirImpact", L.Model, A.Public, G.None, E.Team, C.Fixed, null, R.Mandatory, true),
+        new(45, "Dismantling information", Circularity, "dismantlingInformation", L.Model, A.Shared, G.Repair | G.Recycling, E.Team, C.Fixed, null, R.Mandatory, true),
         new(46, "Part numbers for components", Circularity, "partNumbersForComponents", L.Model, A.Shared, G.Repair, E.Team, C.Fixed, null, R.Mandatory, true),
         new(47, "Information on sources of spare parts", Circularity, "informationOnSourcesOfSpareParts", L.Model, A.Shared, G.Repair, E.Team, C.Fixed, null, R.Mandatory, true),
         new(48, "Safety measures", Circularity, "safetyMeasures", L.Model, A.Shared, G.Repair | G.Recycling | G.Treatment, E.Team, C.Fixed, null, R.Mandatory, true),
@@ -96,18 +96,18 @@ public static class AttributeCatalog
         new(72, "Round trip energy efficiency at 50% of cycle life", Performance, "roundTripEnergyEfficiencyAt50PerCentOfCycleLife", L.Model, A.Public, G.None, E.Team, C.Fixed, "%", R.Conditional, true),
         new(74, "Energy round trip efficiency fade", Performance, "energyRoundTripEfficiencyFade", L.ModelRestatedPerPack, A.Purchaser, G.None, PurchaserEditors, C.RestatedOnStatusChange, "%", R.Conditional, true),
         new(78, "Initial internal resistance of battery cell and pack (module recommended)", Performance, "initialInternalResistanceOfBatteryCellAndPackModuleRecommended", L.Model, A.Public, G.None, E.Team, C.Fixed, "Ohm", R.Mandatory, true),
-        new(79, "Internal resistance increase of pack (cell and module recommended)", Performance, "internalResistanceIncreaseOfPackCellAndModuleRecommended", L.ModelRestatedPerPack, A.Purchaser, G.None, PurchaserEditors, C.RestatedOnStatusChange, "%", R.Mandatory, true),
+        new(79, "Internal resistance increase", Performance, "internalResistanceIncreaseOfPackCellAndModuleRecommended", L.ModelRestatedPerPack, A.Purchaser, G.None, PurchaserEditors, C.RestatedOnStatusChange, "%", R.Mandatory, true),
         new(81, "Expected lifetime in calendar years", Performance, "expectedLifetimeInCalendarYears", L.ModelRestatedPerPack, A.Purchaser, G.None, PurchaserEditors, C.RestatedOnStatusChange, "years", R.Mandatory, true),
         new(82, "Expected lifetime - Number of charge-discharge cycles", Performance, "expectedLifetimeNumberOfChargeDischargeCycles", L.Model, A.Public, G.None, E.Team, C.Fixed, null, R.Conditional, true),
         new(83, "Number of full charging and discharging cycles", Performance, "numberOfFullChargingAndDischargingCycles", L.Pack, A.Purchaser, G.None, Live, C.Live, null, R.Conditional, true),
         new(84, "Cycle-life reference test", Performance, "cycleLifeReferenceTest", L.Model, A.Public, G.None, E.Team, C.Fixed, null, R.Conditional, true),
-        new(85, "C-rate of relevant cycle-life test", Performance, "cRateOfRelevantCycleLifeTest", L.Model, A.Public, G.None, E.Team, C.Fixed, "A/Ah", R.Conditional, true),
+        new(85, "Charge C-rate of relevant cycle-life test", Performance, "cRateOfRelevantCycleLifeTest", L.Model, A.Public, G.None, E.Team, C.Fixed, "A/Ah", R.Conditional, true),
         // #87 shows the battery system's temperature histogram (E21) on the pages (decision 120, package ET); nobody types it.
         // Still live, so outside the signed part; the list's requirement stays, PassportNeeds says it never blocks.
         new(87, "Temperature information", Performance, TemperatureInformation, L.Pack, A.Purchaser, G.None, E.System, C.Live, null, R.Mandatory, true),
-        new(88, "Temperature range idle state, lower boundary", Performance, "temperatureRangeIdleStateLowerBoundary", L.Model, A.Public, G.None, E.Team, C.Fixed, "°C", R.Mandatory, true),
-        new(89, "Temperature range idle state, upper boundary", Performance, "temperatureRangeIdleStateUpperBoundary", L.Model, A.Public, G.None, E.Team, C.Fixed, "°C", R.Mandatory, true),
-        new(92, "Information on accidents", Performance, "informationOnAccidents", L.Pack, A.Purchaser, G.None, PurchaserEditors, C.Live, null, R.Mandatory, true),
+        new(88, "Temperature range when not in use, lower limit", Performance, "temperatureRangeIdleStateLowerBoundary", L.Model, A.Public, G.None, E.Team, C.Fixed, "°C", R.Mandatory, true),
+        new(89, "Temperature range when not in use, upper limit", Performance, "temperatureRangeIdleStateUpperBoundary", L.Model, A.Public, G.None, E.Team, C.Fixed, "°C", R.Mandatory, true),
+        new(92, "Negative events (such as accidents)", Performance, "informationOnAccidents", L.Pack, A.Purchaser, G.None, PurchaserEditors, C.Live, null, R.Mandatory, true),
     ];
 
     /// <summary>
@@ -176,12 +176,12 @@ public static class AttributeCatalog
     /// </summary>
     public static IReadOnlyList<AttributeDefinition> EuValues { get; } =
     [
-        new(1005, "Manufacturing city", Ident, ManufacturingCity, L.Site, A.Public, G.None, E.Team, C.Fixed, null, R.Mandatory, true, "E5"),
+        new(1005, "Manufacturing locality", Ident, ManufacturingCity, L.Site, A.Public, G.None, E.Team, C.Fixed, null, R.Mandatory, true, "E5"),
         new(1006, "Manufacturing region", Ident, ManufacturingRegion, L.Site, A.Public, G.None, E.Team, C.Fixed, null, R.Conditional, false, "E6"),
         new(1007, "Manufacturing country", Ident, ManufacturingCountry, L.Site, A.Public, G.None, E.Team, C.Fixed, null, R.Mandatory, true, "E7"),
         new(1008, "Batch label", Ident, BatchNumber, L.Batch, A.Public, G.None, E.Team, C.Fixed, null, R.Mandatory, true, "E8"),
         new(1009, "Cadmium or lead symbol shown", Symbols, ChemicalSymbol, L.Model, A.Public, G.None, E.Team, C.Fixed, null, R.Conditional, true, "E9"),
-        new(1010, "Test of the idle temperature range", Performance, NotInUseTemperatureRangeTest, L.Model, A.Public, G.None, E.Team, C.Fixed, null, R.Mandatory, true, "E10"),
+        new(1010, "Reference test for the not-in-use temperature range", Performance, NotInUseTemperatureRangeTest, L.Model, A.Public, G.None, E.Team, C.Fixed, null, R.Mandatory, true, "E10"),
         .. EndOfLifeTexts.Select((text, index) => new AttributeDefinition(1011 + index, text.Name, Circularity, text.Property, L.Model, A.Public, G.None, E.Team, C.Fixed, null, R.Mandatory, true, $"E{11 + index}")),
     ];
 

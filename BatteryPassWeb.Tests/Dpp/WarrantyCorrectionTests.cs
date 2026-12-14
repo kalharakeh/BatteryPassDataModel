@@ -68,7 +68,7 @@ public sealed class WarrantyCorrectionTests(MongoFixture mongo)
         var result = await StatusChangeTests.Service(rig).ChangeAsync(NorthAdmin, rig.PackId, new StatusChange(StatusEvent.Repurposed, await StatusChangeTests.CurrentAsync(rig)));
 
         Assert.Equal(
-            "the passport can't get a new version until the Scania team adds #19 Warranty period of the battery (needed because this model comes with a commercial warranty). Ask the Scania team",
+            "the passport can't get a new version until the Scania team adds #19 Commercial warranty period for calendar life (needed because this model comes with a commercial warranty). Ask the Scania team",
             result.Problem);
     }
 

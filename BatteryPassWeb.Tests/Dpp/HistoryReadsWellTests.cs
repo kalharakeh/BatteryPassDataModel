@@ -64,7 +64,7 @@ public sealed class HistoryReadsWellTests(MongoFixture mongo)
             (DocumentService.Accidents, "{\"url\":\"http://localhost/dpp/packs/pack-1/accidents\"}"))]));
 
         Assert.Contains(line.Values, row => row.Name.StartsWith("Battery status", StringComparison.Ordinal) && row.After == "Re-used");
-        Assert.Contains(line.Values, row => row.Name.StartsWith("Information on accidents", StringComparison.Ordinal) && row.After == "the accident reports page");
+        Assert.Contains(line.Values, row => row.Name.StartsWith("Negative events (such as accidents)", StringComparison.Ordinal) && row.After == "the accident reports page");
         Assert.DoesNotContain(line.Values, row => row.After.Contains("pack-1", StringComparison.Ordinal));
     }
 

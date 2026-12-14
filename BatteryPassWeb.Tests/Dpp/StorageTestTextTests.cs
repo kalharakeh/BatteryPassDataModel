@@ -63,6 +63,6 @@ public sealed class StorageTestTextTests(MongoFixture mongo)
 
         performance.Remove(AttributeCatalog.NotInUseTemperatureRangeTest);
 
-        Assert.Contains("E10 Test of the idle temperature range is missing", new PublicationChecks(DppStoreTesting.Schemas).Check(passport, DppTestSeed.Answers).Blocking);
+        Assert.Contains("E10 Reference test for the not-in-use temperature range is missing", new PublicationChecks(DppStoreTesting.Schemas).Check(passport, DppTestSeed.Answers).Blocking);
     }
 }

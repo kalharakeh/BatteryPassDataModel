@@ -41,12 +41,12 @@ public sealed class AuditLinesTests(MongoFixture mongo)
         await SaveAsync(rig, ("batteryMass", """{"gramKilogramValue":600,"gramKilogramUnit":"kg"}"""));
 
         var line = Assert.Single(await LinesAsync(rig, SavePipeline.AuditEventType));
-        Assert.Equal($"{Who} changed the battery mass of model {model.Name}", line.Text);
+        Assert.Equal($"{Who} changed the battery weight of model {model.Name}", line.Text);
         Assert.EndsWith("→ 600 kg", line.Change);
         Assert.Equal(AuditIcon.Edit, line.Icon);
         Assert.Equal(["Battery model", "Team page"], line.Tags);
         var row = Assert.Single(line.Values);
-        Assert.Equal(("Battery mass (#21)", "600 kg", "Saved"), (row.Name, row.After, row.Result));
+        Assert.Equal(("Battery weight (#21)", "600 kg", "Saved"), (row.Name, row.After, row.Result));
         Assert.Contains(line.Facts, fact => fact.Term == "Record" && fact.Href == "/admin/families/family-test?model=model-test&section=values#editor");
     }
 
@@ -74,7 +74,7 @@ public sealed class AuditLinesTests(MongoFixture mongo)
             TargetKind.Model, "model-test", new Dictionary<string, JsonNode?>(), "form", Removals: ["batteryMass"]));
 
         var line = Assert.Single(await LinesAsync(rig, SavePipeline.AuditEventType));
-        Assert.Equal($"{Who} removed the battery mass of model {model.Name}", line.Text);
+        Assert.Equal($"{Who} removed the battery weight of model {model.Name}", line.Text);
         Assert.StartsWith("was ", line.Change);
         Assert.EndsWith(" kg", line.Change);
         Assert.Equal(AuditIcon.Remove, line.Icon);
@@ -126,7 +126,7 @@ public sealed class AuditLinesTests(MongoFixture mongo)
         await SaveAsync(rig, ("batteryMass", """{"gramKilogramValue":600,"gramKilogramUnit":"kg"}"""));
 
         var line = Assert.Single(await LinesAsync(rig, SavePipeline.AuditEventType));
-        Assert.StartsWith("Kassem changed the battery mass", line.Text);
+        Assert.StartsWith("Kassem changed the battery weight", line.Text);
         Assert.Contains(line.Facts, fact => fact.Term == "Who" && fact.Detail.StartsWith(Who, StringComparison.Ordinal));
     }
 

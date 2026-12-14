@@ -25,7 +25,7 @@ public sealed class StatusChangeAndNewValuesTests(MongoFixture mongo)
         var refused = await StatusChangeTests.Service(rig).ChangeAsync(PublicationTesting.Team, rig.PackId, await CorrectionAsync(rig));
 
         Assert.Null(refused.Version);
-        Assert.Contains("E10 Test of the idle temperature range", refused.Problem, StringComparison.Ordinal);
+        Assert.Contains("E10 Reference test for the not-in-use temperature range", refused.Problem, StringComparison.Ordinal);
         Assert.Equal(1, (await rig.Store.GetActiveVersionAsync(rig.PackId))!.Number);
 
         await rig.Store.SetValuesAsync<SoftwareVersion>(DppTestSeed.VersionId, new Dictionary<string, AttributeValue> { [test.Property] = kept });

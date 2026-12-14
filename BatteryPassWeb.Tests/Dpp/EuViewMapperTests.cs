@@ -240,7 +240,7 @@ public sealed class EuViewMapperTests
         Assert.Equal("""{"en-GB":"Collection points"}""", document.Pub["wasteBatteryPreventionManagementInfo"]!["separateCollectionPoints"]!.ToJsonString());
         Assert.Equal("""{"en-GB":"Storage test"}""", document.Pub["notInUseTemperatureRange"]!["notInUseTemperatureRangeTest"]!.ToJsonString());
         Assert.Contains(document.Gaps, gap => gap.Field.Name == "wasteBatteryPreventionManagementInfo" && gap.Why == "E13 End of life: separate collection points is sent in en-GB only; also held: sv-SE, en");
-        Assert.Contains(document.Gaps, gap => gap.Field.Name == "notInUseTemperatureRange" && gap.Why == "E10 Test of the idle temperature range is sent in en-GB only; also held: de-DE");
+        Assert.Contains(document.Gaps, gap => gap.Field.Name == "notInUseTemperatureRange" && gap.Why == "E10 Reference test for the not-in-use temperature range is sent in en-GB only; also held: de-DE");
         Assert.Empty(Schemas.Check(EuViewName.Pub, document.Pub));
     }
 
