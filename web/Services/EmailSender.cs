@@ -75,6 +75,12 @@ public sealed class PowerAutomateEmailSender : IEmailSender
         _logger = logger;
     }
 
+    /// <summary>
+    /// How long a hand-over e-mail waits for the flow (finding U19, the manager's review): the sender's request waits for
+    /// it, so a slow flow ends as "couldn't be sent" instead of holding the page. 10 seconds; a test sets it shorter.
+    /// </summary>
+    public TimeSpan HandOverTimeout { get; init; } = TimeSpan.FromSeconds(10);
+
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(_options.PowerAutomateResetWebhookUrl)
         && Uri.TryCreate(_options.PowerAutomateResetWebhookUrl, UriKind.Absolute, out _);
@@ -149,7 +155,9 @@ public sealed class PowerAutomateEmailSender : IEmailSender
             askedOn = mail.AskedAt.UtcDateTime.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
             acceptUrl = mail.AcceptUrl,
         });
-        await PostAsync(payload, cancellationToken);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(HandOverTimeout);
+        await PostAsync(payload, timeout.Token);
     }
 
     /// <summary>The flow's address and secret header, with the body; throws when the flow doesn't answer with success.</summary>
@@ -170,7 +178,7 @@ public sealed class PowerAutomateEmailSender : IEmailSender
             _logger.LogWarning(
                 "Power Automate webhook returned {StatusCode}.",
                 (int)response.StatusCode);
-            throw new InvalidOperationException($"Power Automate password reset webhook failed with HTTP {(int)response.StatusCode}.");
+            throw new InvalidOperationException($"Power Automate webhook failed with HTTP {(int)response.StatusCode}.");
         }
     }
 }

@@ -24,6 +24,21 @@ public sealed class HandOverMailer(ClusterRepository clusters, DppStore store, I
     public async Task<bool> SendAsync(HandOver handOver, string toName, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(handOver);
+        try
+        {
+            return await SendCoreAsync(handOver, toName, cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            // The hand-over is saved before this runs: a database or flow problem here never turns into an error page
+            // (the manager's review); the page says the e-mail couldn't be sent.
+            logger?.LogWarning("Hand-over e-mails could not be prepared or sent: {Reason}", exception.GetType().Name);
+            return false;
+        }
+    }
+
+    private async Task<bool> SendCoreAsync(HandOver handOver, string toName, CancellationToken cancellationToken)
+    {
         var to = ClusterRepository.NormalizeClusterId(handOver.ToClusterId);
         var admins = (await clusters.ListClusterMembershipsAsync(cancellationToken))
             .Where(membership => ClusterRepository.NormalizeClusterId(BsonHelpers.GetString(membership, "clusterId")) == to
@@ -52,17 +67,17 @@ public sealed class HandOverMailer(ClusterRepository clusters, DppStore store, I
         var allSent = true;
         foreach (var email in admins)
         {
-            var user = await clusters.GetUserByEmailAsync(email, cancellationToken);
-            var name = user is null ? string.Empty : BsonHelpers.GetString(user, "name");
             try
             {
+                var user = await clusters.GetUserByEmailAsync(email, cancellationToken);
+                var name = user is null ? string.Empty : BsonHelpers.GetString(user, "name");
                 await sender.SendHandOverAsync(
                     new HandOverMail(email, string.IsNullOrWhiteSpace(name) ? email : name, serial, batteryId, fromName, toName, new DateTimeOffset(handOver.AskedAtUtc, TimeSpan.Zero), acceptUrl),
                     cancellationToken);
             }
-            catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
-                // A time-out or a refusal by the flow: the hand-over stays asked; the page says so. No address is logged.
+                // A time-out (10 s) or a refusal by the flow: the hand-over stays asked; the page says so. No address is logged.
                 logger?.LogWarning("A hand-over e-mail could not be sent: {Reason}", exception.GetType().Name);
                 allSent = false;
             }

@@ -12,6 +12,8 @@ using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
+using MongoDB.Bson;
+using MongoDB.Driver;
 
 namespace BatteryPassWeb.Tests.Dpp;
 
@@ -96,6 +98,40 @@ public sealed class HandOverMailTests(MongoFixture mongo)
     }
 
     [Fact]
+    public async Task AFlowThatDoesNotAnswer_ShouldTimeOut_KeepTheHandOver_AndSaySoOnThePage()
+    {
+        var rig = await RigAsync();
+        var controller = Controller(rig, NorthAdmin);
+        var flow = new PowerAutomateEmailSender(
+            Options.Create(new BatteryPassOptions { PowerAutomateResetWebhookUrl = "https://flow.example.test/hook" }),
+            new HttpClient(new SilentHandler()),
+            NullLogger<PowerAutomateEmailSender>.Instance) { HandOverTimeout = TimeSpan.FromMilliseconds(200) };
+        Assert.Equal(TimeSpan.FromSeconds(10), new PowerAutomateEmailSender(Options.Create(new BatteryPassOptions()), new HttpClient(new SilentHandler()), NullLogger<PowerAutomateEmailSender>.Instance).HandOverTimeout);
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        await controller.HandOver(rig.PackId, BatteryTesting.South, BatteryTesting.South, HandOverTests.Service(rig), CancellationToken.None, Mailer(rig, flow));
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), "the page waited for the flow");
+        Assert.NotNull(await rig.Store.FindWaitingHandOverAsync(rig.PackId));
+        Assert.Equal(ClusterBatteriesController.HandOverMailNotSent, controller.TempData[BatteriesController.CardErrorKey]);
+    }
+
+    [Fact]
+    public async Task ADatabaseProblemWhilePreparingTheMail_ShouldSayItWasNotSent_NotThrow()
+    {
+        var rig = await RigAsync();
+        var asked = await HandOverTests.Service(rig).AskAsync(ChangeSender.ClusterAdmin(NorthAdmin, BatteryTesting.North), rig.PackId, BatteryTesting.South, confirm: true);
+        // The battery's record can't be read while the mail is prepared (after the hand-over is saved).
+        await rig.Context.Database!.GetCollection<BsonDocument>(DppStore.Packs).UpdateOneAsync(
+            Builders<BsonDocument>.Filter.Eq("_id", rig.PackId), Builders<BsonDocument>.Update.Set(nameof(BatteryPack.Modules), "broken"));
+        var mail = new RecordingSender();
+
+        Assert.False(await Mailer(rig, mail).SendAsync(asked.HandOver!, "Customer South"));
+        Assert.Empty(mail.Mails);
+        Assert.NotNull(await rig.Store.GetAsync<HandOver>(asked.HandOver!.Id));
+    }
+
+    [Fact]
     public async Task AnUnconfiguredFlow_ShouldSayTheMailWasNotSent()
     {
         var rig = await RigAsync();
@@ -127,6 +163,16 @@ public sealed class HandOverMailTests(MongoFixture mongo)
         await clusters.UpsertClusterMembershipAsync(SouthAdminTwo, BatteryTesting.South, AccessControlService.RoleClusterAdmin);
         await clusters.UpsertClusterMembershipAsync(SouthUser, BatteryTesting.South, AccessControlService.RoleNormalUser);
         return rig;
+    }
+
+    /// <summary>A flow that never answers until the call gives up.</summary>
+    private sealed class SilentHandler : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK);
+        }
     }
 
     private static PowerAutomateEmailSender Sender(HttpMessageHandler handler) =>
