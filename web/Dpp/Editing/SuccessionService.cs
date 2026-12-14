@@ -50,6 +50,9 @@ public sealed class SuccessionService(
     public const string EarlierAddedEvent = "dpp.successor-earlier-added";
     public const string EarlierRemovedEvent = "dpp.successor-earlier-removed";
 
+    /// <summary>Finding D17: the other batteries of a removed or cancelled new passport's draft wait again.</summary>
+    public const string EarlierFreedEvent = "dpp.successor-earlier-freed";
+
     /// <summary>Why another battery can't be added to a new passport (finding D17).</summary>
     public const string NotANewDraft = "only a new passport's draft is made from more than one battery";
 
@@ -265,12 +268,12 @@ public sealed class SuccessionService(
             if (successor is not null && successor.SuccessorOf != old.Id)
             {
                 // Finding D17: this battery is one more the new passport is made from; it leaves that draft, which stays.
-                await store.SetEarlierPacksAsync(successorId, (successor.EarlierPacks ?? []).Where(id => id != old.Id).ToArray(), cancellationToken);
+                await store.RemoveEarlierPackAsync(successorId, old.Id, cancellationToken);
             }
             else
             {
                 await store.DeleteAsync<BatteryPack>(successorId, cancellationToken);
-                await FreeEarlierPacksAsync(successor, cancellationToken); // finding D17: the others wait again
+                await FreeEarlierPacksAsync(sender, successor, cancellationToken); // finding D17: the others wait again
             }
         }
 
@@ -335,10 +338,19 @@ public sealed class SuccessionService(
             return NotACandidate;
         }
 
-        var succession = earlier.Succession!;
-        succession.SuccessorPackId = draft.Draft.Id;
-        await store.SetSuccessionAsync(earlier.Id, succession, cancellationToken);
-        await store.SetEarlierPacksAsync(draft.Draft.Id, [.. draft.Draft.EarlierPacks ?? [], earlier.Id], cancellationToken);
+        // Claimed in one conditional write (only while it still waits, with no draft), then added to the list once: two
+        // drafts can never both take it, and two adds at once never lose one (the manager's review).
+        if (!await store.ClaimEarlierPackAsync(earlier.Id, draft.Draft.Id, draft.Status, cancellationToken))
+        {
+            return NotACandidate;
+        }
+
+        if (!await store.AddEarlierPackAsync(draft.Draft.Id, earlier.Id, CancellationToken.None))
+        {
+            await store.ReleaseEarlierPackAsync(earlier.Id, draft.Draft.Id, CancellationToken.None); // the draft went meanwhile
+            return NotANewDraft;
+        }
+
         await LogEarlierAsync(EarlierAddedEvent, sender, draft.Draft, earlier, $"New passport {Serial(draft.Draft)} is also made from battery {Serial(earlier)}", cancellationToken);
         return null;
     }
@@ -358,15 +370,10 @@ public sealed class SuccessionService(
             return NotAnEarlier;
         }
 
-        await store.SetEarlierPacksAsync(draft.Draft.Id, draft.Draft.EarlierPacks.Where(each => each != id).ToArray(), cancellationToken);
-        if (await store.GetAsync<BatteryPack>(id, cancellationToken) is { Succession: { } succession } earlier)
+        await store.RemoveEarlierPackAsync(draft.Draft.Id, id, cancellationToken);
+        await store.ReleaseEarlierPackAsync(id, draft.Draft.Id, CancellationToken.None);
+        if (await store.GetAsync<BatteryPack>(id, CancellationToken.None) is { } earlier)
         {
-            if (succession.SuccessorPackId == draft.Draft.Id && succession.LinkedAtUtc is null)
-            {
-                succession.SuccessorPackId = null;
-                await store.SetSuccessionAsync(id, succession, cancellationToken);
-            }
-
             await LogEarlierAsync(EarlierRemovedEvent, sender, draft.Draft, earlier, $"New passport {Serial(draft.Draft)} is no longer made from battery {Serial(earlier)}", cancellationToken);
         }
 
@@ -375,22 +382,32 @@ public sealed class SuccessionService(
 
     /// <summary>
     /// A removed or cancelled new passport's other earlier batteries wait for a new passport again (finding D17): each
-    /// still pointing at it, and not yet linked, forgets it.
+    /// still pointing at it, and not yet linked, forgets it, with an audit line on that battery.
     /// </summary>
-    public static async Task FreeEarlierPacksAsync(DppStore store, BatteryPack? successor, CancellationToken cancellationToken = default)
+    public static async Task FreeEarlierPacksAsync(DppStore store, ApplicationAuditService audit, BatteryPack? successor, string who, string role, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(audit);
         foreach (var id in successor?.EarlierPacks ?? [])
         {
-            if (await store.GetAsync<BatteryPack>(id, cancellationToken) is { Succession: { LinkedAtUtc: null } succession } && succession.SuccessorPackId == successor!.Id)
+            if (await store.ReleaseEarlierPackAsync(id, successor!.Id, cancellationToken) && await store.GetAsync<BatteryPack>(id, cancellationToken) is { } freed)
             {
-                succession.SuccessorPackId = null;
-                await store.SetSuccessionAsync(id, succession, cancellationToken);
+                await audit.AppendApplicationAuditEventAsync(
+                    EarlierFreedEvent,
+                    who,
+                    role,
+                    "app",
+                    $"Battery {Serial(freed)} waits for a new passport again: the draft new passport {Serial(successor)} it was added to is gone",
+                    new BsonDocument { ["successor"] = successor.Id, ["earlier"] = id },
+                    entityType: "dpp-pack",
+                    entityId: id,
+                    cancellationToken: cancellationToken);
             }
         }
     }
 
-    private Task FreeEarlierPacksAsync(BatteryPack? successor, CancellationToken cancellationToken) => FreeEarlierPacksAsync(store, successor, cancellationToken);
+    private Task FreeEarlierPacksAsync(ChangeSender sender, BatteryPack? successor, CancellationToken cancellationToken) =>
+        FreeEarlierPacksAsync(store, audit, successor, sender.Who, sender.Kind.ToString(), cancellationToken);
 
     /// <summary>The new passport's draft, for the team, with the status its first earlier battery was placed on the market again with.</summary>
     private async Task<(BatteryPack Draft, string Status)?> NewDraftAsync(ChangeSender sender, string draftId, CancellationToken cancellationToken)
@@ -412,6 +429,7 @@ public sealed class SuccessionService(
         && pack.Id != draft.SuccessorOf
         && draft.EarlierPacks?.Contains(pack.Id) != true
         && pack.IsDemo == draft.IsDemo
+        && (pack.ClusterId is null || pack.ClusterId == draft.ClusterId) // the same customer's, or none (the manager's decision)
         && pack.Succession is { LinkedAtUtc: null, SuccessorPackId: null, OtherPassport: null } waiting
         && waiting.Status == status
         && await store.GetActiveVersionAsync(pack.Id, cancellationToken) is not null

@@ -4,6 +4,7 @@ using BatteryPassWeb.Controllers;
 using BatteryPassWeb.Dpp.Access;
 using BatteryPassWeb.Dpp.Assembly;
 using BatteryPassWeb.Dpp.Editing;
+using BatteryPassWeb.Dpp.Publication;
 using BatteryPassWeb.Dpp.Store;
 using BatteryPassWeb.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -137,6 +138,181 @@ public sealed class SeveralEarlierPassportsTests(MongoFixture mongo)
         Assert.Null((await BatteryTesting.Pages(rig).RemoveDraftAsync(Team.Who, draftId)).Problem);
 
         Assert.Null((await Pack(rig, secondId)).Succession!.SuccessorPackId);
+        Assert.Equal(1, await Audit(rig).CountDocumentsAsync(Builders<BsonDocument>.Filter.And(
+            Builders<BsonDocument>.Filter.Eq("eventType", SuccessionService.EarlierFreedEvent), Builders<BsonDocument>.Filter.Eq("entityId", secondId))));
+    }
+
+    [Fact]
+    public async Task AnotherCustomersBattery_ShouldNeverBeOffered_ButOneWithNoCustomerShould()
+    {
+        // The manager's decision: the same cluster as the draft, or none; otherwise one customer's page names another's batteries.
+        var (rig, draftId, secondId) = await TwoWaitingAsync();
+        var service = SuccessionTests.Service(rig);
+        await rig.Store.SetPackClusterAsync(draftId, BatteryTesting.North);
+
+        await rig.Store.SetPackClusterAsync(secondId, "customer-other");
+        Assert.Empty(await service.EarlierChoicesAsync(Team, draftId));
+        Assert.Equal(SuccessionService.NotACandidate, await service.AddEarlierAsync(Team, draftId, secondId));
+        Assert.Null((await Pack(rig, secondId)).Succession!.SuccessorPackId);
+
+        await rig.Store.SetPackClusterAsync(secondId, null);
+        Assert.Equal([secondId], (await service.EarlierChoicesAsync(Team, draftId)).Select(choice => choice.PackId));
+        await rig.Store.SetPackClusterAsync(secondId, BatteryTesting.North);
+        Assert.Null(await service.AddEarlierAsync(Team, draftId, secondId));
+    }
+
+    [Fact]
+    public async Task TwoDrafts_ShouldNeverBothTakeTheSameBattery()
+    {
+        var (rig, draftId, secondId) = await TwoWaitingAsync();
+        var thirdId = await WaitingAsync(rig, "THIRD-0003");
+        var service = SuccessionTests.Service(rig);
+        var (otherDraftId, problem) = await service.CreateSuccessorAsync(Team, thirdId, (await Pack(rig, thirdId)).OperatorId);
+        Assert.Null(problem);
+
+        var answers = await Task.WhenAll(service.AddEarlierAsync(Team, draftId, secondId), SuccessionTests.Service(rig).AddEarlierAsync(Team, otherDraftId!, secondId));
+
+        Assert.Single(answers, answer => answer is null);
+        var winner = answers[0] is null ? draftId : otherDraftId!;
+        var loser = winner == draftId ? otherDraftId! : draftId;
+        Assert.Equal(winner, (await Pack(rig, secondId)).Succession!.SuccessorPackId);
+        Assert.Equal([secondId], (await Pack(rig, winner)).EarlierPacks);
+        Assert.Null((await Pack(rig, loser)).EarlierPacks);
+        Assert.False(await rig.Store.ClaimEarlierPackAsync(secondId, loser, (await Pack(rig, secondId)).Succession!.Status)); // the write itself refuses
+    }
+
+    [Fact]
+    public async Task PublishingWithTwoEarlierPassports_ShouldMakeBothInactive_AndSignTheSameJson()
+    {
+        var (rig, draftId, secondId) = await TwoWaitingAsync();
+        var thirdId = await WaitingAsync(rig, "THIRD-0003");
+        var service = SuccessionTests.Service(rig);
+        Assert.Null(await service.AddEarlierAsync(Team, draftId, secondId));
+        Assert.Null(await service.AddEarlierAsync(Team, draftId, thirdId));
+        await TypeWarrantyAsync(rig, draftId);
+
+        Assert.Null((await rig.Publication.PublishAsync(Team, draftId)).Problem);
+
+        foreach (var id in new[] { rig.PackId, secondId, thirdId })
+        {
+            Assert.Equal(DppStatuses.Inactive, await rig.Store.PassportStatusAsync(id));
+        }
+
+        // The list is no passport data: the JSON and the EU views built with it and without it are byte-identical.
+        var version = (await rig.Store.GetActiveVersionAsync(draftId))!;
+        var sources = (await rig.Store.LoadSourcesAsync(draftId))!;
+        Assert.Equal([secondId, thirdId], sources.Pack.EarlierPacks);
+        var header = new PassportHeader(version.DigitalProductPassportId, DppStatuses.Active, version.PublishedAtUtc);
+        var withList = PassportAssembler.Assemble(sources, header);
+        sources.Pack.EarlierPacks = null;
+        var withoutList = PassportAssembler.Assemble(sources, header);
+        Assert.Equal(withoutList.ToJsonString(), withList.ToJsonString());
+        Assert.Equal(
+            BatteryPassWeb.Dpp.EuView.EuServedViews.Build(withoutList, sources.Model.Answers()).ToJsonString(),
+            BatteryPassWeb.Dpp.EuView.EuServedViews.Build(withList, sources.Model.Answers()).ToJsonString());
+        foreach (var named in new[] { secondId, thirdId, "SECOND-0002", "THIRD-0003" })
+        {
+            Assert.DoesNotContain(named, version.StaticCore.ToJsonString(), StringComparison.Ordinal);
+            Assert.DoesNotContain(named, version.EuViews!.ToJsonString(), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task AnEarlierPassportThatFails_ShouldNotStopTheOthers_AndThePassportCheckShouldFinishIt()
+    {
+        var (rig, draftId, secondId) = await TwoWaitingAsync();
+        var thirdId = await WaitingAsync(rig, "THIRD-0003");
+        var service = SuccessionTests.Service(rig);
+        Assert.Null(await service.AddEarlierAsync(Team, draftId, secondId));
+        Assert.Null(await service.AddEarlierAsync(Team, draftId, thirdId));
+        await TypeWarrantyAsync(rig, draftId);
+        // The second earlier passport can't be read while publishing: its record is broken for a moment.
+        await Packs(rig).UpdateOneAsync(Builders<BsonDocument>.Filter.Eq("_id", secondId), Builders<BsonDocument>.Update.Set(nameof(BatteryPack.Modules), "broken"));
+
+        Assert.Null((await rig.Publication.PublishAsync(Team, draftId)).Problem);
+
+        Assert.Equal(DppStatuses.Inactive, await rig.Store.PassportStatusAsync(rig.PackId));
+        Assert.Equal(DppStatuses.Inactive, await rig.Store.PassportStatusAsync(thirdId)); // the one after it still done
+        Assert.Equal(DppStatuses.Active, await rig.Store.PassportStatusAsync(secondId));
+        Assert.Equal(1, await Audit(rig).CountDocumentsAsync(Builders<BsonDocument>.Filter.And(
+            Builders<BsonDocument>.Filter.Eq("eventType", PublicationService.InactivationFailedEvent), Builders<BsonDocument>.Filter.Eq("entityId", secondId))));
+
+        await Packs(rig).UpdateOneAsync(Builders<BsonDocument>.Filter.Eq("_id", secondId), Builders<BsonDocument>.Update.Set(nameof(BatteryPack.Modules), new BsonArray()));
+        await rig.Publication.ReconcileAsync("check@example.com");
+
+        Assert.Equal(DppStatuses.Inactive, await rig.Store.PassportStatusAsync(secondId));
+        Assert.NotNull((await Pack(rig, secondId)).Succession!.LinkedAtUtc);
+        var line = await Audit(rig).Find(Builders<BsonDocument>.Filter.And(
+            Builders<BsonDocument>.Filter.Eq("eventType", PublicationService.InactiveEvent), Builders<BsonDocument>.Filter.Eq("entityId", secondId))).SingleAsync();
+        Assert.Contains("finished by the passport check", line["message"].AsString, StringComparison.Ordinal);
+        await rig.Publication.ReconcileAsync("check@example.com"); // a second check finds nothing left to do
+        Assert.Equal(1, await Audit(rig).CountDocumentsAsync(Builders<BsonDocument>.Filter.And(
+            Builders<BsonDocument>.Filter.Eq("eventType", PublicationService.InactiveEvent), Builders<BsonDocument>.Filter.Eq("entityId", secondId))));
+    }
+
+    [Fact]
+    public async Task RemovingANewPassportMadeFromSeveral_ShouldRemoveEveryEarlierPassport_WithOneAuditEntry()
+    {
+        // The manager's choice A: the other batteries' passports go with the chain, as the first one does.
+        var (rig, draftId, thirdId, secondId) = await PublishedFromThreeAsync();
+
+        var removal = PassportRemovalTests.Removal(rig);
+        var plan = (await removal.PlanAsync(draftId))!;
+        Assert.Equal(new[] { draftId, rig.PackId, secondId, thirdId }, plan.Chain.Select(pack => pack.Id)); // newest first, the first one next
+        Assert.Equal(3, plan.EarlierIds.Count);
+
+        var draft = await Pack(rig, draftId);
+        Assert.Null(await removal.RemoveAsync(Team, draftId, PassportRemoval.BatteryIdOf(draft)));
+
+        foreach (var pack in plan.Chain)
+        {
+            Assert.False(await rig.Store.IsAnythingLeftAsync(pack.Id));
+            Assert.NotNull(await rig.Store.FindRemovedAsync(PassportRemoval.BatteryIdOf(pack))); // each ID answers 410
+        }
+
+        var entry = await Audit(rig).Find(Builders<BsonDocument>.Filter.Eq("eventType", PassportRemoval.RemovedEvent)).SingleAsync();
+        Assert.Equal(plan.EarlierIds, entry["metadata"]["earlierBatteryIds"].AsBsonArray.Select(id => id.AsString)); // one entry names them all
+    }
+
+    [Fact]
+    public async Task AnotherBatterysOwnEarlierPassports_ShouldGoWithTheChainToo()
+    {
+        var (rig, draftId, thirdId, secondId) = await PublishedFromThreeAsync();
+        // The second battery itself replaced an older passport: that one, inactive, goes too.
+        var olderId = await SoftwareVersionChangeTests.PublishedSecondPackAsync(rig, "SECOND-0001", DppTestSeed.VersionId);
+        await rig.Publication.InactivateAsync(Team, olderId, "its new passport is published");
+        await Packs(rig).UpdateOneAsync(Builders<BsonDocument>.Filter.Eq("_id", secondId), Builders<BsonDocument>.Update.Set(nameof(BatteryPack.SuccessorOf), olderId));
+
+        var removal = PassportRemovalTests.Removal(rig);
+        var plan = (await removal.PlanAsync(draftId))!;
+        Assert.Contains(olderId, plan.Chain.Select(pack => pack.Id));
+        Assert.Equal(4, plan.EarlierIds.Count);
+
+        Assert.Null(await removal.RemoveAsync(Team, draftId, PassportRemoval.BatteryIdOf(await Pack(rig, draftId))));
+
+        Assert.False(await rig.Store.IsAnythingLeftAsync(olderId));
+        Assert.False(await rig.Store.IsAnythingLeftAsync(thirdId));
+    }
+
+    /// <summary>
+    /// The seed battery's new passport made also from a second and a third battery, published, then waste and marked for
+    /// deletion: every earlier passport inactive.
+    /// </summary>
+    private async Task<(PublicationRig Rig, string DraftId, string ThirdId, string SecondId)> PublishedFromThreeAsync()
+    {
+        var (rig, draftId, secondId) = await TwoWaitingAsync();
+        var thirdId = await WaitingAsync(rig, "THIRD-0003");
+        var service = SuccessionTests.Service(rig);
+        Assert.Null(await service.AddEarlierAsync(Team, draftId, secondId));
+        Assert.Null(await service.AddEarlierAsync(Team, draftId, thirdId));
+        await TypeWarrantyAsync(rig, draftId);
+        Assert.Null((await rig.Publication.PublishAsync(Team, draftId)).Problem);
+        var sources = (await rig.Store.LoadSourcesAsync(draftId))!;
+        var current = StatusChangeService.RestatedAttributes(sources).ToDictionary(
+            attribute => attribute.Property, attribute => SourceValues.Of(attribute, sources)!.Value?.DeepClone(), StringComparer.Ordinal);
+        Assert.Null((await StatusChangeTests.Service(rig).ChangeAsync(Team, draftId, new StatusChange(StatusEvent.Waste, current))).Problem);
+        Assert.Null(await PassportMarkTests.Service(rig).MarkForDeletionAsync(Team, draftId, "recycled"));
+        return (rig, draftId, thirdId, secondId);
     }
 
     [Fact]
@@ -187,6 +363,16 @@ public sealed class SeveralEarlierPassportsTests(MongoFixture mongo)
         Assert.Null(problem);
         return (rig, draftId!, secondId);
     }
+
+    /// <summary>Another published battery, repurposed: it waits for a new passport with none made.</summary>
+    private static async Task<string> WaitingAsync(PublicationRig rig, string serialNumber)
+    {
+        var id = await SoftwareVersionChangeTests.PublishedSecondPackAsync(rig, serialNumber, DppTestSeed.VersionId);
+        Assert.Null((await StatusChangeTests.Service(rig).ChangeAsync(Team, id, new StatusChange(StatusEvent.Repurposed, await StatusChangeTests.CurrentAsync(rig)))).Problem);
+        return id;
+    }
+
+    private static IMongoCollection<BsonDocument> Packs(PublicationRig rig) => rig.Context.Database!.GetCollection<BsonDocument>(DppStore.Packs);
 
     private static async Task TypeWarrantyAsync(PublicationRig rig, string packId) =>
         Assert.True((await rig.Pipeline.SaveAsync(Team, new ChangeSet(TargetKind.Pack, packId, new Dictionary<string, JsonNode?> { ["warrantyPeriod"] = "P5Y" }, "form"))).Saved);

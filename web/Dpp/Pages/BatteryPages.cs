@@ -1350,7 +1350,7 @@ public sealed class BatteryPages(
         }
 
         await store.DeleteAsync<BatteryPack>(packId, cancellationToken);
-        await SuccessionService.FreeEarlierPacksAsync(store, pack, cancellationToken); // finding D17: they wait for a new passport again
+        await SuccessionService.FreeEarlierPacksAsync(store, audit, pack, who, "Team", cancellationToken); // finding D17: they wait for a new passport again
         await documents.DeleteOwnedAsync(TargetKind.Pack, packId, cancellationToken);
         if (pool is not null)
         {

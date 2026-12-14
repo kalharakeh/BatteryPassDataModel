@@ -18,8 +18,9 @@ public sealed record RemovalPlan(BatteryPack Newest, IReadOnlyList<BatteryPack> 
 /// <summary>
 /// Finding R08 (the manager's decisions 72 and 73): a recycled or exported battery's passport ceases to exist. For a
 /// battery marked for deletion the team removes it after typing the battery's ID. The whole chain goes (the marked
-/// passport and every earlier passport of the same battery), with everything the app holds about it. What stays is one
-/// marker per removed passport, so each of its IDs answers 410 and is never used again, and ONE audit entry.
+/// passport and every earlier passport of the same battery, and of each battery it was made from: finding D17), with
+/// everything the app holds about it. What stays is one marker per removed passport, so each of its IDs answers 410
+/// and is never used again, and ONE audit entry.
 /// </summary>
 /// <remarks>
 /// Round three's rule: everything a removal will do is written down first, in one write, before anything is deleted,
@@ -74,10 +75,19 @@ public sealed class PassportRemoval(DppStore store, DemoBoundary demo, DocumentS
             return (null, NotMarked);
         }
 
+        // Every earlier passport goes with it: the one it replaces and, for a battery made from several (finding D17, the
+        // manager's choice A), each other one it is made from, each followed back through its own earlier passports.
+        // Newest first; for a battery made from one, the same order as before.
         var chain = new List<BatteryPack> { pack };
         var seen = new HashSet<string>(StringComparer.Ordinal) { pack.Id };
-        for (var at = pack.SuccessorOf; at is not null && seen.Add(at) && await store.GetAsync<BatteryPack>(at, cancellationToken) is { } earlier; at = earlier.SuccessorOf)
+        var next = new Queue<string>(EarlierOf(pack));
+        while (next.TryDequeue(out var at))
         {
+            if (!seen.Add(at) || await store.GetAsync<BatteryPack>(at, cancellationToken) is not { } earlier)
+            {
+                continue;
+            }
+
             // The chain holds no active passport (round three): an earlier one still active is a battery in use.
             if (await store.GetActiveVersionAsync(earlier.Id, cancellationToken) is not null)
             {
@@ -85,10 +95,18 @@ public sealed class PassportRemoval(DppStore store, DemoBoundary demo, DocumentS
             }
 
             chain.Add(earlier);
+            foreach (var further in EarlierOf(earlier))
+            {
+                next.Enqueue(further);
+            }
         }
 
         return (new RemovalPlan(pack, chain, BatteryIdOf(pack)), null);
     }
+
+    /// <summary>The passports this one replaces: the first, then the others it is made from (finding D17).</summary>
+    private static IEnumerable<string> EarlierOf(BatteryPack pack) =>
+        (pack.SuccessorOf is { } first ? [first] : Array.Empty<string>()).Concat(pack.EarlierPacks ?? []);
 
     /// <summary>Removes the passport and its earlier ones. Null when done; otherwise why not, as a refusal ("Not removed: …").</summary>
     public async Task<string?> RemoveAsync(ChangeSender sender, string packId, string? typedId, CancellationToken cancellationToken = default)

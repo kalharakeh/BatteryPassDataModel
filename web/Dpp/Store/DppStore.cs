@@ -1501,6 +1501,45 @@ public sealed class DppStore
         return (await Collection<BatteryPack>().UpdateOneAsync(pack => pack.Id == packId, update, cancellationToken: cancellationToken)).MatchedCount == 1;
     }
 
+    /// <summary>
+    /// Finding D17: claims a battery waiting for a new passport for this draft, in one conditional write. Only while it
+    /// still waits with <paramref name="status"/>, unlinked, with no draft and no other operator's passport; so two drafts
+    /// can never both take it. False when it no longer waits like that.
+    /// </summary>
+    public async Task<bool> ClaimEarlierPackAsync(string earlierId, string draftId, string status, CancellationToken cancellationToken = default) =>
+        (await Collection<BatteryPack>().UpdateOneAsync(
+            pack => pack.Id == earlierId && pack.Succession != null && pack.Succession.Status == status && pack.Succession.SuccessorPackId == null
+                && pack.Succession.LinkedAtUtc == null && pack.Succession.OtherPassport == null,
+            Builders<BatteryPack>.Update.Set(pack => pack.Succession!.SuccessorPackId, draftId),
+            cancellationToken: cancellationToken)).ModifiedCount == 1;
+
+    /// <summary>Finding D17: lets a battery claimed by this draft wait again, only while it is still this draft's and unlinked.</summary>
+    public async Task<bool> ReleaseEarlierPackAsync(string earlierId, string draftId, CancellationToken cancellationToken = default) =>
+        (await Collection<BatteryPack>().UpdateOneAsync(
+            pack => pack.Id == earlierId && pack.Succession != null && pack.Succession.SuccessorPackId == draftId && pack.Succession.LinkedAtUtc == null,
+            Builders<BatteryPack>.Update.Set(pack => pack.Succession!.SuccessorPackId, null),
+            cancellationToken: cancellationToken)).ModifiedCount == 1;
+
+    /// <summary>Finding D17: adds a battery to the draft's list once (add-to-set); false when the draft is gone.</summary>
+    public async Task<bool> AddEarlierPackAsync(string draftId, string earlierId, CancellationToken cancellationToken = default) =>
+        (await Collection<BatteryPack>().UpdateOneAsync(
+            pack => pack.Id == draftId,
+            Builders<BatteryPack>.Update.AddToSet(pack => pack.EarlierPacks, earlierId),
+            cancellationToken: cancellationToken)).MatchedCount == 1;
+
+    /// <summary>Finding D17: takes a battery off the draft's list (pull); an emptied list isn't stored.</summary>
+    public async Task RemoveEarlierPackAsync(string draftId, string earlierId, CancellationToken cancellationToken = default)
+    {
+        await Collection<BatteryPack>().UpdateOneAsync(
+            pack => pack.Id == draftId,
+            Builders<BatteryPack>.Update.Pull(pack => pack.EarlierPacks, earlierId),
+            cancellationToken: cancellationToken);
+        await Collection<BatteryPack>().UpdateOneAsync(
+            Builders<BatteryPack>.Filter.Eq(pack => pack.Id, draftId) & Builders<BatteryPack>.Filter.Size(pack => pack.EarlierPacks, 0),
+            Builders<BatteryPack>.Update.Unset(pack => pack.EarlierPacks),
+            cancellationToken: cancellationToken);
+    }
+
     public async Task<bool> SetSuccessionAsync(string packId, Succession? succession, CancellationToken cancellationToken = default)
     {
         var result = await Collection<BatteryPack>().UpdateOneAsync(

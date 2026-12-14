@@ -121,6 +121,10 @@ public sealed class PublicationService(
     public const string BlockedEvent = "dpp.publish-blocked";
     public const string InactiveEvent = "dpp.passport-inactive";
     public const string FailedEvent = "dpp.publish-failed";
+
+    /// <summary>An earlier passport that couldn't be made inactive after its new passport was published (finding D17).</summary>
+    public const string InactivationFailedEvent = "dpp.passport-inactive-failed";
+
     public const string CheckedEvent = "dpp.passports-checked";
 
     /// <summary>The most serial numbers the check's audit entry lists.</summary>
@@ -302,6 +306,7 @@ public sealed class PublicationService(
         var operators = (await store.ListAsync<EconomicOperator>(cancellationToken)).ToDictionary(item => item.Id, StringComparer.Ordinal);
         var softwareVersions = (await store.ListAsync<SoftwareVersion>(cancellationToken)).ToDictionary(item => item.Id, StringComparer.Ordinal);
         logger?.LogDebug("The passport check read the active versions of {Count} batteries.", actives.Count);
+        await FinishInactivationsAsync(who, packs, newest.Keys.ToHashSet(StringComparer.Ordinal), actives, removedIds, cancellationToken);
 
         var now = clock.GetUtcNow().UtcDateTime;
         int checkedCount = 0, marked = 0, cleared = 0, archived = 0, failed = 0;
@@ -643,6 +648,124 @@ public sealed class PublicationService(
         await HandOverEnding.CancelWaitingAsync(store, audit, packId, sender.Who, sender.Kind.ToString(), "the passport is inactive: " + why, now, cancellationToken);
     }
 
+    /// <summary>
+    /// A new passport is published (design 7.5): the passport it replaces, and every other one it is made from (finding
+    /// D17), becomes inactive. Each is done on its own, so one that fails never stops the others: it is logged, and the
+    /// passport check finishes it (<see cref="FinishInactivationsAsync"/>). Another earlier battery is made inactive only
+    /// while it still waits for this new passport with the first one's status. Each step is safe to repeat.
+    /// </summary>
+    private async Task InactivateEarlierPassportsAsync(ChangeSender sender, BatteryPack successor, string why, CancellationToken cancellationToken)
+    {
+        var firstId = successor.SuccessorOf!;
+        var status = (await store.GetAsync<BatteryPack>(firstId, cancellationToken))?.Succession?.Status;
+        await InactivateOneAsync(sender, firstId, why, cancellationToken);
+        foreach (var earlierId in successor.EarlierPacks ?? [])
+        {
+            try
+            {
+                if (await store.GetAsync<BatteryPack>(earlierId, cancellationToken) is { Succession: { LinkedAtUtc: null } waiting }
+                    && waiting.SuccessorPackId == successor.Id && waiting.Status == status)
+                {
+                    await InactivateOneAsync(sender, earlierId, why + " (made from it and other batteries)", cancellationToken);
+                }
+                else
+                {
+                    logger?.LogWarning("Pack {PackId} no longer waits for new passport {SuccessorId}; it was left as it is.", earlierId, successor.Id);
+                }
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                await InactivationFailedAsync(sender, earlierId, exception);
+            }
+        }
+    }
+
+    private async Task InactivateOneAsync(ChangeSender sender, string packId, string why, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await InactivateAsync(sender, packId, why, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            await InactivationFailedAsync(sender, packId, exception);
+        }
+    }
+
+    /// <summary>Logs an earlier passport that couldn't be made inactive; the passport check finishes it.</summary>
+    private async Task InactivationFailedAsync(ChangeSender sender, string packId, Exception exception)
+    {
+        logger?.LogError(exception, "The passport of pack {PackId} couldn't be made inactive; the passport check finishes it.", packId);
+        try
+        {
+            await audit.AppendApplicationAuditEventAsync(
+                InactivationFailedEvent,
+                sender.Who,
+                "system",
+                "publication",
+                $"The passport of pack {packId} couldn't be made inactive after its new passport was published: {exception.GetType().Name}; the passport check finishes it",
+                new BsonDocument { ["error"] = exception.Message },
+                entityType: "dpp-pack",
+                entityId: packId,
+                cancellationToken: CancellationToken.None);
+        }
+        catch (Exception auditException) when (auditException is not OperationCanceledException)
+        {
+            logger?.LogError(auditException, "The audit line for pack {PackId} couldn't be written either.", packId);
+        }
+    }
+
+    /// <summary>
+    /// The passport check's repair (finding D17, the manager's review): a published new passport whose earlier passport
+    /// (the one it replaces, or another it is made from) still waits for it and is still active is finished here, each
+    /// with its "inactive" audit line. The ones made inactive are taken out of <paramref name="actives"/>.
+    /// </summary>
+    private async Task<int> FinishInactivationsAsync(
+        string who,
+        IReadOnlyList<BatteryPack> packs,
+        IReadOnlySet<string> published,
+        IDictionary<string, PassportVersion[]> actives,
+        IReadOnlySet<string> removedIds,
+        CancellationToken cancellationToken)
+    {
+        var byId = packs.ToDictionary(pack => pack.Id, StringComparer.Ordinal);
+        var sender = ChangeSender.Team(who);
+        var finished = 0;
+        foreach (var successor in packs.Where(pack => pack.SuccessorOf is not null && published.Contains(pack.Id) && !removedIds.Contains(pack.Id)))
+        {
+            var status = byId.GetValueOrDefault(successor.SuccessorOf!)?.Succession?.Status;
+            foreach (var earlierId in new[] { successor.SuccessorOf! }.Concat(successor.EarlierPacks ?? []))
+            {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return finished;
+                }
+
+                if (removedIds.Contains(earlierId) || !actives.ContainsKey(earlierId)
+                    || byId.GetValueOrDefault(earlierId) is not { Succession: { LinkedAtUtc: null } waiting }
+                    || waiting.SuccessorPackId != successor.Id
+                    || (earlierId != successor.SuccessorOf && waiting.Status != status))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    await InactivateAsync(sender, earlierId, $"its new passport (pack {successor.Id}) is published; finished by the passport check", CancellationToken.None);
+                    actives.Remove(earlierId);
+                    finished++;
+                    logger?.LogInformation("The passport check made pack {PackId} inactive: its new passport {SuccessorId} was published.", earlierId, successor.Id);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    logger?.LogError(exception, "The passport check couldn't make pack {PackId} inactive; the next check tries again.", earlierId);
+                }
+            }
+        }
+
+        return finished;
+    }
+
     public async Task ValuesSavedAsync(TargetKind target, string targetId, IReadOnlyCollection<string> keys, ChangeSender sender, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(keys);
@@ -931,13 +1054,9 @@ public sealed class PublicationService(
             await pool.MarkPublishedAsync(packId, none); // its released ID is fixed for life (6d)
         }
 
-        if (version.Number == 1 && sources.Pack.SuccessorOf is { } predecessor)
+        if (version.Number == 1 && sources.Pack.SuccessorOf is not null)
         {
-            await InactivateAsync(sender, predecessor, $"its new passport {passportId} is published", none);
-            foreach (var earlier in sources.Pack.EarlierPacks ?? []) // finding D17: every battery it was made from
-            {
-                await InactivateAsync(sender, earlier, $"its new passport {passportId} is published (made from it and other batteries)", none);
-            }
+            await InactivateEarlierPassportsAsync(sender, sources.Pack, $"its new passport {passportId} is published", none);
         }
 
         await audit.AppendApplicationAuditEventAsync(
