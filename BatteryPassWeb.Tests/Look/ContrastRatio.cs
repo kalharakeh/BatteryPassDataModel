@@ -26,6 +26,27 @@ internal static class ContrastRatio
         return block[(from + name.Length + 1)..block.IndexOf(';', from)].Trim();
     }
 
+    /// <summary>A property's value in the first rule whose selector is exactly <paramref name="selector"/> (comments cut off).</summary>
+    public static string Declaration(string css, string selector, string property)
+    {
+        var start = css.IndexOf($"{selector} {{", StringComparison.Ordinal);
+        Assert.True(start >= 0, selector);
+        var block = css[start..css.IndexOf('}', start)];
+        var found = System.Text.RegularExpressions.Regex.Match(block, $@"(?<=[\s{{;]){System.Text.RegularExpressions.Regex.Escape(property)}:");
+        Assert.True(found.Success, $"{property} in {selector}");
+        var from = found.Index;
+        var value = block[(from + property.Length + 1)..block.IndexOf(';', from)];
+        var comment = value.IndexOf("/*", StringComparison.Ordinal);
+        return (comment >= 0 ? value[..comment] : value).Trim();
+    }
+
+    /// <summary>A colour as a rule gives it: a "#rrggbb", or a var(--name) read from the theme's variables in <paramref name="variables"/>.</summary>
+    public static string Colour(string value, string variablesCss, string variablesBlock)
+    {
+        const string Var = "var(";
+        return value.StartsWith(Var, StringComparison.Ordinal) ? Variable(variablesCss, variablesBlock, value[Var.Length..^1]) : value;
+    }
+
     private static double Luminance(string hex)
     {
         Assert.Matches("^#[0-9a-fA-F]{6}$", hex);
