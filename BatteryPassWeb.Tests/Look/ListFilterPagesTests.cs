@@ -140,7 +140,6 @@ public sealed partial class ListFilterPagesTests(MongoFixture mongo)
     {
         { "/admin/batteries", Team },
         { "/registry", Team },
-        { "/registry", NorthAdmin },
         { "/registry", NorthUser },
         { "/registry", GuestEmail },
         { "/registry", Msa },
@@ -186,8 +185,9 @@ public sealed partial class ListFilterPagesTests(MongoFixture mongo)
         await using var site = await SiteAsync();
         await AddGuestAsync(site);
 
-        var plain = await PageAsync(site, "/registry", email);
-        var asked = await PageAsync(site, $"/registry?{query}", email);
+        var list = email == NorthAdmin ? "/cluster-admin/batteries" : "/registry"; // a customer admin's one list (decision 124)
+        var plain = await PageAsync(site, list, email);
+        var asked = await PageAsync(site, $"{list}?{query}", email);
 
         Assert.Equal(Serials(plain), Serials(asked));
         Assert.Equal(Filters(plain).Keys, Filters(asked).Keys);

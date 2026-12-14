@@ -61,6 +61,9 @@ public sealed class RestrictedReads(MongoContext context, ApplicationAuditServic
     public const string AccidentsPage = "accidents";
     public const string RegistryPage = "registry";
 
+    /// <summary>A customer admin's Admin → Batteries, their one battery list (decision 124).</summary>
+    public const string AdminBatteriesPage = "admin-batteries";
+
     /// <summary>The EU's DPP Registry reading a battery's restricted data with its token (R3, decision 94).</summary>
     public const string EuRegistryRead = "eu-registry";
 
@@ -84,16 +87,19 @@ public sealed class RestrictedReads(MongoContext context, ApplicationAuditServic
             packId,
             cancellationToken);
 
-    /// <summary>Logs a reader's first look today at the registry list with battery statuses that aren't theirs; false when it was logged already.</summary>
-    public Task<bool> NoteListAsync(string who, string roleLabel, IReadOnlyCollection<string> packIds, CancellationToken cancellationToken = default) =>
+    /// <summary>
+    /// Logs a reader's first look today at a battery list with battery statuses that aren't theirs: the Registry, or a
+    /// customer admin's Admin → Batteries (<paramref name="page"/>, decision 124); false when it was logged already.
+    /// </summary>
+    public Task<bool> NoteListAsync(string who, string roleLabel, IReadOnlyCollection<string> packIds, CancellationToken cancellationToken = default, string page = RegistryPage) =>
         NoteAsync(
-            $"{Key(who)}|{RegistryPage}|list",
+            $"{Key(who)}|{page}|list",
             who,
             roleLabel,
-            $"opened the registry list with the battery statuses of {packIds.Count} {(packIds.Count == 1 ? "battery" : "batteries")}",
+            $"opened {(page == AdminBatteriesPage ? "the Admin → Batteries list" : "the registry list")} with the battery statuses of {packIds.Count} {(packIds.Count == 1 ? "battery" : "batteries")}",
             new BsonDocument
             {
-                ["page"] = RegistryPage,
+                ["page"] = page,
                 ["batteries"] = packIds.Count,
                 ["packIds"] = new BsonArray(packIds.Take(200).Select(id => (BsonValue)id)),
             },

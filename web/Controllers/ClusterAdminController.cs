@@ -9,8 +9,9 @@ using BCryptNet = BCrypt.Net.BCrypt;
 namespace BatteryPassWeb.Controllers;
 
 /// <summary>
-/// The cluster admins' workspace: their clusters' users and API tokens. Their batteries are listed on the Registry,
-/// which replaces "Managed passports" (decision 30); step 4 brings the cluster admins' editing.
+/// The cluster admins' workspace: their batteries, their clusters' users and API tokens. For a customer admin, its
+/// Batteries tab is their one battery list (decision 124); a cluster admin with a role across the app also has the
+/// Registry, which replaced "Managed passports" (decision 30).
 /// </summary>
 [Authorize(Policy = "ClusterAdminOrAdmin")]
 [Route("cluster-admin")]
@@ -88,6 +89,8 @@ public class ClusterAdminController : Controller
         {
             Waiting = editor is null || handOvers is null ? [] : await handOvers.WaitingForAsync(editor, cancellationToken),
         };
+        // The heading says so when the list also holds batteries of customers they don't run (a user's, a guest's).
+        ViewData["ClusterAdminSeesMore"] = batteryList.Rows.Any(row => row.ClusterId is not { } rowCluster || !managed.Contains(rowCluster));
         var othersStatuses = batteryList.Rows
             .Where(row => batteryList.BatteryStatusShown.Contains(row.PackId) && !BatteryPassWeb.Dpp.Access.RestrictedReads.IsOwnData(editor, row.ClusterId))
             .Select(row => row.PackId)
@@ -96,7 +99,7 @@ public class ClusterAdminController : Controller
         {
             var role = AccessControlService.DisplayRoleLabel(User);
             ViewData[BatteryPassWeb.Dpp.Access.RestrictedReads.RoleKey] = role;
-            await restricted.NoteListAsync(ClusterRepository.NormalizeEmail(AccessControlService.CurrentEmail(User)), role, othersStatuses, cancellationToken);
+            await restricted.NoteListAsync(ClusterRepository.NormalizeEmail(AccessControlService.CurrentEmail(User)), role, othersStatuses, cancellationToken, BatteryPassWeb.Dpp.Access.RestrictedReads.AdminBatteriesPage);
         }
 
         return View(batteryList);

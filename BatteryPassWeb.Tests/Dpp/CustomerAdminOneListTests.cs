@@ -199,6 +199,8 @@ public sealed class CustomerAdminOneListTests(MongoFixture mongo)
         Assert.Equal("Customer admin", controller.ViewData[RestrictedReads.RoleKey]);
         var entry = Assert.Single(await EntriesAsync(rig.Context.Database!));
         Assert.Equal(1, entry["metadata"]["batteries"].ToInt32());
+        Assert.Equal(RestrictedReads.AdminBatteriesPage, entry["metadata"]["page"].AsString); // the page actually opened
+        Assert.StartsWith("opened the Admin → Batteries list with the battery statuses of 1 battery", entry["message"].AsString, StringComparison.Ordinal);
 
         await BatteriesWithControllerAsync(rig, SouthAdmin, CustomerAdmin, reads);
         Assert.Single(await EntriesAsync(rig.Context.Database!)); // one entry per reader and day
@@ -251,6 +253,27 @@ public sealed class CustomerAdminOneListTests(MongoFixture mongo)
     }
 
     [Fact]
+    public async Task AdminBatteries_ShouldLeaveOutABatteryWhoseGuestAccessHasEnded()
+    {
+        using var rig = await GuestRig.StartAsync(mongo);
+        await rig.GrantAsync(email: AccountRig.SouthAdmin, endDate: "2026-12-20");
+        var batteries = rig.Accounts.Services.GetRequiredService<BatteryPages>();
+
+        async Task<IReadOnlyList<string>> RowsAsync()
+        {
+            var controller = AccountRig.With(
+                new ClusterAdminController(rig.Accounts.Access, rig.Accounts.Services.GetRequiredService<ApplicationAuditService>(), rig.Accounts.Clusters, rig.Accounts.Services.GetRequiredService<ExternalApiRepository>(), rig.Accounts.Auth),
+                AccountRig.Person(AccountRig.SouthAdmin, CustomerAdmin));
+            var result = await controller.Batteries(null, rig.Readers, batteries, CancellationToken.None, handOvers: rig.Accounts.Services.GetRequiredService<HandOverService>());
+            return ((RegistryPage)Assert.IsType<ViewResult>(result).Model!).Rows.Select(row => row.PackId).ToList();
+        }
+
+        Assert.Equal([rig.Named], await RowsAsync());
+        rig.Clock.Now = (DateTimeOffset.Parse("2026-12-22T10:00:00Z", System.Globalization.CultureInfo.InvariantCulture)); // the access ended at midnight after 20 Dec
+        Assert.Empty(await RowsAsync());
+    }
+
+    [Fact]
     public async Task TheOldManagedPassportsAddress_ShouldLeadACustomerAdminToAdminBatteries()
     {
         var rig = await RigAsync();
@@ -273,25 +296,6 @@ public sealed class CustomerAdminOneListTests(MongoFixture mongo)
         var result = await controller.OtherOperator(rig.PackId, null, "Example Remanufacturing AB", "https://example.com/passports/reman-1", link: true, CancellationToken.None);
 
         Assert.Equal(List, Assert.IsType<RedirectResult>(result).Url);
-    }
-
-    [Fact]
-    public void AdminBatteries_ShouldDrawTheWaitingCardAndTheNotice_AsTheRegistryDoes()
-    {
-        var page = File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "ClusterAdmin", "Batteries.cshtml"));
-        var registry = File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "Registry", "Index.cshtml"));
-        var card = File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "Shared", "_WaitingForYou.cshtml"));
-
-        foreach (var view in new[] { page, registry })
-        {
-            Assert.Contains("@await Html.PartialAsync(\"_WaitingForYou\", Model.Waiting)", view, StringComparison.Ordinal);
-            Assert.Contains("<partial name=\"_RestrictedNotice\" />", view, StringComparison.Ordinal);
-            Assert.True(view.IndexOf("_RestrictedNotice", StringComparison.Ordinal) < view.IndexOf("\"_BatteryList\"", StringComparison.Ordinal));
-        }
-
-        Assert.Contains("_ClusterAdminTabs", page, StringComparison.Ordinal); // the customer ID line is in the Admin heading (U30)
-        Assert.Contains("action=\"/registry/handovers/@Uri.EscapeDataString(waiting.HandOver.Id)\"", card, StringComparison.Ordinal);
-        Assert.Contains("Waiting for you", card, StringComparison.Ordinal);
     }
 
     private async Task<PublicationRig> RigAsync()

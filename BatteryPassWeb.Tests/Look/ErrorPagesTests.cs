@@ -91,7 +91,7 @@ public sealed class ErrorPagesTests(MongoFixture mongo)
         }));
         await using var site = await ShellSite.StartAsync(down);
 
-        var (status, body, _) = await site.GetAsync("/registry", claims: "pat@example.test|Pat Person|clusterAdmin");
+        var (status, body, _) = await site.GetAsync("/cluster-admin/batteries", claims: "pat@example.test|Pat Person|clusterAdmin"); // a customer admin's one list (decision 124)
 
         Assert.Equal(HttpStatusCode.InternalServerError, status);
         Assert.Contains("<h1>Something went wrong</h1>", body, StringComparison.Ordinal);

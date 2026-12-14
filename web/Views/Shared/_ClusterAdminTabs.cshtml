@@ -14,7 +14,15 @@
 
 <div class="bp-admin-heading">
     <h1>Admin</h1>
-    <p>Batteries, users and API tokens for @(string.IsNullOrWhiteSpace(scope) ? "the customers you run" : scope).</p>
+    @if (ViewData["ClusterAdminSeesMore"] is true)
+    {
+        @* Decision 124: a customer admin's one list also holds the batteries they only see (as a user or a guest). *@
+        <p>The batteries you manage or can see; users and API tokens for @(string.IsNullOrWhiteSpace(scope) ? "the customers you run" : scope).</p>
+    }
+    else
+    {
+        <p>Batteries, users and API tokens for @(string.IsNullOrWhiteSpace(scope) ? "the customers you run" : scope).</p>
+    }
     @await Html.PartialAsync("_CustomerId", customerIds)
 </div>
 

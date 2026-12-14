@@ -91,7 +91,7 @@ public sealed class DocumentsForV36AndV37Tests
         Assert.Contains("from three characters", find, StringComparison.Ordinal);
         Assert.Contains("up to three", find, StringComparison.Ordinal);
         Assert.Contains("Logged in, it also finds part of any battery ID, passport ID or serial number among the batteries your Registry lists", find, StringComparison.Ordinal);
-        Assert.Contains("the team lands on \"To do\" and everyone else on the Registry", find, StringComparison.Ordinal);
+        Assert.Contains("the team lands on \"To do\", a customer's admin on Admin, Batteries, and everyone else on the Registry", find, StringComparison.Ordinal); // decision 124
         Assert.Contains("under Admin", find, StringComparison.Ordinal);
     }
 

@@ -40,15 +40,17 @@ public sealed partial class CustomerAdminAreaTests(MongoFixture mongo)
         Assert.Equal("/cluster-admin/batteries", location);
 
         var (listStatus, list, _) = await site.GetAsync("/cluster-admin/batteries", NorthAdmin);
-        var (_, registry, _) = await site.GetAsync("/registry", NorthAdmin);
+        var (registryStatus, _, registryLocation) = await site.GetAsync("/registry", NorthAdmin);
+        var (_, registry, _) = await site.GetAsync("/registry", NorthUser); // their customer's batteries, as the Registry lists them
 
         Assert.Equal(HttpStatusCode.OK, listStatus);
         Assert.Contains("<h1>Admin</h1>", list, StringComparison.Ordinal);
         Assert.Contains("<a class=\"bp-tab bp-tab-active\" href=\"/cluster-admin/batteries\">Batteries</a>", list, StringComparison.Ordinal);
         Assert.Contains("href=\"/cluster-admin/users\">Users</a>", list, StringComparison.Ordinal);
-        Assert.Contains("aria-current=\"page\">Admin</a>", list, StringComparison.Ordinal);
+        Assert.Matches("aria-current=\"page\">Admin\\s*<", list); // the waiting count may follow (decision 124)
         Assert.NotEmpty(Serials(list));
-        Assert.Equal(Serials(registry), Serials(list)); // the same batteries as their Registry lists
+        Assert.Equal(Serials(registry), Serials(list)); // the same batteries as the Registry lists for their customer
+        Assert.Equal((HttpStatusCode.Redirect, "/cluster-admin/batteries"), (registryStatus, registryLocation)); // their one list (decision 124)
         Assert.Contains("action=\"/cluster-admin/batteries\"", list, StringComparison.Ordinal); // its own search
     }
 
@@ -72,11 +74,11 @@ public sealed partial class CustomerAdminAreaTests(MongoFixture mongo)
     }
 
     [Fact]
-    public async Task TheRegistry_ShouldShowACustomersAdminTheirCustomerId_AndNobodyElse()
+    public async Task TheBatteryList_ShouldShowACustomersAdminTheirCustomerId_AndNobodyElse()
     {
         await using var site = await SiteAsync(mongo);
 
-        var (_, admin, _) = await site.GetAsync("/registry", NorthAdmin);
+        var (_, admin, _) = await site.GetAsync("/cluster-admin/batteries", NorthAdmin); // a customer admin's one list (decision 124)
         var (_, user, _) = await site.GetAsync("/registry", NorthUser);
         var (_, msa, _) = await site.GetAsync("/registry", "demo.msa@example.test");
 
