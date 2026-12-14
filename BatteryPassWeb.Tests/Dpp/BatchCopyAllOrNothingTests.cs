@@ -79,6 +79,33 @@ public sealed class BatchCopyAllOrNothingTests(MongoFixture mongo)
     }
 
     [Fact]
+    public async Task ACopyWhoseBrowserGoesAwayOnceItsDocumentsAreStaged_ShouldStillBeAddedWhole()
+    {
+        // CL review: a cancelled request must not leave a stored batch whose document records were taken away again.
+        var rig = await PublicationTesting.RigAsync(mongo);
+        await UploadAsync(rig, Report, "tests");
+        await UploadAsync(rig, Declaration, "declaration");
+        var pages = PageTesting.Pages(rig);
+        using var request = new CancellationTokenSource();
+        var seen = 0;
+        pages.CopyStepHook = step =>
+        {
+            if (step == ProductDataPages.BatchDocumentStep && ++seen == 2)
+            {
+                request.Cancel(); // the browser disconnects as the batch is about to be stored
+            }
+
+            return Task.CompletedTask;
+        };
+
+        var copy = await pages.AddBatchAsync(Who, "model-test", 2027, "site-test", Earlier, request.Token);
+
+        Assert.Null(copy.Problem);
+        Assert.Equal(2, (await rig.Store.ListBatchesAsync("model-test")).Count);
+        Assert.Equal(2, (await new DocumentStore(rig.Context).ListOwnedAsync(TargetKind.Batch, copy.BatchId!)).Count);
+    }
+
+    [Fact]
     public async Task AWholeCopy_ShouldStillComeWithItsDocuments()
     {
         var rig = await PublicationTesting.RigAsync(mongo);

@@ -762,9 +762,11 @@ public sealed partial class ProductDataPages(
             return new(null, EarlierBatchChanged);
         }
 
+        // From here the copy finishes even when the browser goes away: a request cancelled while the batch is being stored
+        // must not remove the document records of a batch that was stored after all (CL review).
         try
         {
-            await store.InsertAsync(batch, cancellationToken);
+            await store.InsertAsync(batch, CancellationToken.None);
         }
         catch (MongoWriteException exception) when (exception.WriteError.Category == ServerErrorCategory.DuplicateKey)
         {
@@ -773,12 +775,17 @@ public sealed partial class ProductDataPages(
         }
         catch
         {
-            await UnstageDocumentsAsync(batch.Id, start);
+            // Only when the batch really isn't there: a write that failed on the way back may have been stored.
+            if (await store.GetAsync<ProductionBatch>(batch.Id, CancellationToken.None) is null)
+            {
+                await UnstageDocumentsAsync(batch.Id, start);
+            }
+
             throw;
         }
 
-        var from = earlier is null ? null : $"{earlier.Year} · {(await store.GetAsync<ManufacturingSite>(earlier.SiteId, cancellationToken))?.Name ?? earlier.SiteId}";
-        await AuditAsync(CreatedEvent, who, $"Batch {year} of model {modelId} created{(from is null ? string.Empty : $" as a copy of batch {from}")}", "dpp-batch", batch.Id, cancellationToken);
+        var from = earlier is null ? null : $"{earlier.Year} · {(await store.GetAsync<ManufacturingSite>(earlier.SiteId, CancellationToken.None))?.Name ?? earlier.SiteId}";
+        await AuditAsync(CreatedEvent, who, $"Batch {year} of model {modelId} created{(from is null ? string.Empty : $" as a copy of batch {from}")}", "dpp-batch", batch.Id, CancellationToken.None);
 
         // The batch's label (E8, O4), when the model's serial number format and the site's country make one that is free.
         await editor.FillBatchLabelsAsync(who, [batch.Id], CancellationToken.None);
