@@ -41,6 +41,7 @@
 }
 
 <section class="bp-card bp-console-form-card bp-editor-card mt-4" id="editor">
+    <link rel="stylesheet" href="~/css/bp-editor-search.css" asp-append-version="true" />
     <div class="bp-editor-top">
         <div class="bp-editor-heading">
             <span class="bp-summary-title">@eyebrow</span>
@@ -107,6 +108,19 @@
                 <span>Name <em class="bp-field-marker">Not passport data</em></span>
                 <input type="text" name="name" value="@Model.Name" form="record-editor" required />
             </label>
+        }
+        @if (Model.Kind is TargetKind.Model or TargetKind.Batch or TargetKind.Site or TargetKind.Operator or TargetKind.Pack)
+        {
+            @* Package PS (decision 138): finds a value by its number, its name or what is in it. It works in the browser only: the box
+               stays hidden without JavaScript, sits outside the form, and a value that is hidden is still saved. *@
+            <div class="bp-editor-search@(Model.Total <= 8 ? " is-compact" : string.Empty)" data-editor-search hidden>
+                <label for="editor-search-input">Search these values</label>
+                <div class="bp-editor-search-box">
+                    <input type="search" id="editor-search-input" autocomplete="off" spellcheck="false" placeholder="A number, a name or a value" data-editor-search-input />
+                    <button type="button" class="bp-secondary-button bp-button-compact" data-editor-search-clear hidden>Clear</button>
+                </div>
+                <p class="bp-editor-search-count" role="status" aria-live="polite" aria-atomic="true" data-editor-search-count></p>
+            </div>
         }
         <div class="bp-editor-legend">
             <span>Values without a marker are required by Feb 2027.</span>
@@ -205,6 +219,11 @@
         }
     </form>
 </section>
+
+@if (Model.Kind is TargetKind.Model or TargetKind.Batch or TargetKind.Site or TargetKind.Operator or TargetKind.Pack)
+{
+    <script src="~/js/bp-editor-search.js" asp-append-version="true" defer></script>
+}
 
 @foreach (var field in fields.Where(field => field.TakesAFile))
 {
