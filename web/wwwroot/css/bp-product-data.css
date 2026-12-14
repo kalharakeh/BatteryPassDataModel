@@ -3591,8 +3591,9 @@ main .bp-field-marker.is-published {
   }
 }
 
+/* The public page's dark glow behind the picture, not a light box (W2, P13). */
 [data-theme="dark"] .bp-bh-picture {
-  background: #e9eef5;
+  background: radial-gradient(ellipse at 50% 60%, #1f2a3a 0%, transparent 70%);
 }
 
 [data-theme="dark"] .bp-bnav .bp-edit-nav-button {
