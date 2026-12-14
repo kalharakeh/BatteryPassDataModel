@@ -989,7 +989,7 @@ public sealed class BatteryPages(
             RemovePassport = removalCheck.Plan,
             RemovePassportProblem = removalCheck.Problem == PassportRemoval.EarlierStillActive ? removalCheck.Problem : null,
             RemovalStarted = await store.GetAsync<RemovedPassport>(packId, cancellationToken) is not null,
-            EuView = passports is null ? null : await BatteryPassWeb.Dpp.EuView.EuViewCheck.ForBatteryAsync(passports, sources, versions, Now, cancellationToken),
+            EuView = passports is null ? null : await BatteryPassWeb.Dpp.EuView.EuViewCheck.ForBatteryAsync(passports, sources, versions, Now, await SparePartsSameFileAsync(sources, cancellationToken), cancellationToken),
             // Finding R02: the EU registry record of a published real battery; demo batteries and drafts have no section.
             Registry = InRegistryScope(active is not null, await new DemoBoundary(store, clusters).InsideAsync(pack, cancellationToken), Text(pack, "uniqueProductIdentifier"))
                 ? new RegistryCardView($"{href}/registry", pack.Registry, Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))
@@ -1311,6 +1311,24 @@ public sealed class BatteryPages(
             Record.Live => new("This battery's live values", $"{href}#live", attributes),
             _ => new("This battery", $"{href}#values", attributes),
         };
+    }
+
+    /// <summary>
+    /// Decision 140 (c): whether the model's #46 and #47 are two uploads of the same file (the same SHA-256 and length), so
+    /// that the EU view's spare-parts note doesn't claim a second document was left out. Null when either isn't an upload.
+    /// </summary>
+    private async Task<bool?> SparePartsSameFileAsync(PassportSources sources, CancellationToken cancellationToken)
+    {
+        var parts = DppLinks.DocumentIdOf(sources.Model.Values.GetValueOrDefault("partNumbersForComponents")?.Value);
+        var spare = DppLinks.DocumentIdOf(sources.Model.Values.GetValueOrDefault("informationOnSourcesOfSpareParts")?.Value);
+        if (parts is null || spare is null)
+        {
+            return null;
+        }
+
+        return await documents.GetAsync(parts, cancellationToken) is { } first && await documents.GetAsync(spare, cancellationToken) is { } second
+            ? first.Sha256 == second.Sha256 && first.Length == second.Length
+            : null;
     }
 
     /// <summary>

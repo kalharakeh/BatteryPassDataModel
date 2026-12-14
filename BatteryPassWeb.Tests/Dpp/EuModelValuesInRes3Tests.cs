@@ -53,7 +53,9 @@ public sealed class EuModelValuesInRes3Tests
     private static void SetStatus(BatteryPassWeb.Dpp.Assembly.PassportSources sources, string status) =>
         sources.Pack.Values["batteryStatus"] = new AttributeValue { Value = new JsonObject { ["batteryStatusValues"] = status }, GeneratedAtUtc = DppTestSeed.GeneratedAtUtc, Source = "seed" };
 
-    private const string WhyLeftOut = "the model's starting values; after a status change the battery needs its own, so they aren't sent";
+    private const string FourNames = "Power, internal resistance, round-trip efficiency and expected lifetime in cycles are the model's starting values; ";
+    private const string WhyLeftOut = FourNames + "after a status change the battery needs its own, so they aren't sent.";
+    private const string WhyNotOriginal = FourNames + "the battery's status isn't original, so they aren't sent.";
 
     [Fact]
     public void AnOriginalBattery_ShouldGetTheFourValues_AndNoLine()
@@ -77,7 +79,7 @@ public sealed class EuModelValuesInRes3Tests
         Assert.All(Names, name => Assert.False(document.Res3.ContainsKey(name), $"{name} was sent for {status}"));
         Assert.Empty(Schemas.Check(EuViewName.Res3, document.Res3));
         var gap = Assert.Single(document.Gaps);
-        Assert.Equal(("powerCapability", WhyLeftOut), (gap.Field.Name, gap.Why));
+        Assert.Equal(("powerCapability", WhyLeftOut, true), (gap.Field.Name, gap.Why, gap.Whole));
     }
 
     [Fact]
@@ -89,10 +91,134 @@ public sealed class EuModelValuesInRes3Tests
 
         Assert.True(check.Passes);
         Assert.Empty(check.Lacking);
-        Assert.Equal(["Power, internal resistance, round trip efficiency and lifetime in cycles: " + WhyLeftOut], check.LeftOut);
+        Assert.Equal([WhyLeftOut], check.LeftOut);
     }
 
     /// <summary>The EU view only reads the signed passport; it changes nothing in it, and the four EU names aren't in it.</summary>
+    private static string Code(string status) => "https://repository.product-passport.ec.europa.eu/product/batteries/vocabs/battery-status#" + status;
+
+    [Theory]
+    [InlineData("Original")]
+    [InlineData("  original ")]
+    [InlineData("ORIGINAL")]
+    public void AnOriginalStatusInAnotherSpelling_ShouldStillGetTheFourValues(string status)
+    {
+        var document = Map(sources => SetStatus(sources, status));
+
+        Assert.All(Names, name => Assert.True(document.Res3.ContainsKey(name), $"{name} missing for \"{status}\""));
+        Assert.DoesNotContain(document.Gaps, gap => gap.Whole);
+    }
+
+    [Fact]
+    public void AnOriginalStatusInTheEusCodeForm_ShouldGetTheFourValues()
+    {
+        var document = Map(sources => SetStatus(sources, Code("original")));
+
+        Assert.All(Names, name => Assert.True(document.Res3.ContainsKey(name), $"{name} missing"));
+        Assert.DoesNotContain(document.Gaps, gap => gap.Whole);
+    }
+
+    [Theory]
+    [InlineData("reused")]
+    [InlineData("Re-used")]
+    [InlineData("Remanufactured")]
+    public void AChangedStatusInAnotherSpelling_ShouldGetNoneOfTheFour_AndTheStatusChangeLine(string status)
+    {
+        var document = Map(sources => SetStatus(sources, status));
+
+        Assert.All(Names, name => Assert.False(document.Res3.ContainsKey(name), $"{name} was sent for {status}"));
+        Assert.Equal([WhyLeftOut], document.Gaps.Where(gap => gap.Whole).Select(gap => gap.Why));
+    }
+
+    [Fact]
+    public void AChangedStatusInTheEusCodeForm_ShouldGetNoneOfTheFour_AndTheStatusChangeLine()
+    {
+        var document = Map(sources => SetStatus(sources, Code("repurposed")));
+
+        Assert.All(Names, name => Assert.False(document.Res3.ContainsKey(name)));
+        Assert.Equal([WhyLeftOut], document.Gaps.Where(gap => gap.Whole).Select(gap => gap.Why));
+    }
+
+    [Theory]
+    [InlineData("mystery")]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void AnUnreadableStatus_ShouldSendNoneOfTheFour_AndNotClaimAStatusChange(string status)
+    {
+        var document = Map(sources => SetStatus(sources, status));
+
+        Assert.All(Names, name => Assert.False(document.Res3.ContainsKey(name)));
+        var gap = Assert.Single(document.Gaps, gap => gap.Field.Name == "powerCapability");
+        Assert.Equal(WhyNotOriginal, gap.Why);
+        Assert.DoesNotContain("status change", gap.Why, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AStatusThatIsNotAText_ShouldBeUnreadable_NotAStatusChange()
+    {
+        var document = Map(sources => sources.Pack.Values["batteryStatus"] = new AttributeValue { Value = new JsonObject { ["batteryStatusValues"] = 7 }, GeneratedAtUtc = DppTestSeed.GeneratedAtUtc, Source = "seed" });
+
+        Assert.All(Names, name => Assert.False(document.Res3.ContainsKey(name)));
+        Assert.Equal(WhyNotOriginal, Assert.Single(document.Gaps, gap => gap.Field.Name == "powerCapability").Why);
+    }
+
+    [Fact]
+    public void AStatusChange_ShouldGiveNoLine_WhenTheModelHasNoneOfTheFourValues()
+    {
+        var document = Map(sources =>
+        {
+            SetStatus(sources, "repurposed");
+            foreach (var stored in new[] { "originalPowerCapability", "initialInternalResistanceOfBatteryCellAndPackModuleRecommended", "initialRoundTripEnergyEfficiency", "expectedLifetimeNumberOfChargeDischargeCycles" })
+            {
+                sources.Version!.Values.Remove(stored);
+            }
+        });
+
+        Assert.DoesNotContain(document.Gaps, gap => gap.Whole);
+        Assert.All(Names, name => Assert.False(document.Res3.ContainsKey(name)));
+    }
+
+    [Fact]
+    public void AStatusChange_ShouldGiveTheLine_WhenTheModelHasJustOneOfTheFourValues()
+    {
+        var document = Map(sources =>
+        {
+            SetStatus(sources, "repurposed");
+            foreach (var stored in new[] { "originalPowerCapability", "initialInternalResistanceOfBatteryCellAndPackModuleRecommended", "initialRoundTripEnergyEfficiency" })
+            {
+                sources.Version!.Values.Remove(stored);
+            }
+        });
+
+        Assert.Equal([WhyLeftOut], document.Gaps.Where(gap => gap.Whole).Select(gap => gap.Why));
+    }
+
+    [Fact]
+    public void ABadSingleValue_ShouldNameThatValueOnly()
+    {
+        var passport = EuViewMapperTests.SeedPassport(sources => Set(sources, "originalPowerCapability", new JsonObject { ["wattValueAt80PercentStateOfCharge"] = "a lot", ["wattUnit"] = "W" }));
+
+        var check = EuViewCheck.Of(EuViewMapper.Map(passport, DppTestSeed.Answers), version: null);
+
+        // The same fault is in the public original power capability too, which comes first: the one line is listed once, naming #67 only.
+        var lines = check.Lacking.Concat(check.LeftOut).Concat(check.SentInPart).ToArray();
+        Assert.Equal(["Original power capability: #67 Original power capability has no value"], lines);
+        Assert.DoesNotContain(lines, line => line.Contains("internal resistance", StringComparison.OrdinalIgnoreCase));
+        Assert.False(EuViewMapper.Map(passport, DppTestSeed.Answers).Res3.ContainsKey("powerCapability"));
+        Assert.True(EuViewMapper.Map(passport, DppTestSeed.Answers).Res3.ContainsKey("internalResistance"));
+    }
+
+    [Fact]
+    public void AResistanceOfZero_ShouldBeListedOnce_WhicheverFieldsNameIt()
+    {
+        var passport = EuViewMapperTests.SeedPassport(sources => Set(sources, "initialInternalResistanceOfBatteryCellAndPackModuleRecommended", new JsonObject { ["ohmValueForBatteryPack"] = 0, ["ohmValueForBatteryCell"] = 0, ["ohmUnit"] = "Ohm" }));
+
+        var check = EuViewCheck.Of(EuViewMapper.Map(passport, DppTestSeed.Answers), version: null);
+
+        var lines = check.Lacking.Concat(check.LeftOut).Concat(check.SentInPart).Where(line => line.Contains("#78", StringComparison.Ordinal)).ToArray();
+        Assert.Single(lines);
+    }
+
     [Fact]
     public void TheSignedPassport_ShouldBeUnchangedByTheEuView()
     {

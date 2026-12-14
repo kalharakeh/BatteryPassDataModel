@@ -767,7 +767,7 @@ public sealed class DemoDataService(
     /// <summary>The demo battery whose history sends the combined cycle count (#83) only, as an older export does.</summary>
     private const string CombinedCyclesOnly = "DEMO-C7M-0001";
 
-    /// <summary>How the demo battery's time spreads over the 24 temperature bands (mostly 15 to 30 degrees C), in parts of 100.</summary>
+    /// <summary>How the demo battery's time spreads over the 24 temperature bands (mostly 10 to 35 degrees C, most time at 20 to 25), in parts of 100.</summary>
     private static readonly int[] TemperatureWeights = [0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 5, 10, 18, 25, 20, 12, 6, 2, 0, 0, 0, 0, 0, 0];
 
     /// <summary>How the demo battery's time spreads over the 20 state-of-charge bands, in parts of 100.</summary>

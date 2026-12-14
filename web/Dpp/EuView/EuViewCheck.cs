@@ -53,7 +53,10 @@ public sealed record EuViewCheck(bool Published, int? Version, IReadOnlyList<EuV
             .Where(view => schemas.Check(view, document.View(view)).Count > 0 || schemas.Undeclared(view, document.View(view)).Count > 0)
             .ToArray();
         bool Sent(EuField field) => (field.View is { } view ? document.View(view) : document.Pub).ContainsKey(field.Name);
-        var lacking = document.Gaps.Where(gap => gap.Field.Required && !Sent(gap.Field)).Select(Line)
+        // One problem is listed once, whichever field names it (the pack's resistance comes up in three fields): the first
+        // list that has it keeps it, in the order lacking, left out, sent in part.
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var lacking = document.Gaps.Where(gap => gap.Field.Required && !Sent(gap.Field) && seen.Add(gap.Why)).Select(Line)
             .Concat(Enum.GetValues<EuViewName>().SelectMany(view => schemas.Undeclared(view, document.View(view)).Select(place => $"A field the EU doesn't know: {place}")))
             .Distinct(StringComparer.Ordinal)
             .ToArray();
@@ -62,9 +65,10 @@ public sealed record EuViewCheck(bool Published, int? Version, IReadOnlyList<EuV
             lacking = ["A value the EU's checks refuse; the EU view's data shows which."];
         }
 
-        return new EuViewCheck(version is not null, version, failing, lacking, document.Gaps.Where(gap => !gap.Field.Required && !Sent(gap.Field)).Select(Line).ToArray())
+        var leftOut = document.Gaps.Where(gap => !gap.Field.Required && !Sent(gap.Field) && seen.Add(gap.Why)).Select(Line).ToArray();
+        return new EuViewCheck(version is not null, version, failing, lacking, leftOut)
         {
-            SentInPart = document.Gaps.Where(gap => Sent(gap.Field)).Select(Line).ToArray(),
+            SentInPart = document.Gaps.Where(gap => Sent(gap.Field) && seen.Add(gap.Why)).Select(Line).ToArray(),
         };
     }
 
@@ -72,12 +76,12 @@ public sealed record EuViewCheck(bool Published, int? Version, IReadOnlyList<EuV
     /// The battery page's check: the newest published version, as the registry would read it at the battery's address, or
     /// the draft's records. Null when it can't be read.
     /// </summary>
-    public static async Task<EuViewCheck?> ForBatteryAsync(PassportReader passports, PassportSources sources, IReadOnlyList<PassportVersion> versions, DateTime nowUtc, CancellationToken cancellationToken = default)
+    public static async Task<EuViewCheck?> ForBatteryAsync(PassportReader passports, PassportSources sources, IReadOnlyList<PassportVersion> versions, DateTime nowUtc, bool? sparePartsSameFile = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(passports);
         ArgumentNullException.ThrowIfNull(sources);
         ArgumentNullException.ThrowIfNull(versions);
-        var answers = sources.Model.Answers();
+        var answers = sources.Model.Answers() with { SparePartsSameFile = sparePartsSameFile };
         if (versions.MaxBy(version => version.Number) is { } newest)
         {
             var published = await passports.VersionAsync(newest.DigitalProductPassportId, cancellationToken);
@@ -90,5 +94,5 @@ public sealed record EuViewCheck(bool Published, int? Version, IReadOnlyList<EuV
         return Of(EuViewMapper.Map(draft, answers), version: null);
     }
 
-    private static string Line(EuGap gap) => $"{gap.Field.Words}: {gap.Why}";
+    private static string Line(EuGap gap) => gap.Whole ? gap.Why : $"{gap.Field.Words}: {gap.Why}";
 }

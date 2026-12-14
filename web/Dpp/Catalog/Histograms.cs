@@ -23,7 +23,7 @@ public sealed record HistogramShape(string Property, string ExportName, string W
 /// <list type="number">
 /// <item>Temperature, 24 bands: band 1 = everything below −40 °C, bands 2–23 = [−40, −35) … [65, 70), band 24 = 70 °C and above. Lower edge inclusive. Confirmed by the owner from Scania's specification (14 Dec).</item>
 /// <item>State of charge, 20 bands of 5 %: [0, 5) … [90, 95), and band 20 = [95, 100] (100 % falls in the last band). Confirmed by the owner from Scania's specification (14 Dec).</item>
-/// <item>Unit: seconds spent in each band, counted from the battery's first use, never reset. A newer export replaces the older histogram (it's cumulative); an export whose totals are smaller than the stored ones is kept as received but noted in the audit line ("smaller than before: reset?").</item>
+/// <item>Unit: seconds of operating time spent in each band, updated every second. Confirmed by the owner from Scania's specification (14 Dec). Still assumed, as the specification doesn't say: the numbers are counted from the battery's first use and never reset. A newer export replaces the older histogram (it's cumulative); an export whose totals are smaller than the stored ones is kept as received but noted in the audit line ("smaller than before: reset?").</item>
 /// <item>Every Core (Core800, Core800s, Core700) sends them from mapping BMS2_ACO 01.32.07 on; a battery without them simply has no histograms (never a publish blocker).</item>
 /// </list>
 /// </summary>
@@ -35,7 +35,7 @@ public static class Histograms
     /// <summary>The state-of-charge histogram's property, in the catalogue and in the export (E22).</summary>
     public const string StateOfChargeProperty = "stateOfChargeHistogram";
 
-    /// <summary>Assumption 3: the unit of the numbers, seconds spent in each band.</summary>
+    /// <summary>Assumption 3, confirmed by the owner from Scania's specification (14 Dec): the unit of the numbers, seconds of operating time spent in each band.</summary>
     public const string Unit = "s";
 
     /// <summary>Assumption 3: what the change log says beside a histogram whose total is smaller than the stored one's.</summary>

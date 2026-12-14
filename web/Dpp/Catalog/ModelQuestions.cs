@@ -14,6 +14,13 @@ public enum ModelQuestion
 /// </summary>
 public sealed record ModelAnswers(bool? CommercialWarranty, bool? CyclingUse, bool? CadmiumOrLeadAboveLimit)
 {
+    /// <summary>
+    /// Package EV, decision 140 (c): whether the model's #46 and #47 documents are the same file (the same SHA-256 and
+    /// length in the document store, though each upload has its own address). Not an answer of the model's and never
+    /// stored: a caller that can read the store sets it for the battery page; null when it wasn't looked at.
+    /// </summary>
+    public bool? SparePartsSameFile { get; init; }
+
     /// <summary>A new model's answers, and those of a model saved before the questions existed.</summary>
     public static ModelAnswers NotAnswered { get; } = new(null, null, null);
 

@@ -7,7 +7,8 @@ using BatteryPassWeb.Dpp.Catalog;
 namespace BatteryPassWeb.Dpp.EuView;
 
 /// <summary>One EU field the view couldn't fill as the EU's schema wants it, and why, in the app's words.</summary>
-public sealed record EuGap(EuField Field, string Why);
+/// <param name="Whole">True when <paramref name="Why"/> is a whole sentence that stands without the field's name before it.</param>
+public sealed record EuGap(EuField Field, string Why, bool Whole = false);
 
 /// <summary>
 /// A passport in the EU's battery format 1.0.0, IND sub-group (decision 94, package R2): the four views as the EU's
@@ -62,7 +63,17 @@ public sealed class EuSource(JsonObject passport, ModelAnswers answers)
 
     internal IReadOnlyList<string> Notes => _notes;
 
-    internal void Begin() => _notes.Clear();
+    internal void Begin()
+    {
+        _notes.Clear();
+        WholeLine = null;
+    }
+
+    /// <summary>A note that is a whole sentence, listed without the field's name before it (the four per-battery values after a status change).</summary>
+    internal string? WholeLine { get; private set; }
+
+    /// <summary>Notes a whole sentence about the field, to be listed as it is.</summary>
+    public void LacksLine(string line) => WholeLine = line;
 
     /// <summary>Notes why the field can't be filled (or filled only in part).</summary>
     public void Lacks(string why) => _notes.Add(why);
@@ -124,7 +135,11 @@ public static partial class EuViewMapper
                 }
             }
 
-            if (source.Notes.Count > 0)
+            if (source.WholeLine is { } whole)
+            {
+                gaps.Add(new EuGap(field, whole, Whole: true));
+            }
+            else if (source.Notes.Count > 0)
             {
                 gaps.Add(new EuGap(field, string.Join("; ", source.Notes)));
             }

@@ -126,6 +126,18 @@ public sealed class EuSparePartsSourcesTests
     }
 
     [Fact]
+    public void TwoUploadsOfTheSameFile_ShouldBeNoted_AsOneDocument_WhenTheCallerSaysTheirFilesMatch()
+    {
+        var passport = EuViewMapperTests.SeedPassport(sources => sources.Model.Values["informationOnSourcesOfSpareParts"] = Link(Sources, "Sources of spare parts"));
+
+        var same = EuViewMapper.Map(passport, DppTestSeed.Answers with { SparePartsSameFile = true });
+        var different = EuViewMapper.Map(passport, DppTestSeed.Answers with { SparePartsSameFile = false });
+
+        Assert.DoesNotContain(same.Gaps, gap => gap.Field.Name == "sparePartReplacementDetails");
+        Assert.Contains(different.Gaps, gap => gap.Field.Name == "sparePartReplacementDetails");
+    }
+
+    [Fact]
     public void ThePartNumbersAlone_ShouldBeSentWithoutANote()
     {
         var document = Map(sources => sources.Model.Values.Remove("informationOnSourcesOfSpareParts"));
