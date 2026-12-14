@@ -1,8 +1,10 @@
 using System.Reflection;
+using System.Text.Json.Nodes;
 using BatteryPassWeb.Controllers;
 using BatteryPassWeb.Dpp.Editing;
 using BatteryPassWeb.Dpp.Pages;
 using BatteryPassWeb.Dpp.Store;
+using BatteryPassWeb.Dpp.Values;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MongoDB.Bson;
@@ -91,6 +93,57 @@ public sealed class DraftBatchAndOperatorTests(MongoFixture mongo)
     }
 
     [Fact]
+    public async Task ARealBattery_ShouldNotTakeADemoBatch()
+    {
+        var rig = await PublicationTesting.RigAsync(mongo);
+        var demo = new ProductionBatch { Id = "batch-demo", ModelId = rig.Seed.Sources.Model.Id, SiteId = rig.Seed.Sources.Batch.SiteId, Year = 2025, IsDemo = true };
+        await rig.Store.InsertAsync(demo);
+
+        var problem = await BatteryTesting.Pages(rig).SetBatchAsync(Who, rig.PackId, demo.Id);
+
+        Assert.StartsWith("The serial number is a real battery ID", problem, StringComparison.Ordinal);
+        Assert.Equal(rig.Seed.Sources.Batch.Id, (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.BatchId);
+    }
+
+    [Fact]
+    public async Task PublishingAfterTheChanges_ShouldTakeTheValuesOfTheNewBatchAndOperator()
+    {
+        var rig = await PublicationTesting.RigAsync(mongo);
+        var seedBatch = rig.Seed.Sources.Batch;
+        var batch = new ProductionBatch { Id = "batch-2025", ModelId = seedBatch.ModelId, SiteId = seedBatch.SiteId, Year = 2025, Values = Changed(seedBatch.Values, "batchNumber", "EXB-SWE-2025") };
+        var seedOperator = rig.Seed.Sources.Operator;
+        var economicOperator = new EconomicOperator { Id = "operator-new", Name = "New Operator AB", Values = Changed(seedOperator.Values, "economicOperatorId", "urn:test:operator:new-operator") };
+        await rig.Store.InsertAsync(batch);
+        await rig.Store.InsertAsync(economicOperator);
+        var pages = BatteryTesting.Pages(rig);
+        Assert.Null(await pages.SetBatchAsync(Who, rig.PackId, batch.Id));
+        Assert.Null(await pages.SetOperatorAsync(Who, rig.PackId, economicOperator.Id));
+
+        Assert.Null((await rig.Publication.PublishAsync(PublicationTesting.Team, rig.PackId)).Problem);
+
+        var core = (await rig.Store.GetActiveVersionAsync(rig.PackId))!.StaticCore.ToJsonString();
+        Assert.Contains("EXB-SWE-2025", core, StringComparison.Ordinal);
+        Assert.Contains("urn:test:operator:new-operator", core, StringComparison.Ordinal);
+        Assert.DoesNotContain("EXB-SWE-2026", core, StringComparison.Ordinal);
+        Assert.DoesNotContain("urn:test:operator:example-battery-systems", core, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AChangeWrite_ShouldWaitForNoPublication_AndForTheValueRead()
+    {
+        var rig = await PublicationTesting.RigAsync(mongo);
+        var other = await AddBatchAsync(rig, "batch-other-year", rig.Seed.Sources.Model.Id);
+        var seedBatch = rig.Seed.Sources.Batch.Id;
+
+        Assert.False(await rig.Store.SetPackBatchAsync(rig.PackId, "batch-not-read", other.Id)); // the batch changed since it was read
+        await rig.Store.MarkChangesWaitingAsync([rig.PackId], DppStoreTesting.Now.UtcDateTime); // a first publication has started
+        Assert.False(await rig.Store.SetPackBatchAsync(rig.PackId, seedBatch, other.Id));
+        Assert.False(await rig.Store.SetPackOperatorAsync(rig.PackId, rig.Seed.Sources.Operator.Id, "operator-x"));
+        Assert.Equal(BatteryPages.OnlyADraft, await BatteryTesting.Pages(rig).SetBatchAsync(Who, rig.PackId, other.Id));
+        Assert.Equal(seedBatch, (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.BatchId);
+    }
+
+    [Fact]
     public async Task ANewPassportsDraft_ShouldKeepItsBatch_ButChangeItsOperator()
     {
         var rig = await PublicationTesting.RigAsync(mongo);
@@ -148,6 +201,13 @@ public sealed class DraftBatchAndOperatorTests(MongoFixture mongo)
         Assert.Equal(route, method.GetCustomAttribute<HttpPostAttribute>()?.Template);
         Assert.NotNull(method.GetCustomAttribute<ValidateAntiForgeryTokenAttribute>());
         Assert.Null(method.GetCustomAttribute<AllowAnonymousAttribute>());
+    }
+
+    private static Dictionary<string, AttributeValue> Changed(Dictionary<string, AttributeValue> values, string key, string value)
+    {
+        var copy = values.ToDictionary(pair => pair.Key, pair => new AttributeValue { Value = pair.Value.Value.DeepClone(), GeneratedAtUtc = pair.Value.GeneratedAtUtc, Source = pair.Value.Source, Who = pair.Value.Who }, StringComparer.Ordinal);
+        copy[key] = new AttributeValue { Value = JsonValue.Create(value), GeneratedAtUtc = values[key].GeneratedAtUtc, Source = values[key].Source };
+        return copy;
     }
 
     private static async Task<ProductionBatch> AddBatchAsync(PublicationRig rig, string id, string modelId)

@@ -1186,9 +1186,29 @@ public sealed class BatteryPages(
             return DemoDataRule.MessageFor(batch, sources.Model, sources.Operator).TrimEnd('.');
         }
 
-        await store.SetPackBatchAsync(packId, batch.Id, cancellationToken);
+        // Written only while it is still the batch read and no first publication has marked the pack (finding U17).
+        if (!await store.SetPackBatchAsync(packId, sources.Batch.Id, batch.Id, cancellationToken))
+        {
+            return OnlyADraft;
+        }
+
+        await MarkIfPublishedMeanwhileAsync(packId);
+
         await LogDraftChangeAsync(who, sources.Pack, BatchChangedEvent, "batch", sources.Batch.Id, batch.Id, await BatchWordsAsync(sources.Batch, cancellationToken), await BatchWordsAsync(batch, cancellationToken), cancellationToken);
         return null;
+    }
+
+    /// <summary>
+    /// Finding U17: a first publication that started and finished between the draft check and the write (it marks the
+    /// pack before its version, so the write's filter stops any that is under way) is caught here: the pack is marked as
+    /// having changes waiting, as for any save that crosses a publication, and its page compares and says so.
+    /// </summary>
+    private async Task MarkIfPublishedMeanwhileAsync(string packId)
+    {
+        if (await store.GetLatestVersionNumberAsync(packId, CancellationToken.None) > 0)
+        {
+            await store.MarkChangesWaitingAsync([packId], Now, CancellationToken.None);
+        }
     }
 
     /// <summary>
@@ -1224,7 +1244,13 @@ public sealed class BatteryPages(
             return DemoDataRule.MessageFor(sources.Batch, sources.Model, economicOperator).TrimEnd('.');
         }
 
-        await store.SetPackOperatorAsync(packId, economicOperator.Id, cancellationToken);
+        if (!await store.SetPackOperatorAsync(packId, sources.Operator.Id, economicOperator.Id, cancellationToken))
+        {
+            return OnlyADraft;
+        }
+
+        await MarkIfPublishedMeanwhileAsync(packId);
+
         await LogDraftChangeAsync(who, sources.Pack, OperatorChangedEvent, "economic operator", sources.Operator.Id, economicOperator.Id, sources.Operator.Name, economicOperator.Name, cancellationToken);
         return null;
     }

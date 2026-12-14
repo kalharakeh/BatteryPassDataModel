@@ -680,14 +680,25 @@ public sealed class DppStore
         return await Collection<BatteryPack>().Find(filter).Limit(1).AnyAsync(cancellationToken);
     }
 
-    /// <summary>Moves a pack to another cluster, or to none; false when no pack has that id. The cluster isn't passport data.</summary>
-    /// <summary>A draft's batch (finding U17): only <see cref="Pages.BatteryPages.SetBatchAsync"/> changes it, while it is a draft.</summary>
-    public async Task<bool> SetPackBatchAsync(string packId, string batchId, CancellationToken cancellationToken = default) =>
-        (await Collection<BatteryPack>().UpdateOneAsync(pack => pack.Id == packId, Builders<BatteryPack>.Update.Set(pack => pack.BatchId, batchId), cancellationToken: cancellationToken)).MatchedCount == 1;
+    /// <summary>
+    /// A draft's batch (finding U17): only <see cref="Pages.BatteryPages.SetBatchAsync"/> changes it, while it is a draft.
+    /// Written only while the batch is still <paramref name="fromBatchId"/> and no first publication has marked the pack
+    /// (<see cref="MarkChangesWaitingAsync"/> runs before its version is inserted); false otherwise.
+    /// </summary>
+    public async Task<bool> SetPackBatchAsync(string packId, string fromBatchId, string batchId, CancellationToken cancellationToken = default) =>
+        (await Collection<BatteryPack>().UpdateOneAsync(
+            pack => pack.Id == packId && pack.BatchId == fromBatchId && pack.ChangesWaitingSinceUtc == null,
+            Builders<BatteryPack>.Update.Set(pack => pack.BatchId, batchId),
+            cancellationToken: cancellationToken)).ModifiedCount == 1;
 
-    /// <summary>A draft's economic operator (finding U17): only <see cref="Pages.BatteryPages.SetOperatorAsync"/> changes it, while it is a draft.</summary>
-    public async Task<bool> SetPackOperatorAsync(string packId, string operatorId, CancellationToken cancellationToken = default) =>
-        (await Collection<BatteryPack>().UpdateOneAsync(pack => pack.Id == packId, Builders<BatteryPack>.Update.Set(pack => pack.OperatorId, operatorId), cancellationToken: cancellationToken)).MatchedCount == 1;
+    /// <summary>A draft's economic operator (finding U17), written as <see cref="SetPackBatchAsync"/> writes the batch.</summary>
+    public async Task<bool> SetPackOperatorAsync(string packId, string fromOperatorId, string operatorId, CancellationToken cancellationToken = default) =>
+        (await Collection<BatteryPack>().UpdateOneAsync(
+            pack => pack.Id == packId && pack.OperatorId == fromOperatorId && pack.ChangesWaitingSinceUtc == null,
+            Builders<BatteryPack>.Update.Set(pack => pack.OperatorId, operatorId),
+            cancellationToken: cancellationToken)).ModifiedCount == 1;
+
+    /// <summary>Moves a pack to another cluster, or to none; false when no pack has that id. The cluster isn't passport data.</summary>
 
     public async Task<bool> SetPackClusterAsync(string packId, string? clusterId, CancellationToken cancellationToken = default)
     {
