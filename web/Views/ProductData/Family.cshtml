@@ -165,7 +165,7 @@
                                 var isSelected = chip.Model.Id == selected?.Id;
                                 <article class="bp-product-version-tab bp-product-version-chip @(isSelected ? "is-active" : string.Empty)">
                                     @* MS1: the link covers the whole card (bp-product-data.css), so the tooltip sits on it too. *@
-                                    <a class="bp-product-version-tab-main" aria-current="@(isSelected ? "page" : null)" href="@(FamilySections.Href(Model.Family.Id, chip.Model.Id, FamilySections.Values))#editor"
+                                    <a class="bp-product-version-tab-main" href="@(FamilySections.Href(Model.Family.Id, chip.Model.Id, FamilySections.Values))#editor"
                                        title="@(chip.Missing > 0 ? $"{Words.Count(chip.Missing, "value")} needed by Feb 2027 {Words.Is(chip.Missing)} missing" : !chip.Answered ? "Its three questions aren't answered yet" : "Every value needed by Feb 2027 is filled in")">
                                         <strong>@chip.Model.Name</strong>
                                     </a>
@@ -370,6 +370,8 @@
                     </section>
                 </div>
 
+                @* Package SV1: the model's Performance and durability values belong to its software versions. Hidden while
+                   DPP_SOFTWARE_VERSIONS is off (decision 127): the model's editor then has its Performance section again. *@
                 @if (Model.ShowsSoftwareVersions)
                 {
                     <div data-section="versions" hidden="@Hidden(FamilySections.Versions)">

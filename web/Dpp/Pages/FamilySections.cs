@@ -102,7 +102,15 @@ public static class FamilySections
             : page.Models.Where(chip => chip.Model.Id != selected.Id)
                 .Select(chip => new FamilyNavModel(chip.Model.Name, ProductDataPages.FamilyHref(page.Family.Id, chip.Model.Id)))
                 .ToArray();
-        var chosen = Chosen(groups, asked, selected is not null && modelAsked == selected.Id, editorMessage);
+        // A model asked for that the family hasn't (an old or mistyped link) shows the first model, but opens at Models,
+        // with or without a model section asked for: the page doesn't open another model's values as if asked.
+        var unknownModel = !string.IsNullOrEmpty(modelAsked) && modelAsked != selected?.Id;
+        if (unknownModel && groups.Count > 1 && groups[1].Sections.Any(section => section.Id == asked))
+        {
+            asked = null;
+        }
+
+        var chosen = Chosen(groups, asked, selected is not null && modelAsked == selected.Id, editorMessage && !unknownModel);
         return new FamilyNav(page.Family.Id, selected?.Id, groups, chosen, others);
     }
 }

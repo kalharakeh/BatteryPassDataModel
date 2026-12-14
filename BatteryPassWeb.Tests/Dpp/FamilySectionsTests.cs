@@ -97,6 +97,8 @@ public sealed class FamilySectionsTests(MongoFixture mongo)
     [InlineData(null, null, false, "models")] // a family opened without a model
     [InlineData(null, "model-test", false, "values")] // a model chosen
     [InlineData(null, "no-such-model", false, "models")] // an unknown model shows the first, at Models
+    [InlineData("values", "no-such-model", true, "models")] // also when a model section is asked for
+    [InlineData("family", "no-such-model", false, "family")]
     [InlineData(null, null, true, "values")] // the editor's message after a save
     [InlineData("questions", null, false, "questions")]
     [InlineData("batches", "model-test", false, "batches")]

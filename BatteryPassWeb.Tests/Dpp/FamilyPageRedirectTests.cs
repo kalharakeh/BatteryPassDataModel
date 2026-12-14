@@ -1,10 +1,16 @@
+using System.Text.Json.Nodes;
 using BatteryPassWeb.Controllers;
+using BatteryPassWeb.Dpp.Documents;
 using BatteryPassWeb.Dpp.Editing;
 using BatteryPassWeb.Dpp.Identifiers;
 using BatteryPassWeb.Dpp.Pages;
 using BatteryPassWeb.Dpp.Store;
+using BatteryPassWeb.Services;
+using BatteryPassWeb.Tests.Demo;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace BatteryPassWeb.Tests.Dpp;
 
@@ -148,6 +154,57 @@ public sealed class FamilyPageRedirectTests(MongoFixture mongo)
         var uploaded = PageTesting.Controller(rig);
         Assert.Equal(Values, Url(await uploaded.UploadModelDocument("model-test", "dismantlingInformation", Upload(DocumentTesting.Pdf("manual"), "manual.pdf"), null, null, confirmed: false, CancellationToken.None)));
         Assert.Equal("manual.pdf uploaded.", uploaded.TempData[ProductDataController.EditorStatusKey]);
+    }
+
+    [Fact]
+    public async Task CopyingADemoFamilyAsReal_ShouldOpenTheCopysFamilySection()
+    {
+        var rig = await DemoRig.StartAsync(mongo, dunsIds: true);
+        await rig.Demo.SeedAsync(DemoRig.Who);
+        var compact = (await rig.Store.ListAsync<BatteryFamily>()).Single(family => family.Name == "Compact").Id;
+        var http = new DefaultHttpContext { User = TestAccounts.SignedIn(rig.Services.GetRequiredService<MongoContext>(), DemoRig.Who, AccessControlService.RoleAdmin) };
+        var controller = new ProductDataController(rig.Services.GetRequiredService<ProductDataPages>(), rig.Services.GetRequiredService<RecordEditor>(), rig.Store, rig.Services.GetRequiredService<DocumentService>())
+        {
+            ControllerContext = new ControllerContext { HttpContext = http },
+            TempData = new TempDataDictionary(http, new NoTempDataKept()),
+        };
+
+        var url = Url(await controller.CopyFamilyAsReal(compact, "Compact S", CancellationToken.None));
+
+        var copy = (await rig.Store.ListAsync<BatteryFamily>()).Single(family => family.Name == "Compact S").Id;
+        Assert.Equal($"/admin/families/{copy}?section=family", url);
+        Assert.StartsWith("Real product data made", (string)controller.TempData[ProductDataController.StatusKey]!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AModelsUploadThatWouldPublish_ShouldBeRefusedAtPassportValues_UntilTicked()
+    {
+        var rig = await PublicationTesting.PublishedRigAsync(mongo);
+
+        var refused = PageTesting.Controller(rig);
+        Assert.Equal(Values, Url(await refused.UploadModelDocument("model-test", "dismantlingInformation", Upload(DocumentTesting.Pdf("manual"), "manual.pdf"), null, null, confirmed: false, CancellationToken.None)));
+        Assert.Contains("would publish new versions of 1 passport", (string)refused.TempData[ProductDataController.EditorErrorKey]!, StringComparison.Ordinal);
+
+        var ticked = PageTesting.Controller(rig);
+        Assert.Equal(Values, Url(await ticked.UploadModelDocument("model-test", "dismantlingInformation", Upload(DocumentTesting.Pdf("manual"), "manual.pdf"), null, null, confirmed: true, CancellationToken.None)));
+        Assert.StartsWith("manual.pdf uploaded.", (string)ticked.TempData[ProductDataController.EditorStatusKey]!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnswersThatAskFirst_OrChangeNothing_ShouldReturnToThreeQuestions()
+    {
+        var rig = await PublicationTesting.RigAsync(mongo);
+        await rig.Store.SetModelAnswersAsync("model-test", false, true, true);
+        await rig.Pipeline.SaveAsync(PublicationTesting.Team, new ChangeSet(TargetKind.Pack, rig.PackId, new Dictionary<string, JsonNode?>(), "form", Removals: ["warrantyPeriod"]));
+        Assert.Null((await rig.Publication.PublishAsync(PublicationTesting.Team, rig.PackId)).Problem);
+
+        var asking = PageTesting.Controller(rig);
+        Assert.Equal(Questions, Url(await asking.SetAnswers("model-test", "yes", "yes", "yes", confirmed: false, CancellationToken.None)));
+        Assert.Equal("model-test|warranty=yes|cycling=yes|cadmiumOrLead=yes", asking.TempData[ProductDataController.PendingAnswersKey]);
+
+        var nothing = PageTesting.Controller(rig);
+        Assert.Equal(Questions, Url(await nothing.SetAnswers("model-test", "no", "yes", "yes", confirmed: false, CancellationToken.None)));
+        Assert.Equal("Nothing changed.", nothing.TempData[ProductDataController.InfoKey]);
     }
 
     [Fact]

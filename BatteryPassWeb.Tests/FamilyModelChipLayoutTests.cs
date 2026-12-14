@@ -30,7 +30,8 @@ public sealed class FamilyModelChipLayoutTests
         var link = Regex.Match(chip, "<a class=\"bp-product-version-tab-main\".*?</a>", RegexOptions.Singleline).Value;
 
         Assert.Single(Regex.Matches(chip, "<a "));
-        Assert.Contains("aria-current=\"@(isSelected ? \"page\" : null)\"", link);
+        Assert.DoesNotContain("aria-current", chip); // the menu's entry is the page's one current mark (G3); the card has is-active
+        Assert.Contains("is-active", chip);
         Assert.Contains("#editor", link);
 
         // The link's cover lies over the line under the name, so the tooltip that explains it sits on the link.
