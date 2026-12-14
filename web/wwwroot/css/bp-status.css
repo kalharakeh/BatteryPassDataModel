@@ -118,8 +118,8 @@
 /* In a list's Status heading: the "?" alone, in a small ring; its words stay for screen readers. */
 th .bp-status-help-button {
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   min-height: 0;
   margin-left: 4px;
   padding: 0;
@@ -754,7 +754,7 @@ th .bp-status-help-words {
 .bp-kf-legend b { color: var(--bp-text); font-weight: 650; }
 
 /* On the detail page a figure's title leads down to its full entry, which is marked for a moment where it lands. */
-.bp-kf-label a { display: inline-flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; }
+.bp-kf-label a { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; color: inherit; text-decoration: none; }
 .bp-kf-label a:hover, .bp-kf-label a:focus-visible { color: var(--bp-primary); text-decoration: underline; text-underline-offset: 3px; }
 .bp-kf-down { color: var(--bp-primary); font-weight: 700; }
 .bp-field-grid > div { scroll-margin-top: 96px; }
@@ -1418,6 +1418,30 @@ th .bp-status-help-words {
 }
 
 [data-theme="dark"] .bp-symbol-grid small { color: #cbd5e1; }
+
+/* Tap targets of at least 24 x 24 px (WCAG 2.5.8, P06; step 6a did the text buttons and the header facts' links):
+   the one-line links and folds that stood 19 to 22 px tall. Their text stays where it was; only the box grows. */
+.bp-tap-link,
+.bp-tap-fold > summary,
+.bp-bh-details > summary,
+.bp-more-details > summary,
+.bp-attr-audience summary,
+.bp-accident-readers a,
+.bp-tabs-fold > summary {
+  min-height: 24px;
+}
+
+.bp-tap-link,
+.bp-accident-readers a {
+  display: inline-flex;
+  align-items: center;
+}
+
+.bp-tap-fold > summary,
+.bp-attr-audience summary {
+  display: flex;
+  align-items: center;
+}
 
 /* Dark mode: the passport page's small grey texts kept the light theme's #667085 (3.3 : 1 on the dark card); they take the
    theme's own secondary grey now, 7 : 1 (L02). */

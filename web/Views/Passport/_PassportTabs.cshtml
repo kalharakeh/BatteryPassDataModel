@@ -96,7 +96,7 @@
                                     @if (value.Attribute.Number == 92 && ViewData[BatteryPassWeb.Controllers.PassportController.AccidentReportsKey] is int reports)
                                     {
                                         @* U24: how many reports there are, opening them; the stored link and its title stay as signed. *@
-                                        <a href="@ReaderPages.AccidentsHref(Model.Version.PackId)">@(reports == 0 ? "No accidents reported" : Words.Count(reports, "accident report"))</a>
+                                        <a class="bp-tap-link" href="@ReaderPages.AccidentsHref(Model.Version.PackId)">@(reports == 0 ? "No accidents reported" : Words.Count(reports, "accident report"))</a>
                                     }
                                     else
                                     {
@@ -105,7 +105,7 @@
                                     @if (value.Histogram is not null && LiveTrends.Chart(value) is { } bars)
                                     {
                                         @* #87 shows the temperature histogram (E21) since decision 120: its bars, folded. *@
-                                        <details class="mt-1">
+                                        <details class="mt-1 bp-tap-fold">
                                             <summary>Show the bars</summary>
                                             <partial name="_HistogramBars" model="bars" />
                                         </details>

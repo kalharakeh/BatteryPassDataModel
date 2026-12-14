@@ -814,6 +814,9 @@ a:hover {
 }
 
 .bp-footer-link-row a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   color: #fff;
   font-size: 0.78rem;
   font-weight: 800;
