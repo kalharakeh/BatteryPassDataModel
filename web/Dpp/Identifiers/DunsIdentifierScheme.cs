@@ -326,8 +326,33 @@ public static partial class IdentifierForms
     /// <summary>The economic operator's (#7) and the manufacturer's (#12) ID in the owner's form (6d): ISO/IEC 6523 with DUNS.</summary>
     public const string ActorIdPrefix = "iso6523-actorid-upis::0060:";
 
-    /// <summary>The hint under #7 and #12 on Sites and operators.</summary>
-    public const string ActorIdHint = "The DUNS number in the ISO/IEC 6523 form: iso6523-actorid-upis::0060: and its 9 digits.";
+    /// <summary>The hint under #7 and #12 on Sites and operators: the page shows the fixed start as text beside the box.</summary>
+    public const string ActorIdHint = "Type the 9-digit DUNS number. The fixed start is added for you.";
+
+    /// <summary>The posted field that says the page showed <see cref="ActorIdPrefix"/> as fixed text beside the number's box (W11).</summary>
+    public static string ActorIdPrefixField(string fieldName) => $"{fieldName}.prefix";
+
+    /// <summary>
+    /// The number to show in the box beside the fixed start: what follows the start in a stored value, or nothing for a
+    /// blank one. Null when the value is in another form, which the page then shows whole, as it always did (W11).
+    /// </summary>
+    public static string? ActorIdNumber(string? stored) =>
+        string.IsNullOrWhiteSpace(stored) ? string.Empty
+        : stored.Trim().StartsWith(ActorIdPrefix, StringComparison.Ordinal) ? stored.Trim()[ActorIdPrefix.Length..] : null;
+
+    /// <summary>
+    /// What a page that showed the fixed start posts, joined into the value the editor has always saved: the start and the
+    /// number. A whole string pasted into the box (it holds "::") is kept as it was typed, and so is a blank one.
+    /// </summary>
+    public static string? JoinActorId(string? typed, string? prefixPosted)
+    {
+        if (prefixPosted != ActorIdPrefix || string.IsNullOrWhiteSpace(typed) || typed.Contains("::", StringComparison.Ordinal))
+        {
+            return typed;
+        }
+
+        return ActorIdPrefix + typed.Trim();
+    }
 
     /// <summary>
     /// A gentle note when #7 or #12 isn't in that form; null otherwise. Only a note: the value is saved as it is, since

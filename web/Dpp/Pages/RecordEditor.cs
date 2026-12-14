@@ -6,6 +6,7 @@ using BatteryPassWeb.Dpp.Catalog;
 using BatteryPassWeb.Dpp.Documents;
 using BatteryPassWeb.Dpp.Editing;
 using BatteryPassWeb.Dpp.Forms;
+using BatteryPassWeb.Dpp.Identifiers;
 using BatteryPassWeb.Dpp.Publication;
 using BatteryPassWeb.Dpp.Store;
 using BatteryPassWeb.Dpp.Values;
@@ -375,6 +376,7 @@ public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, Dp
         ArgumentNullException.ThrowIfNull(attributes);
         ArgumentNullException.ThrowIfNull(stored);
         ArgumentNullException.ThrowIfNull(field);
+        field = WithActorIdsJoined(attributes, field);
         var shown = ParseStamp(stamp);
         var changed = new Dictionary<string, JsonNode>(StringComparer.Ordinal);
         var texts = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -785,6 +787,17 @@ public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, Dp
         && document.OwnerKind == kind && document.OwnerId == id && document.Property == property
             ? document
             : null;
+
+    /// <summary>
+    /// #7 and #12 show their fixed start as text and post only the number (W11): the number is joined to the start before
+    /// anything else looks at the post, so the stamp, the change and the page after a refusal all see the whole string.
+    /// </summary>
+    private Func<string, string?> WithActorIdsJoined(IReadOnlyList<AttributeDefinition> attributes, Func<string, string?> field)
+    {
+        var names = attributes.Where(attribute => attribute.Number is 7 or 12).Select(forms.For).Where(form => form.Kind == FormKind.Single)
+            .Select(form => form.FieldName(form.Inputs[0])).ToHashSet(StringComparer.Ordinal);
+        return names.Count == 0 ? field : name => names.Contains(name) ? IdentifierForms.JoinActorId(field(name), field(IdentifierForms.ActorIdPrefixField(name))) : field(name);
+    }
 
     private static IEnumerable<string> FieldNames(AttributeForm form, int rows) => form.Kind switch
     {

@@ -3847,3 +3847,46 @@ main .bp-field-marker.is-published {
 [data-theme="dark"] .bp-soft-tag.is-saved {
   color: #86efac;
 }
+
+/* #7 and #12 (W11): the ID's fixed start is text in front of the box, so the team types only the nine digits. */
+.bp-fixed-prefix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  width: 100%;
+}
+
+.bp-fixed-prefix-text {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--bp-border);
+  border-right: 0;
+  border-radius: 8px 0 0 8px;
+  background: var(--bp-bg);
+  color: var(--bp-muted);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.bp-fixed-prefix input {
+  flex: 1 1 9rem;
+  min-width: 0;
+  border-radius: 0 8px 8px 0;
+}
+
+@media (max-width: 575.98px) {
+  .bp-fixed-prefix-text {
+    flex: 1 0 100%;
+    padding: 6px 10px;
+    border-right: 1px solid var(--bp-border);
+    border-bottom: 0;
+    border-radius: 8px 8px 0 0;
+  }
+
+  .bp-fixed-prefix input {
+    flex: 1 0 100%;
+    border-radius: 0 0 8px 8px;
+  }
+}
