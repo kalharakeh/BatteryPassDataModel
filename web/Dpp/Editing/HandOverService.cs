@@ -218,7 +218,21 @@ public sealed class HandOverService(DppStore store, ClusterRepository clusters, 
     /// <summary>The hand-overs waiting for the sender; for a demo admin only those of batteries inside the demo (finding R03).</summary>
     private async Task<IReadOnlyList<HandOver>> WaitingHandOversAsync(ChangeSender sender, CancellationToken cancellationToken)
     {
-        var waiting = await store.ListWaitingHandOversToAsync(sender.ClusterIds, cancellationToken);
+        var waiting = new List<HandOver>();
+        foreach (var handOver in await store.ListWaitingHandOversToAsync(sender.ClusterIds, cancellationToken))
+        {
+            // Finding U19: a hand-over an earlier version left waiting on a passport that is no longer active ends here,
+            // as it now ends when the passport stops being active; the receiver no longer sees it. A draft's can't wait.
+            if (await store.GetActiveVersionAsync(handOver.PackId, cancellationToken) is null
+                && await store.GetLatestVersionAsync(handOver.PackId, cancellationToken) is { } latest)
+            {
+                await HandOverEnding.CancelAsync(store, audit, handOver, HandOverEnding.ByTheApp, "App", $"the passport is {DppStatuses.Words(latest.DppStatus).ToLowerInvariant()}", clock.GetUtcNow().UtcDateTime, cancellationToken);
+                continue;
+            }
+
+            waiting.Add(handOver);
+        }
+
         if (!sender.DemoOnly)
         {
             return waiting;

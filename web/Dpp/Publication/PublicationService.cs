@@ -638,6 +638,9 @@ public sealed class PublicationService(
             entityType: "dpp-pack",
             entityId: packId,
             cancellationToken: cancellationToken);
+
+        // Finding U19: the passport is inactive, so a hand-over waiting for it ends.
+        await HandOverEnding.CancelWaitingAsync(store, audit, packId, sender.Who, sender.Kind.ToString(), "the passport is inactive: " + why, now, cancellationToken);
     }
 
     public async Task ValuesSavedAsync(TargetKind target, string targetId, IReadOnlyCollection<string> keys, ChangeSender sender, CancellationToken cancellationToken)

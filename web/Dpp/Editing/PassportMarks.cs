@@ -172,6 +172,17 @@ public sealed class PassportMarks(DppStore store, DemoBoundary demo, Application
             entityType: "dpp-pack",
             entityId: packId,
             cancellationToken: cancellationToken);
+
+        // Finding U19: the passport stopped being active, so a hand-over waiting for it ends.
+        await HandOverEnding.CancelWaitingAsync(
+            store,
+            audit,
+            packId,
+            sender.Who,
+            sender.Kind.ToString(),
+            status == DppStatuses.Invalid ? "the passport was marked invalid" : "the passport was marked for deletion",
+            now,
+            cancellationToken);
         return null;
     }
 

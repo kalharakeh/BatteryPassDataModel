@@ -102,7 +102,8 @@ public sealed class HandOverTests(MongoFixture mongo)
         var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
         var service = Service(rig);
         var asked = await service.AskAsync(NorthAdmin, rig.PackId, BatteryTesting.South, confirm: true);
-        await new PassportMarks(rig.Store, TestDemo.For(rig), new ApplicationAuditService(rig.Context), rig.Clock).MarkInvalidAsync(PublicationTesting.Team, rig.PackId, "Wrong figures");
+        // A hand-over an earlier version left waiting on a passport no longer active (finding U19 now cancels it on marking).
+        await rig.Store.SetVersionStatusAsync((await rig.Store.GetActiveVersionAsync(rig.PackId))!.Id, DppStatuses.Invalid, rig.Clock.GetUtcNow().UtcDateTime);
 
         Assert.Equal(HandOverService.NoLongerActive, await service.AnswerAsync(SouthAdmin, asked.HandOver!.Id, accept: true));
 

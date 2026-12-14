@@ -112,7 +112,8 @@ public sealed class HandOverPagesTests(MongoFixture mongo)
     {
         var rig = await RigAsync();
         var asked = await HandOverTests.Service(rig).AskAsync(ChangeSender.ClusterAdmin(NorthAdmin, BatteryTesting.North), rig.PackId, BatteryTesting.South, confirm: true);
-        await new PassportMarks(rig.Store, TestDemo.For(rig), new ApplicationAuditService(rig.Context), rig.Clock).MarkInvalidAsync(PublicationTesting.Team, rig.PackId, "Wrong figures");
+        // A hand-over an earlier version left waiting on a passport no longer active (finding U19 now cancels it on marking).
+        await rig.Store.SetVersionStatusAsync((await rig.Store.GetActiveVersionAsync(rig.PackId))!.Id, DppStatuses.Invalid, rig.Clock.GetUtcNow().UtcDateTime);
         var receiver = RegistryController(rig, SouthAdmin);
 
         await receiver.Answer(asked.HandOver!.Id, accept: true, HandOverTests.Service(rig), CancellationToken.None);
@@ -120,7 +121,7 @@ public sealed class HandOverPagesTests(MongoFixture mongo)
         Assert.Equal(
             "Not accepted: the battery's passport is no longer active (it was replaced by a new passport or marked invalid), so it can't move to you. Decline it, or ask the sending customer to cancel.",
             receiver.TempData[ProductDataController.ErrorKey]);
-        Assert.Single(((RegistryPage)((ViewResult)await receiver.Index(null, HandOverTests.Service(rig), CancellationToken.None)).Model!).Waiting); // still there to decline
+        Assert.Empty(((RegistryPage)((ViewResult)await receiver.Index(null, HandOverTests.Service(rig), CancellationToken.None)).Model!).Waiting); // finding U19: cancelled, gone
     }
 
     [Fact]
