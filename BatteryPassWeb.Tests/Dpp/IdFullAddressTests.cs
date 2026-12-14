@@ -35,10 +35,10 @@ public sealed class IdFullAddressTests
     }
 
     [Theory]
-    [InlineData("Batteries")]
-    [InlineData("ClusterAdmin")]
-    public void TheBatteryPages_ShouldShowTheBatteryIdAsItsWholeAddress(string folder) =>
-        Assert.Contains($"<dd>@await Html.PartialAsync(\"_IdValue\", Model.Identifier, {Full})</dd>", View(folder, "Battery.cshtml"), StringComparison.Ordinal);
+    [InlineData("Batteries", "new ViewDataDictionary(ViewData) { [\"IdFull\"] = true, [\"IdNoLink\"] = !publication.IsPublished }")] // a draft's ID is text until published (W2, P12)
+    [InlineData("ClusterAdmin", Full)]
+    public void TheBatteryPages_ShouldShowTheBatteryIdAsItsWholeAddress(string folder, string viewData) =>
+        Assert.Contains($"<dd>@await Html.PartialAsync(\"_IdValue\", Model.Identifier, {viewData})</dd>", View(folder, "Battery.cshtml"), StringComparison.Ordinal);
 
     [Fact]
     public void TheVersionsList_ShouldShowEachPassportIdAsItsWholeAddress()

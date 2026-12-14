@@ -29,10 +29,15 @@
 }
 @* A battery or passport ID (step 6d, the owner): the short ID to read, its full web address as the link and in the copy
    button, and the full address on paper. With ViewData["IdFull"] (decision 68: the passport pages and the battery pages)
-   the whole address, website included, is the text itself, so selecting it copies it whole. *@
+   the whole address, website included, is the text itself, so selecting it copies it whole. With ViewData["IdNoLink"]
+   (a draft's battery page, W2 P12: its address answers "Not published yet") the whole address is text, not a link. *@
 @if (IdentifierForms.IsWebAddress(Model) && Links.IsConfigured)
 {
-    if (ViewData["IdFull"] is true)
+    if (ViewData["IdFull"] is true && ViewData["IdNoLink"] is true)
+    {
+        <span class="bp-id-copy-row is-full"><span class="bp-id-value is-full">@foreach (var part in Parts(Model)) {<span class="bp-id-part">@part</span><wbr />}</span>@await Html.PartialAsync("_CopyIdButton", Model)</span>
+    }
+    else if (ViewData["IdFull"] is true)
     {
         <span class="bp-id-copy-row is-full"><a class="bp-id-value is-full" href="@Links.PassportUrl(Model)">@foreach (var part in Parts(Model)) {<span class="bp-id-part">@part</span><wbr />}</a>@await Html.PartialAsync("_CopyIdButton", Model)</span>
     }

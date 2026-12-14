@@ -36,8 +36,8 @@ public sealed class CopyIdButtonLayoutTests
         // Both IDs go through _IdValue (owner, 7 Dec 2026: the short form), whose every branch has the row and its button.
         Assert.Equal(2, CountOccurrences(hero, "@await Html.PartialAsync(\"_IdValue\""));
         var idValue = File.ReadAllText(RepoFile("web", "Views", "Shared", "_IdValue.cshtml"));
-        Assert.Equal(3, CountOccurrences(idValue, "@await Html.PartialAsync(\"_CopyIdButton\", Model)"));
-        Assert.Equal(3, CountOccurrences(idValue, "<span class=\"bp-id-copy-row"));
+        Assert.Equal(4, CountOccurrences(idValue, "@await Html.PartialAsync(\"_CopyIdButton\", Model)")); // a draft's whole ID as text too (W2, P12)
+        Assert.Equal(4, CountOccurrences(idValue, "<span class=\"bp-id-copy-row"));
     }
 
     [Fact]
