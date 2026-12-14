@@ -37,6 +37,12 @@ public sealed record SuccessionView(
 
     /// <summary>The other operator's new passport as plain text when it can't be a link (an ID, or a value that isn't a web address); else null.</summary>
     public string? NewPassportText => SuccessorHref is null && OtherPassport is { } other && WebAddress.Safe(other) is null ? other : null;
+
+    /// <summary>
+    /// Finding D17: this battery is one more the new passport is made from, not the one it was made from. Cancelling takes
+    /// only this battery off; the new passport's draft stays.
+    /// </summary>
+    public bool OneOfSeveral { get; init; }
 }
 
 /// <summary>The S5 line on a new passport's battery pages: the battery it replaces, and whether that one is inactive yet.</summary>
@@ -182,8 +188,10 @@ public sealed class StatusPages(DppStore store, RecordEditor editor, StatusChang
 
         string? successorHref = null;
         var published = false;
+        var oneOfSeveral = false;
         if (waiting.SuccessorPackId is { } successorId && await store.GetAsync<BatteryPack>(successorId, cancellationToken) is { } successor)
         {
+            oneOfSeveral = successor.SuccessorOf != pack.Id;
             published = await store.GetLatestVersionNumberAsync(successorId, cancellationToken) > 0;
             successorHref = forTeam
                 ? BatteryPages.BatteryHref(successorId)
@@ -203,7 +211,10 @@ public sealed class StatusPages(DppStore store, RecordEditor editor, StatusChang
             waiting.OtherOperatorInfo,
             waiting.OtherPassport,
             operators,
-            pack.OperatorId);
+            pack.OperatorId)
+        {
+            OneOfSeveral = oneOfSeveral,
+        };
     }
 
     private async Task<IReadOnlyList<EarlierView>> AlsoFromAsync(BatteryPack pack, bool forTeam, CancellationToken cancellationToken)

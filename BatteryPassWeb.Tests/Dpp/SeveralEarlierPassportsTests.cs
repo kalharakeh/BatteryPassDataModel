@@ -41,6 +41,9 @@ public sealed class SeveralEarlierPassportsTests(MongoFixture mongo)
         Assert.Equal(new[] { draftId, secondId }.Order(StringComparer.Ordinal), lines.Select(line => line["entityId"].AsString).Order(StringComparer.Ordinal));
         var card = await StatusChangeTests.Pages(rig).CardAsync((await rig.Store.LoadSourcesAsync(draftId))!, false, "/x", forTeam: true);
         Assert.Equal(secondId, Assert.Single(card.AlsoFrom).PackId);
+        var pages = StatusChangeTests.Pages(rig);
+        Assert.True((await pages.CardAsync((await rig.Store.LoadSourcesAsync(secondId))!, false, "/x", forTeam: true)).Succession!.OneOfSeveral); // its cancel takes only it off
+        Assert.False((await pages.CardAsync((await rig.Store.LoadSourcesAsync(rig.PackId))!, false, "/x", forTeam: true)).Succession!.OneOfSeveral);
     }
 
     [Fact]

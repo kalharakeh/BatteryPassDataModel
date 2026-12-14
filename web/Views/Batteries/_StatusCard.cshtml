@@ -76,8 +76,17 @@
             {
                 <form method="post" action="@next.Action/cancel" class="mt-3">
                     @Html.AntiForgeryToken()
-                    <button type="submit" class="bp-text-button">Cancel the new passport (it was a mistake)</button>
-                    <small class="bp-field-help d-block">The status goes back to what it was, with a new version, and a draft new battery is removed.</small>
+                    @if (next.OneOfSeveral)
+                    {
+                        @* Finding D17: one more battery the new passport is made from; only this one leaves it. *@
+                        <button type="submit" class="bp-text-button">Take this battery off the new passport (it was a mistake)</button>
+                        <small class="bp-field-help d-block">The status goes back to what it was, with a new version. The new passport's draft stays for the others.</small>
+                    }
+                    else
+                    {
+                        <button type="submit" class="bp-text-button">Cancel the new passport (it was a mistake)</button>
+                        <small class="bp-field-help d-block">The status goes back to what it was, with a new version, and a draft new battery is removed.</small>
+                    }
                 </form>
             }
         </div>
