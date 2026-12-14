@@ -1,11 +1,15 @@
+using System.Net;
 using System.Reflection;
 using BatteryPassWeb.Controllers;
 using BatteryPassWeb.Dpp.Documents;
 using BatteryPassWeb.Dpp.Editing;
 using BatteryPassWeb.Dpp.Store;
+using BatteryPassWeb.Services;
+using BatteryPassWeb.Tests.Look;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using MongoDB.Bson;
 using MongoDB.Driver;
 
@@ -126,6 +130,26 @@ public sealed class LeftoverFilesTests(MongoFixture mongo)
         var action = Assert.Single(actions);
         var verbs = action.GetCustomAttributes<HttpMethodAttribute>().SelectMany(attribute => attribute.HttpMethods).ToArray();
         Assert.Equal(["GET"], verbs);
+    }
+
+    [Fact]
+    public async Task ARealRequest_ShouldBeRefusedToACustomerAdminAndAVisitor_AndServedToTheTeam()
+    {
+        // CL review: the role row above reads the attributes; this asks the running pipeline.
+        await using var site = await ShellSite.StartAsync(mongo.NewContext());
+        await new DocumentStore(site.Services.GetRequiredService<MongoContext>()).UploadFileAsync("forgotten.pdf", DocumentTesting.Pdf("forgotten"));
+        const string path = "/admin/leftover-files";
+
+        var visitor = await site.GetAsync(path);
+        var customerAdmin = await site.GetAsync(path, claims: "admin@customer.example.test|Customer admin|clusterAdmin");
+        var team = await site.GetAsync(path, claims: "team@example.test|Team|admin");
+
+        Assert.Equal(HttpStatusCode.Redirect, visitor.Status);
+        Assert.StartsWith("/login?ReturnUrl=", visitor.Location, StringComparison.Ordinal);
+        Assert.Equal((HttpStatusCode.Redirect, "/not-allowed"), (customerAdmin.Status, customerAdmin.Location)); // the app's 403
+        Assert.DoesNotContain("forgotten.pdf", visitor.Body + customerAdmin.Body, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, team.Status);
+        Assert.Contains("forgotten.pdf", team.Body, StringComparison.Ordinal);
     }
 
     [Fact]
