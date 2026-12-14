@@ -367,14 +367,18 @@ dialog.bp-dialog::backdrop {
 /* ==== Family page =================================================================================================== */
 
 /* The family's name and picture, in the page header. */
+/* The name and the picture side by side, the picture's row (two buttons beside its note) with the wider share; one
+   under the other when there isn't room (W2, P10). */
 .bp-family-identity {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px 20px;
 }
 
 .bp-family-identity-field {
   display: grid;
+  flex: 1 1 260px;
+  min-width: 0;
   gap: 6px;
   margin: 0;
 }
@@ -391,8 +395,18 @@ dialog.bp-dialog::backdrop {
   min-width: 0;
 }
 
-/* "A picture is set" is a note about the picture, not a field to type in. */
+.bp-family-identity-field[data-upload-row] {
+  flex: 1.4 1 340px;
+}
+
+.bp-family-identity-field[data-upload-row] > .d-flex {
+  flex-wrap: wrap;
+}
+
+/* "A picture is set" is a note about the picture, not a field to type in; never narrower than its words. */
 .bp-family-identity input[data-upload-name][readonly] {
+  flex: 1 1 8.5rem;
+  min-width: 8.5rem;
   border-style: dashed;
   background: transparent;
 }
@@ -823,6 +837,13 @@ dialog.bp-dialog::backdrop {
 
 .bp-attr-parts:has(> label:nth-child(4):last-child) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* A site's and an operator's few parts (a name, a postal address) one per line, each box as wide as the column allows,
+   so a long value isn't cut (W2, P10). */
+.bp-editor-parts-full .bp-attr-parts,
+.bp-editor-parts-full .bp-attr-parts:has(> label:nth-child(4):last-child) {
+  grid-template-columns: minmax(0, min(100%, 36rem));
 }
 
 /* Each part is a label over its input; the labels of one line share a row, so the inputs line up. */

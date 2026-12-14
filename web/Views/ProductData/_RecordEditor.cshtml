@@ -149,7 +149,7 @@
         }
     </div>
 
-    <form method="post" action="@Model.SaveAction" class="@(withMenu ? "bp-edit-grid" : "d-grid") bp-editor-body" id="record-editor" data-record-editor data-cancel-href="@Model.CancelHref">
+    <form method="post" action="@Model.SaveAction" class="@(withMenu ? "bp-edit-grid" : "d-grid") bp-editor-body@(Model.Kind is TargetKind.Site or TargetKind.Operator ? " bp-editor-parts-full" : null)" id="record-editor" data-record-editor data-cancel-href="@Model.CancelHref">
         @Html.AntiForgeryToken()
         <input type="hidden" name="@ProductDataController.StampField" value="@Model.Stamp" />
         @if (withMenu)
