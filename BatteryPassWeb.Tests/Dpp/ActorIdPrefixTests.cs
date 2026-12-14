@@ -113,15 +113,61 @@ public sealed class ActorIdPrefixTests(MongoFixture mongo)
     [Theory]
     [InlineData(Full, "778474481")]
     [InlineData("", "")]
-    [InlineData("  ", "")]
-    [InlineData("iso6523-actorid-upis::0060:", "")]
-    public void AnOldValue_ShouldShowSplit_ThatStartsWithTheFixedStartOrIsBlank(string stored, string number) =>
+    public void AValueThatPutsBackTogetherExactly_ShouldShowSplit(string stored, string number) =>
         Assert.Equal(number, IdentifierForms.ActorIdNumber(stored));
 
     [Theory]
+    [InlineData("iso6523-actorid-upis::0060:")] // the bare start: an empty box would remove it
+    [InlineData("iso6523-actorid-upis::0060: 778474481")] // a space after the start
+    [InlineData("iso6523-actorid-upis::0060:778474481 ")] // a space at the end
+    [InlineData("iso6523-actorid-upis::0060:778::474481")] // a second "::"
+    [InlineData("iso6523-actorid-upis::0060:::")]
+    [InlineData("  ")]
     [InlineData("778474481")]
     [InlineData("iso6523-actorid-upis::0088:5790000436149")]
     [InlineData("ISO6523-actorid-upis::0060:778474481")]
-    public void AnOldValueInAnotherForm_ShouldShowWhole_WithoutTheFixedStart(string stored) =>
+    public void AnyOtherValue_ShouldShowWhole_WithoutTheFixedStart(string stored) =>
         Assert.Null(IdentifierForms.ActorIdNumber(stored));
+
+    [Theory]
+    [InlineData("0088:5790000436149")] // another scheme typed into a blank box: not given the DUNS start
+    [InlineData("iso6523-actorid-upis::0088:5790000436149")]
+    [InlineData(Full)]
+    public void ATextWithAColon_ShouldBeKeptAsTyped_NotGivenTheFixedStart(string typed) =>
+        Assert.Equal(typed, IdentifierForms.JoinActorId(typed, IdentifierForms.ActorIdPrefix));
+
+    [Theory]
+    [InlineData("778474481")]
+    [InlineData(" 778474481 ")]
+    [InlineData("abc")]
+    public void ATextWithoutAColon_ShouldGetTheFixedStart(string typed) =>
+        Assert.Equal(IdentifierForms.ActorIdPrefix + typed.Trim(), IdentifierForms.JoinActorId(typed, IdentifierForms.ActorIdPrefix));
+
+    [Theory]
+    [InlineData("iso6523-actorid-upis::0060:")]
+    [InlineData("iso6523-actorid-upis::0060: 778474481")]
+    [InlineData("iso6523-actorid-upis::0060:778::474481")]
+    [InlineData("iso6523-actorid-upis::0060:778474481 ")]
+    [InlineData(Full)]
+    [InlineData("778474481")]
+    public async Task SavingThePageUntouched_ShouldNeverChangeAStoredValue(string stored)
+    {
+        var rig = await PublicationTesting.RigAsync(mongo);
+        var editor = PageTesting.Editor(rig);
+        var attribute = AttributeCatalog.ByNumber(7);
+        var values = new Dictionary<string, AttributeValue>(StringComparer.Ordinal)
+        {
+            [attribute.Property] = new() { Value = JsonValue.Create(stored), GeneratedAtUtc = DppTestSeed.GeneratedAtUtc, Source = "form" },
+        };
+
+        // What the page posts: the number and the marker where it showed the fixed start, the whole value where it didn't.
+        var shown = IdentifierForms.ActorIdNumber(stored);
+        var name = FieldOf(7);
+        var post = editor.Read([attribute], values, n => n == name ? shown ?? stored : n == IdentifierForms.ActorIdPrefixField(name) && shown is not null ? IdentifierForms.ActorIdPrefix : null, editor.Stamp([attribute], values, null));
+
+        Assert.Empty(post.Changed);
+        Assert.Empty(post.Removals);
+        Assert.Empty(post.Conflicts);
+        Assert.Equal(stored, post.Texts[name]); // and the text the page would show again is the stored one
+    }
 }

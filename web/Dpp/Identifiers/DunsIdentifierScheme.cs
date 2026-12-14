@@ -333,20 +333,34 @@ public static partial class IdentifierForms
     public static string ActorIdPrefixField(string fieldName) => $"{fieldName}.prefix";
 
     /// <summary>
-    /// The number to show in the box beside the fixed start: what follows the start in a stored value, or nothing for a
-    /// blank one. Null when the value is in another form, which the page then shows whole, as it always did (W11).
+    /// The number to show in the box beside the fixed start, or nothing for a blank field. Null unless the box and the
+    /// start put back together give exactly the stored value: a bare start with no digits, a space after it or a second
+    /// "::" in it show whole, in one box as before, so that saving the page untouched can never change a byte (W11).
     /// </summary>
-    public static string? ActorIdNumber(string? stored) =>
-        string.IsNullOrWhiteSpace(stored) ? string.Empty
-        : stored.Trim().StartsWith(ActorIdPrefix, StringComparison.Ordinal) ? stored.Trim()[ActorIdPrefix.Length..] : null;
+    public static string? ActorIdNumber(string? stored)
+    {
+        if (string.IsNullOrEmpty(stored))
+        {
+            return string.Empty;
+        }
+
+        if (!stored.StartsWith(ActorIdPrefix, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var number = stored[ActorIdPrefix.Length..];
+        return number.Length > 0 && number == number.Trim() && !number.Contains("::", StringComparison.Ordinal) && ActorIdPrefix + number == stored ? number : null;
+    }
 
     /// <summary>
     /// What a page that showed the fixed start posts, joined into the value the editor has always saved: the start and the
-    /// number. A whole string pasted into the box (it holds "::") is kept as it was typed, and so is a blank one.
+    /// number. Anything that holds a colon is kept as it was typed (a whole string pasted into the box, or an ID in another
+    /// scheme such as 0088:...), and so is a blank box.
     /// </summary>
     public static string? JoinActorId(string? typed, string? prefixPosted)
     {
-        if (prefixPosted != ActorIdPrefix || string.IsNullOrWhiteSpace(typed) || typed.Contains("::", StringComparison.Ordinal))
+        if (prefixPosted != ActorIdPrefix || string.IsNullOrWhiteSpace(typed) || typed.Contains(':', StringComparison.Ordinal))
         {
             return typed;
         }
