@@ -10,11 +10,20 @@
             dialog.querySelector('[data-status-chosen]').textContent = choice?.dataset.statusChoice ?? '';
             // The manufacturing date (#17) goes with "Correct the values" only (package MD): hidden and not sent otherwise.
             const corrected = choice?.value === 'Corrected';
+            // U09: the values are folded; "Correct the values" is about them, so it opens the fold.
+            const values = dialog.querySelector('[data-status-values]');
+            if (values && corrected && step === 2) {
+                values.open = true;
+            }
             dialog.querySelectorAll('[data-status-correction-only]').forEach((part) => {
                 part.hidden = !corrected;
                 part.querySelectorAll('input, select, textarea').forEach((input) => { input.disabled = !corrected; });
             });
         };
+        // A value the browser refuses on sending opens the fold, so its message can show (U09).
+        dialog.querySelector('form')?.addEventListener('invalid', (event) => {
+            event.target.closest('[data-status-values]')?.setAttribute('open', '');
+        }, true);
         dialog.querySelector('[data-status-next]')?.addEventListener('click', () => show(2));
         dialog.querySelector('[data-status-back]')?.addEventListener('click', () => show(1));
         dialog.addEventListener('close', () => show(1));

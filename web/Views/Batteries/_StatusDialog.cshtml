@@ -33,7 +33,7 @@
             <div data-status-step="2">
                 <div class="bp-dialog-head">
                     <h2><span data-status-chosen>@Model.Choices[0].Label</span>: re-state the values</h2>
-                    <p class="bp-help-text">Check each value; they start as the battery's current ones.</p>
+                    <p class="bp-help-text">The battery's values stay as they are unless you change them.</p>
                 </div>
                 <div class="bp-dialog-body">
                     @if (Model.ForTeam && Model.Status == "waste")
@@ -43,6 +43,10 @@
                             <label><span>Why is the waste undone? (kept in the history and the audit log)</span><input type="text" name="undoReason" maxlength="@StatusChangeService.MaxDescription" placeholder="e.g. Set on the wrong battery" /></label>
                         </div>
                     }
+                    @* U09: the values fold away, as most status changes keep them; open when one is missing or refused, so a needed
+                       field is never hidden, and the script opens it for "Correct the values" and on a refused send. *@
+                    <details class="bp-status-values" data-status-values open="@(Model.Restated.Sections.SelectMany(section => section.Fields).Any(field => field.IsMissing || field.Refusal is not null))">
+                    <summary>Change the values</summary>
                     <div class="bp-attr-list">
                         @foreach (var field in Model.Restated.Sections.SelectMany(section => section.Fields))
                         {
@@ -71,6 +75,7 @@
                             }
                         }
                     </div>
+                    </details>
                 </div>
                 <div class="bp-dialog-actions">
                     <button type="button" class="bp-secondary-button" data-status-back>Back</button>
