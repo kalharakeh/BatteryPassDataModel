@@ -35,7 +35,7 @@ public sealed class ProductDataControllerTests(MongoFixture mongo)
 
         var result = Assert.IsType<RedirectResult>(await controller.SaveModel("model-test", confirmed: false, CancellationToken.None));
 
-        Assert.Equal("/admin/families/family-test?model=model-test#editor", result.Url);
+        Assert.Equal("/admin/families/family-test?model=model-test&section=values#editor", result.Url);
         Assert.Equal("1 value saved.", controller.TempData[ProductDataController.EditorStatusKey]);
     }
 
@@ -129,7 +129,7 @@ public sealed class ProductDataControllerTests(MongoFixture mongo)
 
         var result = Assert.IsType<RedirectResult>(await controller.CreateBatch("model-test", 2026, "site-test", null, CancellationToken.None));
 
-        Assert.Equal("/admin/families/family-test?model=model-test", result.Url);
+        Assert.Equal("/admin/families/family-test?model=model-test&section=batches", result.Url);
         Assert.Contains("already has a 2026 batch", (string)controller.TempData[ProductDataController.ErrorKey]!);
     }
 

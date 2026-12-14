@@ -25,7 +25,7 @@ public sealed class ModelAnswersControllerTests(MongoFixture mongo)
 
         var result = Assert.IsType<RedirectResult>(await controller.SetAnswers(ModelId, "yes", "no", "yes", confirmed: false, CancellationToken.None));
 
-        Assert.Equal("/admin/families/family-test?model=model-test#questions", result.Url);
+        Assert.Equal("/admin/families/family-test?model=model-test&section=questions", result.Url);
         Assert.Equal("Answers saved. The passport doesn't show them; they decide which values it needs.", controller.TempData[ProductDataController.StatusKey]);
         Assert.Equal(new ModelAnswers(true, false, true), (await rig.Store.GetAsync<BatteryModel>(ModelId))!.Answers());
 

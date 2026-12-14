@@ -82,7 +82,7 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
         if (!string.IsNullOrWhiteSpace(name) && await pages.NameTakenAsync(RecordKind.Family, name, exceptId: familyId, cancellationToken: cancellationToken) is { } taken)
         {
             TempData[ErrorKey] = $"The name wasn't changed: {taken}.";
-            return Redirect(ProductDataPages.FamilyHref(familyId));
+            return Redirect(FamilySection(familyId, null, FamilySections.Family));
         }
 
         if (await pages.RenameAsync<BatteryFamily>(Who, familyId, family.Name, name, cancellationToken))
@@ -94,7 +94,7 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
             TempData[InfoKey] = "Nothing changed.";
         }
 
-        return Redirect(ProductDataPages.FamilyHref(familyId));
+        return Redirect(FamilySection(familyId, null, FamilySections.Family));
     }
 
     [HttpPost("families/{familyId}/remove")]
@@ -105,7 +105,7 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
         if (!removed)
         {
             TempData[ErrorKey] = $"The battery family wasn't removed: {problem}";
-            return Redirect(ProductDataPages.FamilyHref(familyId));
+            return Redirect(FamilySection(familyId, null, FamilySections.Family));
         }
 
         TempData[StatusKey] = $"Battery family {name} removed.";
@@ -127,11 +127,11 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
         if (problem is not null)
         {
             TempData[ErrorKey] = CopyProblem(problem);
-            return Redirect(ProductDataPages.FamilyHref(familyId) + "#copy-as-real");
+            return Redirect(FamilySection(familyId, null, FamilySections.Family));
         }
 
         TempData[StatusKey] = $"Real product data made: this family is a real copy of the demo family {demo.Name}, with its models, batches and documents. Real battery IDs can be used on its batches. The demo family is unchanged.";
-        return Redirect(ProductDataPages.FamilyHref(copyId!));
+        return Redirect(FamilySection(copyId!, null, FamilySections.Family));
     }
 
     [HttpPost("families/{familyId}/picture")]
@@ -141,12 +141,12 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
         if (picture is null || picture.Length == 0)
         {
             TempData[ErrorKey] = "Choose a PNG or JPEG picture first.";
-            return Redirect(ProductDataPages.FamilyHref(familyId));
+            return Redirect(FamilySection(familyId, null, FamilySections.Family));
         }
 
         var problem = await pages.SetFamilyPictureAsync(Who, familyId, picture.FileName, await ReadAsync(picture, cancellationToken), cancellationToken);
         TempData[problem is null ? StatusKey : ErrorKey] = problem is null ? "Picture saved." : $"The picture was not saved: {problem}.";
-        return Redirect(ProductDataPages.FamilyHref(familyId));
+        return Redirect(FamilySection(familyId, null, FamilySections.Family));
     }
 
     /// <summary>The family picture is shown on the public summary (decision 20), so anyone may load it.</summary>
@@ -174,7 +174,7 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
         TempData[problem is null ? StatusKey : ErrorKey] = problem is null
             ? "Picture saved. Its batteries' public page shows it instead of the family's."
             : $"The picture was not saved: {problem}.";
-        return Redirect($"{ProductDataPages.FamilyHref(model.FamilyId, modelId)}#modules");
+        return Redirect(FamilySection(model.FamilyId, modelId, FamilySections.Modules));
     }
 
     [HttpPost("models/{modelId}/picture/remove")]
@@ -189,7 +189,7 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
         TempData[StatusKey] = await pages.RemoveModelPictureAsync(Who, modelId, cancellationToken)
             ? "Picture removed. Its batteries show the family's picture again."
             : "The model had no picture of its own.";
-        return Redirect($"{ProductDataPages.FamilyHref(model.FamilyId, modelId)}#modules");
+        return Redirect(FamilySection(model.FamilyId, modelId, FamilySections.Modules));
     }
 
     /// <summary>A model's picture is shown on the public summary like the family's, so anyone may load it.</summary>
@@ -208,13 +208,13 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
         if (string.IsNullOrWhiteSpace(name))
         {
             TempData[ErrorKey] = "Give the new battery model a name.";
-            return Redirect(ProductDataPages.FamilyHref(familyId));
+            return Redirect(FamilySection(familyId, null, FamilySections.Models));
         }
 
         if (await pages.NameTakenAsync(RecordKind.Model, name, familyId, cancellationToken: cancellationToken) is { } taken)
         {
             TempData[ErrorKey] = $"The battery model wasn't added: {taken}.";
-            return Redirect(ProductDataPages.FamilyHref(familyId));
+            return Redirect(FamilySection(familyId, null, FamilySections.Models));
         }
 
         var source = string.IsNullOrEmpty(copyFrom) ? null : await store.GetAsync<BatteryModel>(copyFrom, cancellationToken);
@@ -227,7 +227,7 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
         TempData[EditorStatusKey] = source is null
             ? "Battery model added. Fill in its passport values below."
             : $"Battery model added with the values of {source.Name}. Check them and change what differs; uploaded documents weren't copied.";
-        return Redirect(ProductDataPages.FamilyHref(familyId, modelId) + EditorAnchor);
+        return Redirect(FamilySection(familyId, modelId, FamilySections.Values) + EditorAnchor);
     }
 
     [HttpPost("models/{modelId}/remove")]
@@ -244,11 +244,11 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
         if (!removed)
         {
             TempData[EditorErrorKey] = $"The battery model wasn't removed: {problem}";
-            return Redirect(ProductDataPages.FamilyHref(model.FamilyId, modelId) + EditorAnchor);
+            return Redirect(FamilySection(model.FamilyId, modelId, FamilySections.Values) + EditorAnchor);
         }
 
         TempData[StatusKey] = $"Battery model {name} removed.";
-        return Redirect(ProductDataPages.FamilyHref(model.FamilyId));
+        return Redirect(FamilySection(model.FamilyId, null, FamilySections.Models));
     }
 
     [HttpPost("models/{modelId}")]
@@ -268,8 +268,12 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
             model.FamilyId,
             await pages.ModelEditorValuesAsync(model, cancellationToken), // with its version's Performance values while they are hidden (decision 127)
             confirmed,
-            ProductDataPages.FamilyHref(model.FamilyId, modelId),
-            async state => View("Family", await pages.FamilyAsync(model.FamilyId, modelId, state, cancellationToken)),
+            FamilySection(model.FamilyId, modelId, FamilySections.Values),
+            async state =>
+            {
+                ViewData[FamilySections.SectionKey] = FamilySections.Values; // shown again at the values (decision 139)
+                return View("Family", await pages.FamilyAsync(model.FamilyId, modelId, state, cancellationToken));
+            },
             cancellationToken);
     }
 
@@ -292,7 +296,7 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
             TempData[StatusKey] = "Module description saved. The passport didn't change: it isn't passport data.";
         }
 
-        return Redirect($"{ProductDataPages.FamilyHref(model.FamilyId, modelId)}#modules");
+        return Redirect(FamilySection(model.FamilyId, modelId, FamilySections.Modules));
     }
 
     /// <summary>A serial number format that waits for the team's yes (decision 81): "modelId|format", how many batteries don't fit, and the first of them.</summary>
@@ -347,7 +351,7 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
                 : $"Serial number format saved. A serial number that fits: {BatteryPassWeb.Dpp.Identifiers.SerialFormats.Example(save.Format)}.{shared} {string.Join(" ", save.Labels)}";
         }
 
-        return Redirect($"{ProductDataPages.FamilyHref(model.FamilyId, modelId)}#serial-format");
+        return Redirect(FamilySection(model.FamilyId, modelId, FamilySections.Modules));
     }
 
     /// <summary>A save of a model's answers that waits for the team's yes: "modelId|warranty=yes|cycling=no|…" and the count.</summary>
@@ -391,7 +395,7 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
                 + (save.Outcomes.Count > 0 ? " Changes that were waiting: " + PublishWords.ForMany(save.Outcomes) : string.Empty);
         }
 
-        return Redirect($"{ProductDataPages.FamilyHref(model.FamilyId, modelId)}#questions");
+        return Redirect(FamilySection(model.FamilyId, modelId, FamilySections.Questions));
     }
 
     [HttpPost("models/{modelId}/batches")]
@@ -408,7 +412,7 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
         if (added.Problem is not null)
         {
             TempData[ErrorKey] = $"The batch was not added: {added.Problem}.";
-            return Redirect(ProductDataPages.FamilyHref(model.FamilyId, modelId));
+            return Redirect(FamilySection(model.FamilyId, modelId, FamilySections.Batches));
         }
 
         TempData[StatusKey] = added.CopiedFrom is null
@@ -424,7 +428,7 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
         var model = await store.GetAsync<BatteryModel>(modelId, cancellationToken);
         return model is null
             ? NotFound()
-            : await UploadAsync(TargetKind.Model, modelId, property, file, title, language, confirmed, ProductDataPages.FamilyHref(model.FamilyId, modelId), cancellationToken);
+            : await UploadAsync(TargetKind.Model, modelId, property, file, title, language, confirmed, FamilySection(model.FamilyId, modelId, FamilySections.Values), cancellationToken);
     }
 
     /// <summary>"Add version" on the model page (package SV1): the first starts empty, a later one as a copy of the newest.</summary>
@@ -442,7 +446,7 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
         TempData[problem is null ? StatusKey : ErrorKey] = problem is null
             ? $"Software version {number!.Trim()} added. Fill in or check its values on its page before a battery running it is published."
             : $"The software version wasn't added: {problem}.";
-        return Redirect($"{ProductDataPages.FamilyHref(model.FamilyId, modelId)}#versions");
+        return Redirect(FamilySection(model.FamilyId, modelId, FamilySections.Versions));
     }
 
     /// <summary>A software version's page (package SV1): its Performance and durability values, edited by the team.</summary>
@@ -494,7 +498,7 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
         }
 
         TempData[StatusKey] = $"Software version {name} removed.";
-        return Redirect(ProductDataPages.FamilyHref(model.FamilyId, model.Id) + "#versions");
+        return Redirect(FamilySection(model.FamilyId, model.Id, FamilySections.Versions));
     }
 
     [HttpGet("batches/{batchId}")]
@@ -552,7 +556,7 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
         }
 
         TempData[StatusKey] = $"{name} removed.";
-        return Redirect(ProductDataPages.FamilyHref(model.FamilyId, model.Id));
+        return Redirect(FamilySection(model.FamilyId, model.Id, FamilySections.Batches));
     }
 
     [HttpGet("sites-and-operators")]
@@ -719,6 +723,9 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
             async state => View("SitesAndOperators", await pages.SitesAndOperatorsAsync(null, operatorId, state, cancellationToken)),
             cancellationToken);
     }
+
+    /// <summary>A section of a family's page (decision 139): every form there returns to its own section, with its message.</summary>
+    private static string FamilySection(string familyId, string? modelId, string section) => FamilySections.Href(familyId, modelId, section);
 
     private string Who => AccessControlService.CurrentEmail(User) is { Length: > 0 } email ? email : "admin";
 

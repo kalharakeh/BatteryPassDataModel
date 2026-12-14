@@ -84,7 +84,7 @@ public sealed class SoftwareVersionPagesTests(MongoFixture mongo)
 
         var redirect = Assert.IsType<RedirectResult>(await controller.AddSoftwareVersion(rig.Seed.Sources.Model.Id, "01.33.00", CancellationToken.None));
 
-        Assert.EndsWith("#versions", redirect.Url, StringComparison.Ordinal);
+        Assert.EndsWith("&section=versions", redirect.Url, StringComparison.Ordinal);
         Assert.Contains(await rig.Store.ListSoftwareVersionsAsync(rig.Seed.Sources.Model.Id), version => version.Number == "01.33.00");
         Assert.StartsWith("Software version 01.33.00 added", (string)controller.TempData[ProductDataController.StatusKey]!, StringComparison.Ordinal);
     }

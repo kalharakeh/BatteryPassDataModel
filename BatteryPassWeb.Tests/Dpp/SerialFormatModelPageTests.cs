@@ -65,7 +65,7 @@ public sealed class SerialFormatModelPageTests(MongoFixture mongo)
 
         var result = Assert.IsType<RedirectResult>(await SaveAsync(controller, rig, model.Id, "  VPC8C05s-#####  "));
 
-        Assert.Equal($"{ProductDataPages.FamilyHref(model.FamilyId, model.Id)}#serial-format", result.Url);
+        Assert.Equal(FamilySections.Href(model.FamilyId, model.Id, FamilySections.Modules), result.Url);
         Assert.Equal("Serial number format saved. A serial number that fits: VPC8C05s-00001. The passport didn't change: it isn't passport data.", controller.TempData[ProductDataController.StatusKey]);
         Assert.Equal(Core800s, (await rig.Store.GetAsync<BatteryModel>(model.Id))!.SerialFormat);
         var logged = Assert.Single(await rig.All("applicationAuditEvents", Builders<BsonDocument>.Filter.Eq("eventType", ProductDataPages.SerialFormatEvent)));
@@ -133,7 +133,7 @@ public sealed class SerialFormatModelPageTests(MongoFixture mongo)
         // Asked first: nothing is saved yet.
         var asked = Assert.IsType<RedirectResult>(await SaveAsync(controller, rig, model.Id, Core800s));
 
-        Assert.Equal($"{ProductDataPages.FamilyHref(model.FamilyId, model.Id)}#serial-format", asked.Url);
+        Assert.Equal(FamilySections.Href(model.FamilyId, model.Id, FamilySections.Modules), asked.Url);
         Assert.Null((await rig.Store.GetAsync<BatteryModel>(model.Id))!.SerialFormat);
         Assert.Equal($"{model.Id}|{Core800s}", controller.TempData[ProductDataController.PendingSerialFormatKey]);
         Assert.Equal(2, controller.TempData[ProductDataController.PendingSerialFormatMisfitsKey]); // the demo's own batteries have test IDs: not counted

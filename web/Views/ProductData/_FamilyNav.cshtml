@@ -1,0 +1,63 @@
+@using BatteryPassWeb.Dpp.Pages
+@model FamilyNav
+@* The family page's side menu (decision 139): the battery page's menu (_BatteryNav), in two groups, "Family" and
+   "Model ‹name›". Each entry is a link, so it works without JavaScript; bp-battery-page.js switches sections without a
+   reload. The wrapper carries bp-bnav, so the menu stays in view and the "Other models" line under it is plain text. *@
+@* On a phone a picker at the top chooses the section instead of the menu; without JavaScript its button shows the
+   chosen one, for the model shown. *@
+<form method="get" action="@Model.PageHref" class="bp-bpicker">
+    @if (Model.ModelId is { } modelId)
+    {
+        <input type="hidden" name="model" value="@modelId" />
+    }
+    <label>
+        <span>Section</span>
+        <select name="section" data-section-picker>
+            @foreach (var group in Model.Groups)
+            {
+                <optgroup label="@group.Title">
+                    @foreach (var entry in group.Sections)
+                    {
+                        <option value="@entry.Id" selected="@(entry.Id == Model.Chosen)">@entry.Title@(entry.Count is { } count ? $" ({count})" : string.Empty)</option>
+                    }
+                </optgroup>
+            }
+        </select>
+    </label>
+    <noscript><button type="submit" class="bp-secondary-button bp-button-compact">Show</button></noscript>
+</form>
+<div class="bp-bnav">
+    <nav class="bp-edit-nav" aria-label="Family sections" data-battery-nav>
+        @foreach (var group in Model.Groups)
+        {
+            <span class="bp-summary-title px-2@(group == Model.Groups[0] ? string.Empty : " mt-2")">@group.Title</span>
+            @foreach (var entry in group.Sections)
+            {
+                var open = entry.Id == Model.Chosen;
+                <a href="@Model.Href(entry.Id)" class="bp-edit-nav-button@(open ? " is-active" : string.Empty)" aria-current="@(open ? "page" : null)" data-section-link="@entry.Id">
+                    <svg class="bp-i" aria-hidden="true"><use href="#i-@entry.Icon" /></svg>
+                    <span class="bp-edit-nav-label">@entry.Title</span>
+                    @if (entry.Count is { } count)
+                    {
+                        <span class="bp-count">@count</span>
+                    }
+                    @if (entry.Hint is { } hint)
+                    {
+                        <small>@hint</small>
+                    }
+                </a>
+            }
+        }
+    </nav>
+    @if (Model.OtherModels.Count > 0)
+    {
+        <p class="bp-help-text px-2 mt-3 mb-0">
+            Other models:
+            @for (var index = 0; index < Model.OtherModels.Count; index++)
+            {
+                var other = Model.OtherModels[index];
+                <a href="@other.Href">@other.Name</a>@(index < Model.OtherModels.Count - 1 ? ", " : string.Empty)
+            }
+        </p>
+    }
+</div>

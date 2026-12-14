@@ -61,7 +61,7 @@ public sealed class SoftwareVersionsHiddenModelPageTests(MongoFixture mongo)
 
         var result = Assert.IsType<RedirectResult>(await controller.SaveModel("model-test", confirmed: false, CancellationToken.None));
 
-        Assert.Equal("/admin/families/family-test?model=model-test#editor", result.Url);
+        Assert.Equal("/admin/families/family-test?model=model-test&section=values#editor", result.Url);
         Assert.Equal("1 value saved.", controller.TempData[ProductDataController.EditorStatusKey]);
         var version = (await rig.Store.GetAsync<SoftwareVersion>(DppTestSeed.VersionId))!;
         Assert.Equal("91", version.Values["initialRoundTripEnergyEfficiency"].Value!["percentageValue"]!.ToJsonString());
