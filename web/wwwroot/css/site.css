@@ -2607,6 +2607,21 @@ a:hover {
   color: #fff;
 }
 
+/* Dark mode (L03): the names were the light theme's slate on the dark card (1.6 : 1) and white on the light blue (2.1 : 1). */
+[data-theme="dark"] .bp-tabs .nav-link {
+  color: var(--bp-text);
+}
+
+[data-theme="dark"] .bp-tabs .nav-link:hover,
+[data-theme="dark"] .bp-tabs .nav-link:focus-visible {
+  color: var(--bp-primary);
+}
+
+[data-theme="dark"] .bp-tabs .nav-link.active {
+  background: var(--bp-primary);
+  color: #04152b;
+}
+
 .bp-software-panel {
   display: grid;
   gap: 18px;
