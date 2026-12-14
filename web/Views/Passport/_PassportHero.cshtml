@@ -36,7 +36,7 @@
             <section class="bp-summary-id-panel bp-report-identity-panel bp-report-identity-panel--battery bp-report-header bp-report-title-block">
                 <span class="visually-hidden">Battery</span>
                 <h1>@Model.Text(11)</h1>
-                <p class="text-secondary">Model: @Model.Text(10)</p>
+                <p class="text-secondary">Model: @(Model.ModelName ?? Model.Text(10))</p>
                 @* The two statuses as badges (redesign R3); the battery's only for readers who may see it (#22 is purchaser data). *@
                 <div class="bp-badges mt-3" data-passport-badges>
                     @if (StatusBadge.Battery(Model.BatteryStatus) is { } battery)

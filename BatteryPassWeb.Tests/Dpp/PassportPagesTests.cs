@@ -55,13 +55,13 @@ public sealed class PassportPagesTests(MongoFixture mongo)
         var shown = page.Sections.SelectMany(section => section.Values).ToArray();
         Assert.All(shown, value => Assert.Equal(Audience.Public, value.Attribute.Audience));
         Assert.All(shown, value => Assert.Null(value.Origin));
-        Assert.Equal(AttributeCatalog.All.Count(a => a.Audience == Audience.Public), shown.Length);
+        Assert.Equal(AttributeCatalog.All.Count(a => a.Audience == Audience.Public && a.Number is not (5 or 6)), shown.Length); // #5 and #6 in the header card (U21)
         Assert.Empty(page.Audiences);
         Assert.Equal(
-            ["Passport", "Identifiers and product data", "Symbols, labels and conformity", "Carbon footprint", "Due diligence", "Materials and composition", "Circularity", "Performance and durability"],
+            ["This passport", "Identifiers and product data", "Symbols, labels and conformity", "Carbon footprint", "Due diligence", "Materials and composition", "Circularity", "Performance and durability"],
             page.Sections.Select(section => section.Title));
         Assert.Equal(
-            ["Passport", "Identifiers", "Symbols and conformity", "Carbon footprint", "Due diligence", "Materials", "Circularity", "Performance"],
+            ["This passport", "Identifiers", "Symbols and conformity", "Carbon footprint", "Due diligence", "Materials", "Circularity", "Performance"],
             page.Sections.Select(section => section.Tab));
         Assert.Null(page.Value(22));
         Assert.Equal("VPC8C05-6788", page.Text(11));
@@ -129,7 +129,8 @@ public sealed class PassportPagesTests(MongoFixture mongo)
         Assert.All(
             page.Audiences.SelectMany(section => section.Values),
             value => Assert.True(AudienceRules.MaySee(reader, value.Attribute, clusters), value.Attribute.Label));
-        Assert.Equal(AttributeCatalog.All.Count(a => a.Audience == Audience.Public), page.Sections.Sum(section => section.Values.Count));
+        // The passport and battery IDs (#5, #6) show in the header card only (U21, package E2).
+        Assert.Equal(AttributeCatalog.All.Count(a => a.Audience == Audience.Public && a.Number is not (5 or 6)), page.Sections.Sum(section => section.Values.Count));
     }
 
     [Fact]

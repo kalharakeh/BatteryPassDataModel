@@ -78,6 +78,9 @@ public sealed record PassportPage(
     /// </summary>
     public bool AnotherCustomers { get; init; }
 
+    /// <summary>The model's name ("Compact 7M") for the header (W09); its identifier (#10) stays under Identifiers. App data, not signed.</summary>
+    public string? ModelName { get; init; }
+
     /// <summary>How many modules the battery has (decision 31): app data, public, not part of the signed passport.</summary>
     public int ModuleCount { get; init; }
 
@@ -165,7 +168,8 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
     /// <summary>The reader-facing title and line of each schema section, in the schema's order.</summary>
     private static readonly (string Key, string Title, string Tab, string Note)[] SectionTexts =
     [
-        (AttributeDefinition.HeaderSection, "Passport", "Passport", "This passport and the battery it belongs to."),
+        // "This passport", not "Passport", beside the Passport badge (W08).
+        (AttributeDefinition.HeaderSection, "This passport", "This passport", "This passport and the battery it belongs to."),
         ("identifiersAndProductData", "Identifiers and product data", "Identifiers", "What the battery is and who makes it."),
         ("symbolsLabelsAndDocumentationOfConformity", "Symbols, labels and conformity", "Symbols and conformity", "The battery's symbols and its declaration of conformity."),
         ("batteryCarbonFootprint", "Carbon footprint", "Carbon footprint", "Per functional unit and per life-cycle stage."),
@@ -175,12 +179,21 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
         ("performanceAndDurability", "Performance and durability", "Performance", "Capacity, voltage, power, efficiency and expected lifetime."),
     ];
 
-    /// <summary>The detail page's audience sections (design 5.1), with who sees each.</summary>
+    /// <summary>
+    /// The passport ID (#5) and the battery ID (#6): shown once, in the header card, short, with the full address behind
+    /// Copy (U21); the tabs leave them out.
+    /// </summary>
+    private static bool InTheHeaderCard(AttributeDefinition attribute) => attribute.Number is 5 or 6;
+
+    /// <summary>
+    /// The detail page's audience sections (design 5.1), with who sees each, named by what they hold (W02, decisions 113
+    /// and 138a); their keys stay, so links to a tab keep working.
+    /// </summary>
     private static readonly (Audience Audience, string Key, string Title, string Note)[] AudienceTexts =
     [
-        (Audience.Purchaser, "purchaser", "Purchaser", "Seen by the battery's customer and market surveillance."),
-        (Audience.Shared, "shared", "Shared", "Seen by the battery's customer, notified bodies, market surveillance, the Commission and, per value, repairers, recyclers and treatment facilities with a legitimate interest."),
-        (Audience.Authorities, "authorities", "Authorities", "Seen by notified bodies, market surveillance and the Commission."),
+        (Audience.Purchaser, "purchaser", "Condition and use", "Seen by the battery's customer and market surveillance."),
+        (Audience.Shared, "shared", "Dismantling and safety", "Seen by the battery's customer, notified bodies, market surveillance, the Commission and, per value, repairers, recyclers and treatment facilities with a legitimate interest."),
+        (Audience.Authorities, "authorities", "Test reports", "Seen by notified bodies, market surveillance and the Commission."),
     ];
 
     private static readonly (int Number, string Label)[] CarbonStages =
@@ -311,7 +324,7 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
                 section.Title,
                 section.Tab,
                 section.Note,
-                Shown(seen, sources, detail, AttributeCatalog.All.Where(a => a.Audience == Audience.Public && a.Section == section.Key))))
+                Shown(seen, sources, detail, AttributeCatalog.All.Where(a => a.Audience == Audience.Public && a.Section == section.Key && !InTheHeaderCard(a)))))
             .Where(section => section.Values.Count > 0)
             .ToArray();
         var audiences = detail
@@ -347,6 +360,7 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
             carbon,
             recycled)
         {
+            ModelName = sources.Model.Name,
             AnotherCustomers = clusters.Count > 0 && who.ClusterIds.Count > 0 && !who.ClusterIds.Any(clusters.Contains),
             KeyFigures = KeyFigures.From(number => Find(everyone, AttributeCatalog.ByNumber(number)), Words, carbon),
             PublicData = PublicPassport.Data(everyone, reader.PublicProof(version, everyone)),
