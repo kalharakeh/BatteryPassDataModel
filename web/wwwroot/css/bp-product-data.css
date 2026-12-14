@@ -3410,6 +3410,15 @@ main .bp-field-marker.is-published {
   color: var(--bp-muted);
 }
 
+/* A narrow window (768 to 1023 px): the battery ID's column and the folded facts don't fit side by side, and the header
+   ran 90 to 120 px past the window (at 900 px the page was 990 px wide). They stack, as they do on a phone; from 1024 px
+   up nothing changes. */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .bp-bh-facts-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 767.98px) {
   .bp-bh {
     padding: 14px;
