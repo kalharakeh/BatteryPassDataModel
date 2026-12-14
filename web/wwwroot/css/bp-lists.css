@@ -73,3 +73,8 @@
 .bp-auditlog-fold[open] > summary::before { content: "\25BE"; }
 .bp-auditlog-fold > summary .bp-auditlog-day { margin: 0; }
 .bp-auditlog-fold-count { color: var(--bp-muted); font-size: 0.86rem; }
+
+/* E4: from 768 to 1100 px the table's scroll box holds the hidden "Actions" label, so the page does not scroll sideways. */
+@media (min-width: 768px) and (max-width: 1100.98px) {
+  .bp-table-scroll:has(.bp-phone-rows) { position: relative; }
+}
