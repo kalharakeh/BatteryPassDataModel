@@ -41,13 +41,14 @@ public sealed partial class EuFieldsTests
         });
 
     /// <summary>
-    /// The one exception: RES3's rated capacity repeats the public #57 for the battery's own data, and is only filled for a
-    /// reader who sees that data.
+    /// The exceptions: RES3's rated capacity repeats the public #57 for the battery's own data, and the model's power,
+    /// internal resistance, round trip efficiency and lifetime in cycles (#67, #78, #71, #82) are sent there for an original
+    /// battery; each is only filled for a reader who sees that data.
     /// </summary>
     [Fact]
     public void EachField_ShouldDrawOnAttributesOfItsOwnAccessLevel()
     {
-        foreach (var field in EuFields.All.Where(field => field.View is not null && field.Name != "ratedCapacity"))
+        foreach (var field in EuFields.All.Where(field => field.View is not null && field.Name is not ("ratedCapacity" or "powerCapability" or "internalResistance" or "roundTripEnergyEfficiency" or "expectedLifetimeCyclesRest")))
         {
             Assert.All(field.Sources, number => Assert.True(
                 AttributeCatalog.ByNumber(number).Audience == Levels[field.View!.Value],

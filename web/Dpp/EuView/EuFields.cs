@@ -82,6 +82,7 @@ public static class EuFields
         new("complianceTestReportResults", Res2, true, [29], "Test reports proving compliance", s => Document(s, 29)),
 
         // RES3 (res3-batteries.schema.json and res3-ind.schema.json).
+        new("roundTripEnergyEfficiency", Res3, false, [71], "Round trip energy efficiency", s => OriginalOnly(s, false, _ => Fixed(s, 71, "percentageValue", "percent"))),
         new("roundTripEnergyEfficiencyFade", Res3, false, [74], "Energy round trip efficiency fade", s => Fixed(s, 74, "percentageValue", "percent")),
         new("batteryStatus", Res3, true, [22], "Battery status", s => Code(s, 22, Text(s.Value(22), "batteryStatusValues"), EuFormat.BatteryStatuses, EuFormat.BatteryStatusBase)),
         new("numberOfChargingCycles", Res3, false, [ChargingCycles, 83], "Charging cycles", s => Cycles(s, ChargingCycles)),
@@ -92,8 +93,11 @@ public static class EuFields
         // #57 is public; RES3 repeats it for the battery's own data, so only a reader who sees that data (#22) gets it here.
         new("ratedCapacity", Res3, false, [57], "Rated capacity", s => s.Value(22) is null ? null : Measured(s, 57, "amperehourMiliamperehourValue", "ampereHourMiliamperehourUnit")),
         new("capacityFade", Res3, false, [59], "Capacity fade", s => Fixed(s, 59, "percentageValue", "percent")),
+        new("powerCapability", Res3, false, [67], "Power, internal resistance, round trip efficiency and lifetime in cycles", s => OriginalOnly(s, true, _ => Fixed(s, 67, "wattValueAt80PercentStateOfCharge", "watt"))),
         new("powerFade", Res3, false, [69], "Power fade", s => Fixed(s, 69, "percentageValue", "percent")),
+        new("internalResistance", Res3, false, [78], "Internal resistance of the pack", s => OriginalOnly(s, false, _ => Resistance(s, "ohmValueForBatteryPack"))),
         new("internalResistanceIncrease", Res3, false, [79], "Internal resistance increase of the pack", s => Fixed(s, 79, "internalResistanceIncreaseValueForBatteryPack", "percent")),
+        new("expectedLifetimeCyclesRest", Res3, false, [82], "Expected lifetime in cycles", s => OriginalOnly(s, false, _ => WholeNumber(s, 82, s.Value(82), minimum: 1))),
         new("expectedLifetimeYears", Res3, false, [81], "Expected lifetime in years", s => WholeNumber(s, 81, s.Value(81), minimum: 1)),
     ];
 
@@ -137,6 +141,33 @@ public static class EuFields
         }
 
         return parts;
+    }
+
+    /// <summary>
+    /// Decision 140 (d): power (#67), internal resistance (#78), round trip efficiency (#71) and expected lifetime in cycles
+    /// (#82) are the model's starting values, and the EU's RES3 wants the battery's own. They are sent only while the
+    /// battery's status (#22) is "original"; after a status change they are left out, and the first of the four says so
+    /// once. Like the rated capacity they come from public values, so a reader who doesn't see the battery's own data (no
+    /// #22) gets nothing of them.
+    /// </summary>
+    private static JsonNode? OriginalOnly(EuSource s, bool saysWhy, Func<EuSource, JsonNode?> map)
+    {
+        if (s.Value(22) is not { } status)
+        {
+            return null;
+        }
+
+        if (Text(status, "batteryStatusValues") == "original")
+        {
+            return map(s);
+        }
+
+        if (saysWhy)
+        {
+            s.Lacks("the model's starting values; after a status change the battery needs its own, so they aren't sent");
+        }
+
+        return null;
     }
 
     private static JsonNode? ManufacturerIdentification(EuSource s)
