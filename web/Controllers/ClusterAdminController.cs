@@ -55,14 +55,19 @@ public class ClusterAdminController : Controller
     /// </summary>
     [HttpGet("batteries")]
     public async Task<IActionResult> Batteries([FromQuery] string? q, [FromServices] BatteryPassWeb.Dpp.Access.DppReaders readers, [FromServices] BatteryPassWeb.Dpp.Pages.BatteryPages batteries, CancellationToken cancellationToken,
-        [FromQuery] string? status = null, [FromQuery(Name = "cluster")] string? customer = null, [FromQuery] string? model = null, [FromQuery] int? page = null)
+        [FromQuery] string? status = null, [FromQuery(Name = "cluster")] string? customer = null, [FromQuery] string? model = null, [FromQuery] int? page = null,
+        [FromServices] BatteryPassWeb.Dpp.Editing.HandOverService? handOvers = null, [FromServices] BatteryPassWeb.Dpp.Access.RestrictedReads? restricted = null)
     {
         var reader = await readers.ForAsync(User, cancellationToken);
         var editor = await readers.EditorForAsync(User, cancellationToken);
         var managed = await ManagedClusterIdsAsync(cancellationToken);
+        // Decision 124: a customer admin's one battery list keeps every row their Registry listed: the customers they run,
+        // those they are a user of, and the batteries shared with them as a guest. Only their own customers' rows open
+        // the battery page; the others open the detail page, as on the Registry.
+        var customerAdmin = AccessControlService.IsCustomerAdmin(User);
         var list = await batteries.ListOnePerBatteryAsync(
             q,
-            row => BatteryPassWeb.Dpp.Pages.RegistryList.MayList(reader, row) && (AccessControlService.IsAdmin(User) || (row.ClusterId is { } cluster && managed.Contains(cluster))),
+            row => BatteryPassWeb.Dpp.Pages.RegistryList.MayList(reader, row) && (AccessControlService.IsAdmin(User) || customerAdmin || (row.ClusterId is { } cluster && managed.Contains(cluster))),
             BatteryPassWeb.Dpp.Pages.RegistryList.ShowsClusters(reader),
             cancellationToken);
         var clusters = await _clusterRepository.ListClustersAsync(cancellationToken);
@@ -71,12 +76,35 @@ public class ClusterAdminController : Controller
             .Select(cluster => BsonHelpers.GetString(cluster, "name"))
             .ToArray();
         ViewData["ClusterAdminScope"] = names.Length == 1 ? names[0] : null;
-        return View(BatteryPassWeb.Dpp.Pages.RegistryList.Build(reader, list, editor).Filtered(new BatteryPassWeb.Dpp.Pages.BatteryPick(status, customer, model, page))); // finding U10
+        var batteryList = BatteryPassWeb.Dpp.Pages.RegistryList.Build(reader, list, editor).Filtered(new BatteryPassWeb.Dpp.Pages.BatteryPick(status, customer, model, page)); // finding U10
+        if (!customerAdmin)
+        {
+            return View(batteryList);
+        }
+
+        // Decision 124: a customer admin's one battery list answers the hand-overs waiting for them, and shows the use
+        // notice (and notes the read) when it shows battery statuses that aren't theirs, as the Registry did.
+        batteryList = batteryList with
+        {
+            Waiting = editor is null || handOvers is null ? [] : await handOvers.WaitingForAsync(editor, cancellationToken),
+        };
+        var othersStatuses = batteryList.Rows
+            .Where(row => batteryList.BatteryStatusShown.Contains(row.PackId) && !BatteryPassWeb.Dpp.Access.RestrictedReads.IsOwnData(editor, row.ClusterId))
+            .Select(row => row.PackId)
+            .ToArray();
+        if (restricted is not null && othersStatuses.Length > 0)
+        {
+            var role = AccessControlService.DisplayRoleLabel(User);
+            ViewData[BatteryPassWeb.Dpp.Access.RestrictedReads.RoleKey] = role;
+            await restricted.NoteListAsync(ClusterRepository.NormalizeEmail(AccessControlService.CurrentEmail(User)), role, othersStatuses, cancellationToken);
+        }
+
+        return View(batteryList);
     }
 
-    /// <summary>The old "Managed passports" address leads to the Registry, which replaces it (decision 30).</summary>
+    /// <summary>The old "Managed passports" address leads to the Registry, which replaces it (decision 30); a customer admin's to Admin → Batteries (decision 124).</summary>
     [HttpGet("passports")]
-    public IActionResult Passports() => Redirect("/registry");
+    public IActionResult Passports() => Redirect(AccessControlService.BatteryListFor(User));
 
     [HttpGet("users")]
     public async Task<IActionResult> Users([FromQuery] string? error, CancellationToken cancellationToken, [FromServices] BatteryPassWeb.Dpp.Pages.GuestPages? guests = null)

@@ -65,7 +65,7 @@ public sealed class WrittenAuthorisationHandOverTests(MongoFixture mongo)
         }
 
         Assert.Equal(line, Assert.Single(await handOvers.WaitingForAsync(SouthAdmin)).CannotAccept);
-        var view = File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "Registry", "Index.cshtml"));
+        var view = File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "Shared", "_WaitingForYou.cshtml")); // the Registry's card, shared with Admin → Batteries (decision 124)
         Assert.Contains("<button type=\"button\" class=\"bp-primary-button\" disabled aria-describedby=\"cannot-accept-@waiting.HandOver.Id\">Accept</button>", view, StringComparison.Ordinal);
     }
 

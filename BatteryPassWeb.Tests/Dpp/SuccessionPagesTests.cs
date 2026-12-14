@@ -78,7 +78,7 @@ public sealed class SuccessionPagesTests(MongoFixture mongo)
 
         var redirect = Assert.IsType<RedirectResult>(await controller.OtherOperator(rig.PackId, "urn:test:op", "Reman AB", "https://example.com/p/1", link: true, CancellationToken.None));
 
-        Assert.Equal("/registry", redirect.Url); // the battery's page closes: its passport is inactive
+        Assert.Equal("/cluster-admin/batteries", redirect.Url); // the battery's page closes: its passport is inactive; a customer admin's one list (decision 124)
         Assert.Equal("Linked: the new passport is named, and this passport is inactive.", controller.TempData[BatteriesController.CardStatusKey]);
         Assert.Equal(DppStatuses.Inactive, await rig.Store.PassportStatusAsync(rig.PackId));
     }

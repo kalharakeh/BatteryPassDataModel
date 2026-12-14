@@ -176,7 +176,7 @@ public sealed class ClusterBatteriesController(ClusterBatteryPages pages, DppRea
         }
 
         Card(packId, "status", message.Done, message.Problem);
-        return Redirect(link && message.Problem is null ? "/registry" : $"{ClusterBatteryPages.BatteryHref(packId)}#status");
+        return Redirect(link && message.Problem is null ? AccessControlService.BatteryListFor(User) : $"{ClusterBatteryPages.BatteryHref(packId)}#status"); // decision 124
     }
 
     /// <summary>

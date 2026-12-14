@@ -10,7 +10,8 @@ namespace BatteryPassWeb.Tests.Accounts;
 
 /// <summary>
 /// Finding U31: a signed-in reader who opens the login address goes where signing in would have taken them. Findings U01
-/// and U05: the team lands on "To do", everyone else signed in on the Registry; a visitor's home stays the search.
+/// and U05: the team lands on "To do", everyone else signed in on the Registry; a visitor's home stays the search. Decision
+/// 124: a customer admin lands on Admin → Batteries.
 /// </summary>
 [Collection(MongoCollection.Name)]
 public sealed class LoginStartPageTests(MongoFixture mongo)
@@ -23,7 +24,7 @@ public sealed class LoginStartPageTests(MongoFixture mongo)
     [InlineData(AccessControlService.RoleLiRepair, "/registry")]
     [InlineData(AccessControlService.RoleLiRecycling, "/registry")]
     [InlineData(AccessControlService.RoleLiTreatment, "/registry")]
-    [InlineData(AccessControlService.RoleClusterAdmin, "/registry")]
+    [InlineData(AccessControlService.RoleClusterAdmin, "/cluster-admin/batteries")] // a customer admin's one battery list (decision 124)
     [InlineData(AccessControlService.RoleAdmin, "/admin/start")]
     public async Task TheLoginAddress_ShouldLeadASignedInReaderToTheirStartPage(string role, string start)
     {

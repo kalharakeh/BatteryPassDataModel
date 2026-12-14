@@ -50,9 +50,11 @@ public sealed class RegistryBadgesTests(MongoFixture mongo)
     public void TheRegistry_ShouldShowBothBadgesAnOpenButtonAndAWaitingCardThatStandsOut()
     {
         var registry = View("Registry", "Index.cshtml");
-        var waiting = registry[registry.IndexOf("id=\"waiting\"", StringComparison.Ordinal)..registry.IndexOf("</section>", StringComparison.Ordinal)];
+        var card = View("Shared", "_WaitingForYou.cshtml"); // the Registry's card, shared with Admin → Batteries (decision 124)
+        var waiting = card[card.IndexOf("id=\"waiting\"", StringComparison.Ordinal)..card.IndexOf("</section>", StringComparison.Ordinal)];
 
-        Assert.Contains("bp-wait mt-4\" id=\"waiting\"", registry, StringComparison.Ordinal);
+        Assert.Contains("@await Html.PartialAsync(\"_WaitingForYou\", Model.Waiting)", registry, StringComparison.Ordinal);
+        Assert.Contains("bp-wait mt-4\" id=\"waiting\"", card, StringComparison.Ordinal);
         Assert.Contains("<use href=\"#i-bell\" />", waiting, StringComparison.Ordinal);
         Assert.True(waiting.IndexOf("value=\"true\"", StringComparison.Ordinal) < waiting.IndexOf("value=\"false\"", StringComparison.Ordinal)); // Accept first
         // The shared list (R7) draws both badges; the Registry says whose battery status (#22) the reader may see.

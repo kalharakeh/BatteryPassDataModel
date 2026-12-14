@@ -4,7 +4,7 @@ namespace BatteryPassWeb.Services;
 
 /// <summary>One main link of the top bar (finding L04).</summary>
 /// <param name="Current">The link of the page being shown: underlined, and marked for screen readers.</param>
-/// <param name="CountsWaiting">The Registry's link, which shows the hand-overs waiting for a customer's admin.</param>
+/// <param name="CountsWaiting">The link that shows the hand-overs waiting for a cluster admin: the Registry's, or a customer admin's Admin (decision 124).</param>
 public sealed record TopBarLink(string Text, string Href, bool Current, bool CountsWaiting = false);
 
 /// <summary>The signed-in account as the account menu shows it (finding L04).</summary>
@@ -21,8 +21,9 @@ public static class TopBar
     public const string AppName = "Battery Passport";
 
     /// <summary>
-    /// The main links: the team "To do", "Admin", "Registry", "Help"; a customer's admin "Registry", "Admin", "Help"; other
-    /// readers "Registry", "Help"; a visitor "Help" (and "Log in", which the bar shows apart).
+    /// The main links: the team "To do", "Admin", "Registry", "Help"; a customer admin "Admin", "Help" (decision 124); a
+    /// cluster admin with a role across the app "Registry", "Admin", "Help"; other readers "Registry", "Help"; a visitor
+    /// "Help" (and "Log in", which the bar shows apart).
     /// </summary>
     public static IReadOnlyList<TopBarLink> Links(ClaimsPrincipal user, string? path)
     {
@@ -42,6 +43,11 @@ public static class TopBar
             links.Add(new TopBarLink("To do", "/admin/start", Under(here, "/admin/start")));
             links.Add(new TopBarLink("Admin", "/admin/batteries", Under(here, "/admin") && !Under(here, "/admin/start")));
             links.Add(registry);
+        }
+        else if (AccessControlService.IsCustomerAdmin(user))
+        {
+            // Decision 124: one battery list, Admin → Batteries, which also counts the hand-overs waiting for them.
+            links.Add(new TopBarLink("Admin", "/cluster-admin", Under(here, "/cluster-admin"), CountsWaiting: true));
         }
         else if (user.IsInRole(AccessControlService.RoleClusterAdmin))
         {

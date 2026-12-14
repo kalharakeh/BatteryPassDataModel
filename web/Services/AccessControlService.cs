@@ -132,6 +132,24 @@ public sealed class AccessControlService
 
     public static bool IsAdmin(ClaimsPrincipal user) => user.IsInRole(RoleAdmin);
 
+    /// <summary>
+    /// A customer admin (decision 124): a cluster admin with no role across the app. Their one battery list is Admin →
+    /// Batteries; they have no Registry. A cluster admin who also has a role across the app keeps the Registry.
+    /// </summary>
+    public static bool IsCustomerAdmin(ClaimsPrincipal user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return user.Identity?.IsAuthenticated == true
+            && user.IsInRole(RoleClusterAdmin)
+            && !HasAppWideRole(user.FindAll(ClaimTypes.Role).Select(claim => claim.Value));
+    }
+
+    /// <summary>A customer admin's one battery list (decision 124).</summary>
+    public const string CustomerAdminBatteries = "/cluster-admin/batteries";
+
+    /// <summary>The battery list a signed-in reader goes back to: Admin → Batteries for a customer admin, the Registry for everyone else (decision 124).</summary>
+    public static string BatteryListFor(ClaimsPrincipal user) => IsCustomerAdmin(user) ? CustomerAdminBatteries : "/registry";
+
     public static bool HasLegitimateInterestRole(ClaimsPrincipal user) => LegitimateInterestRoles.Any(user.IsInRole);
 
     public static string DisplayRoleLabel(ClaimsPrincipal user)

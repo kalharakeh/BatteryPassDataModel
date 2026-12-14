@@ -10,7 +10,7 @@ namespace BatteryPassWeb.Controllers;
 /// <summary>
 /// The Registry (decision 30): a read-only list of the published batteries a signed-in reader may open, searched like the
 /// team's battery list, each opening its passport's detail page. A cluster admin answers the hand-overs waiting for them
-/// at its top (step 4d).
+/// at its top (step 4d). A customer admin has no Registry: their one list is Admin → Batteries (decision 124).
 /// </summary>
 [Authorize]
 [Route("registry")]
@@ -20,6 +20,12 @@ public sealed class RegistryController(DppReaders readers, BatteryPages batterie
     public async Task<IActionResult> Index([FromQuery] string? q, [FromServices] HandOverService handOvers, CancellationToken cancellationToken, [FromServices] RestrictedReads? restricted = null,
         [FromQuery] string? status = null, [FromQuery] string? cluster = null, [FromQuery] string? model = null, [FromQuery] int? page = null)
     {
+        // Decision 124: a customer admin's one battery list is Admin → Batteries; the search and filters go along.
+        if (AccessControlService.IsCustomerAdmin(User))
+        {
+            return Redirect(ListPages.Href(AccessControlService.CustomerAdminBatteries, ("q", q), ("status", status), ("cluster", cluster), ("model", model), ("page", page?.ToString(System.Globalization.CultureInfo.InvariantCulture))));
+        }
+
         var reader = await readers.ForAsync(User, cancellationToken);
         var editor = await readers.EditorForAsync(User, cancellationToken);
         // One row per battery, the newest passport this reader may see (redesign R5, owner's item 3).
@@ -65,6 +71,6 @@ public sealed class RegistryController(DppReaders readers, BatteryPages batterie
             TempData[ProductDataController.ErrorKey] = $"{(accept ? "Not accepted" : "Not declined")}: {problem}.";
         }
 
-        return Redirect("/registry");
+        return Redirect(AccessControlService.BatteryListFor(User)); // a customer admin answers from Admin → Batteries (decision 124)
     }
 }

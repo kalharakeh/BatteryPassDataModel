@@ -23,7 +23,8 @@ public sealed class TopBarTests
     public void Links_ShouldDependOnWhoIsSignedIn()
     {
         Assert.Equal("To do, Admin, Registry, Help", Texts(TopBar.Links(Signed(AccessControlService.RoleAdmin), "/")));
-        Assert.Equal("Registry, Admin, Help", Texts(TopBar.Links(Signed(AccessControlService.RoleClusterAdmin), "/")));
+        Assert.Equal("Admin, Help", Texts(TopBar.Links(Signed(AccessControlService.RoleClusterAdmin), "/"))); // a customer admin: one battery list (decision 124)
+        Assert.Equal("Registry, Admin, Help", Texts(TopBar.Links(Signed(AccessControlService.RoleClusterAdmin, AccessControlService.RoleMarketSurveillanceAuthority), "/")));
         foreach (var reader in new[]
         {
             AccessControlService.RoleNormalUser, AccessControlService.RoleMarketSurveillanceAuthority, AccessControlService.RoleNotifiedBody,
@@ -45,7 +46,8 @@ public sealed class TopBarTests
         Assert.Equal("/registry", team["Registry"]);
         Assert.Equal("/help", team["Help"]);
         Assert.Equal("/cluster-admin", TopBar.Links(Signed(AccessControlService.RoleClusterAdmin), "/").Single(link => link.Text == "Admin").Href);
-        Assert.True(TopBar.Links(Signed(AccessControlService.RoleClusterAdmin), "/").Single(link => link.Text == "Registry").CountsWaiting);
+        Assert.True(TopBar.Links(Signed(AccessControlService.RoleClusterAdmin), "/").Single(link => link.Text == "Admin").CountsWaiting); // decision 124
+        Assert.True(TopBar.Links(Signed(AccessControlService.RoleClusterAdmin, AccessControlService.RoleCommission), "/").Single(link => link.Text == "Registry").CountsWaiting);
     }
 
     [Theory]
@@ -67,9 +69,14 @@ public sealed class TopBarTests
     [InlineData("/cluster-admin", "Admin")]
     [InlineData("/cluster-admin/users", "Admin")]
     [InlineData("/cluster-admin/batteries/pack-1", "Admin")]
-    [InlineData("/registry", "Registry")]
     public void TheCurrentPagesLink_ShouldBeMarked_ForACustomersAdmin(string path, string current) =>
         Assert.Equal(current, TopBar.Links(Signed(AccessControlService.RoleClusterAdmin), path).Single(link => link.Current).Text);
+
+    [Theory]
+    [InlineData("/cluster-admin/batteries", "Admin")]
+    [InlineData("/registry", "Registry")]
+    public void TheCurrentPagesLink_ShouldBeMarked_ForAClusterAdminWithARoleAcrossTheApp(string path, string current) =>
+        Assert.Equal(current, TopBar.Links(Signed(AccessControlService.RoleClusterAdmin, AccessControlService.RoleLiRepair), path).Single(link => link.Current).Text);
 
     [Theory]
     [InlineData("Demo Administrator", "DA")]

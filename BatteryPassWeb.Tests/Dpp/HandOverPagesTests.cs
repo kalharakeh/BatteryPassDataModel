@@ -144,7 +144,7 @@ public sealed class HandOverPagesTests(MongoFixture mongo)
         var cluster = File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "ClusterAdmin", "Battery.cshtml"));
         var card = File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "ClusterAdmin", "_HandOverCard.cshtml"));
         var window = File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "ClusterAdmin", "_HandOverDialog.cshtml")); // at page level since R5
-        var registry = File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "Registry", "Index.cshtml"));
+        var registry = File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "Shared", "_WaitingForYou.cshtml")); // the Registry's card, shared with Admin → Batteries (decision 124)
         var battery = File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "Batteries", "Battery.cshtml"));
         var script = File.ReadAllText(DppTestFiles.RepoFile("web", "wwwroot", "js", "bp-record-editor.js"));
         var styles = File.ReadAllText(DppTestFiles.RepoFile("web", "wwwroot", "css", "bp-product-data.css"));
@@ -156,7 +156,7 @@ public sealed class HandOverPagesTests(MongoFixture mongo)
         Assert.DoesNotContain("TempData.Peek", window, StringComparison.Ordinal);
         Assert.Contains("Cancel the hand-over</button>", cluster, StringComparison.Ordinal); // one Cancel, on the header's line (redesign R4)
         Assert.DoesNotContain("/cancel", card, StringComparison.Ordinal);
-        Assert.Contains("foreach (var waiting in Model.Waiting)", registry, StringComparison.Ordinal);
+        Assert.Contains("foreach (var waiting in Model)", registry, StringComparison.Ordinal);
         Assert.Contains("bp-handover-row", registry, StringComparison.Ordinal);
         Assert.Contains("Model.HandOverTo is { } receiver", battery, StringComparison.Ordinal);
         Assert.Contains("dialog[data-open-on-load=\"true\"]", script, StringComparison.Ordinal);
