@@ -195,7 +195,7 @@ public sealed class PublicDataHttpTests(MongoFixture mongo)
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
         builder.Configuration["DPP_PASSPORT_CHECK"] = "off"; // the hourly check never runs in a test host (round seven, 5)
-        var options = new BatteryPassOptions { AppBaseUrl = DocumentTesting.BaseUrl, DemoAdminEmail = string.Empty, ExternalApiEncryptionKey = "http-test-key-for-the-token-hashes-0000" };
+        var options = new BatteryPassOptions { AppBaseUrl = DocumentTesting.BaseUrl, DemoAdminEmail = string.Empty, ExternalApiEncryptionKey = ApiKey };
         var services = builder.Services;
         services.AddSingleton(Options.Create(options));
         services.AddSingleton(rig.Context);
@@ -227,6 +227,7 @@ public sealed class PublicDataHttpTests(MongoFixture mongo)
             limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             PublicDataRateLimit.Add(limiter, readLimit, 60);
             limiter.AddPolicy(SecurityRateLimitPolicyNames.ExternalApiRead, _ => System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("none"));
+            limiter.AddPolicy(SecurityRateLimitPolicyNames.ExternalApiWrite, _ => System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("none")); // the API's writes (ET shared review)
         });
 
         var app = builder.Build();
@@ -238,6 +239,9 @@ public sealed class PublicDataHttpTests(MongoFixture mongo)
         app.MapControllers();
         return app;
     }
+
+    /// <summary>The key the test site hashes API tokens with: a token made with it is one the site knows.</summary>
+    internal const string ApiKey = "http-test-key-for-the-token-hashes-0000";
 
     internal sealed class Site(WebApplication app, PublicationRig rig, HttpClient http) : IAsyncDisposable
     {

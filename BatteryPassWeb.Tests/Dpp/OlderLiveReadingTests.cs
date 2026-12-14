@@ -151,32 +151,43 @@ public sealed class OlderLiveReadingTests(MongoFixture mongo)
         Assert.Equal(now.AddHours(-1), DateTime.Parse(key["generatedAt"].AsString, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal));
     }
 
-    /// <summary>Through the API's live values action with a write token (the shared review: not the source text).</summary>
+    /// <summary>
+    /// Over real HTTP (the app's test site on a free port), with a write token (the shared review: not the source text):
+    /// an older reading answers 200, outcome "history", and says nothing was replaced.
+    /// </summary>
     [Fact]
     public async Task TheApi_ShouldCallItHistory_AndAnswer200()
     {
         var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
-        var token = (await DppApiWritingTests.TokensAsync(rig))["north-write"];
+        await using var site = await PublicDataHttpTests.SiteForAsync(rig);
+        var repository = new ExternalApiRepository(rig.Context, new ExternalApiSecurityService(PublicDataHttpTests.ApiKey));
+        var token = (await repository.CreateTokenAsync("north-write", ExternalTokenAccessMode.ReadWrite, [BatteryTesting.North], false, false, "test")).PlainToken;
         var now = rig.Clock.GetUtcNow().UtcDateTime;
-        string Body(int soc, DateTime measured) =>
-            $$"""{ "measuredAt": "{{measured.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture)}}", "values": { "stateOfChargeSoC": {{soc}} } }""";
-        async Task<System.Text.Json.JsonElement> PostAsync(string body)
+        async Task<JsonNode> PostAsync(int soc, DateTime measured)
         {
-            var answer = Assert.IsType<Microsoft.AspNetCore.Mvc.ObjectResult>(await DppApiControllerTests.Controller(rig, token)
-                .WriteLiveValues(UploadServiceTests.Serial(rig), System.Text.Json.JsonDocument.Parse(body).RootElement.Clone(), false, CancellationToken.None));
-            Assert.Equal(200, answer.StatusCode);
-            return DppApiControllerTests.Json(answer);
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/external/v1/batteries/{Uri.EscapeDataString(UploadServiceTests.Serial(rig))}/live-values")
+            {
+                Content = new StringContent(
+                    $$"""{ "measuredAt": "{{measured.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture)}}", "values": { "stateOfChargeSoC": {{soc}} } }""",
+                    System.Text.Encoding.UTF8,
+                    "application/json"),
+            };
+            request.Headers.TryAddWithoutValidation("Authorization", "Basic " + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(token + ":")));
+            using var answer = await site.SendAsync(request);
+            var text = await answer.Content.ReadAsStringAsync();
+            Assert.True(answer.StatusCode == System.Net.HttpStatusCode.OK, $"{(int)answer.StatusCode}: {text}");
+            return JsonNode.Parse(text)!;
         }
 
-        var first = await PostAsync(Body(76, now.AddMinutes(-30)));
-        var late = await PostAsync(Body(71, now.AddHours(-1)));
+        var first = await PostAsync(76, now.AddMinutes(-30));
+        var late = await PostAsync(71, now.AddHours(-1));
 
-        Assert.Equal("Live values saved.", first.GetProperty("message").GetString());
-        Assert.Equal(BatteryPassWeb.Controllers.DppApiController.OlderOnly, late.GetProperty("message").GetString());
-        var key = Assert.Single(late.GetProperty("data").GetProperty("values").EnumerateArray().ToArray());
-        Assert.Equal(("stateOfChargeSoC", "history"), (key.GetProperty("key").GetString(), key.GetProperty("outcome").GetString()));
-        Assert.Equal(SavePipeline.OlderThanSaved(now.AddMinutes(-30)), key.GetProperty("message").GetString());
-        Assert.False(late.GetProperty("data").GetProperty("saved").GetBoolean());
+        Assert.Equal("Live values saved.", first["message"]!.GetValue<string>());
+        Assert.Equal(BatteryPassWeb.Controllers.DppApiController.OlderOnly, late["message"]!.GetValue<string>());
+        var key = Assert.Single(late["data"]!["values"]!.AsArray())!;
+        Assert.Equal(("stateOfChargeSoC", "history"), (key["key"]!.GetValue<string>(), key["outcome"]!.GetValue<string>()));
+        Assert.Equal(SavePipeline.OlderThanSaved(now.AddMinutes(-30)), key["message"]!.GetValue<string>());
+        Assert.False(late["data"]!["saved"]!.GetValue<bool>());
         Assert.Equal(76, Number((await StoredAsync(rig, "stateOfChargeSoC")).Value!));
     }
 
@@ -194,5 +205,6 @@ public sealed class OlderLiveReadingTests(MongoFixture mongo)
         Assert.Equal("1 value kept in the history only: older than the saved reading.", UploadPages.SavedWords(older));
         var words = UploadPages.SavedWords(mixed);
         Assert.StartsWith("Saved: 1 value. 1 value kept in the history only: older than the saved reading.", words, StringComparison.Ordinal);
+        Assert.Equal(("Nothing saved", "2 values kept in the history only"), (UploadPages.HistoryRowWords(0), UploadPages.HistoryRowWords(2))); // the uploads list
     }
 }

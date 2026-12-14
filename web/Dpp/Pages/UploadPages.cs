@@ -105,7 +105,9 @@ public sealed class UploadPages(UploadService uploads, AttributeForms forms, Att
                 var result = battery.Outcome == UploadService.Refused
                     ? "Refused"
                     : battery.Status is not null ? "Status changed"
-                    : saved == 0 && battery.Modules?.Contains("was set", StringComparison.Ordinal) != true ? "Nothing saved" : $"{Words.Count(saved, "value")} saved";
+                    : saved == 0 && battery.Modules?.Contains("was set", StringComparison.Ordinal) != true
+                        ? HistoryRowWords(battery.Values.Count(value => value.Outcome == nameof(KeyOutcome.HistoryOnly)))
+                        : $"{Words.Count(saved, "value")} saved";
                 return new UploadHistoryRow(
                     upload.Id,
                     ValueWords.Time(upload.AtUtc),
@@ -282,6 +284,13 @@ public sealed class UploadPages(UploadService uploads, AttributeForms forms, Att
 
     /// <summary>How the line after "Save" starts when nothing was saved.</summary>
     public const string NothingSaved = "Nothing was saved";
+
+    /// <summary>
+    /// The result column of an upload that saved no value: "Nothing saved", or, when its readings were all older than the
+    /// saved ones, "1 value kept in the history only" (the shared review's point 2).
+    /// </summary>
+    public static string HistoryRowWords(int historyOnly) =>
+        historyOnly == 0 ? "Nothing saved" : $"{Words.Count(historyOnly, "value")} kept in the history only";
 
     /// <summary>The line after "Save": what was saved, in words.</summary>
     public static string SavedWords(UploadReport report)
