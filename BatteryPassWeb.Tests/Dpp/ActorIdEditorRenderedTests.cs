@@ -115,6 +115,8 @@ public sealed class ActorIdEditorRenderedTests(MongoFixture mongo)
         Assert.Contains($"name=\"{Name}\" value=\"{System.Net.WebUtility.HtmlEncode(stored)}\"", row, StringComparison.Ordinal);
         Assert.DoesNotContain("bp-fixed-prefix", row, StringComparison.Ordinal);
         Assert.DoesNotContain(IdentifierForms.ActorIdPrefixField(Name), row, StringComparison.Ordinal);
+        Assert.Contains(IdentifierForms.ActorIdWholeHint, row, StringComparison.Ordinal); // no "the start is added for you" over a box that holds it all
+        Assert.DoesNotContain(IdentifierForms.ActorIdHint, row, StringComparison.Ordinal);
     }
 
     [Fact]

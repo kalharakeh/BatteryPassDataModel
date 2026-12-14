@@ -21,7 +21,7 @@
             : $"{label} ({unit})";
 
     var required = definition.Requirement != Requirement.Conditional;
-    var hint = definition.Number is 7 or 12 ? IdentifierForms.ActorIdHint : form.Kind switch
+    var hint = definition.Number is 7 or 12 ? (IdentifierForms.ActorIdNumber(field.Text(form.FieldName(form.Inputs[0]))) is null ? IdentifierForms.ActorIdWholeHint : IdentifierForms.ActorIdHint) : form.Kind switch
     {
         FormKind.Link when field.TakesAFile => "A link to the document on your website, or a file you upload here.",
         FormKind.Link => "A link to the document on your website.",

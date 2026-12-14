@@ -329,6 +329,9 @@ public static partial class IdentifierForms
     /// <summary>The hint under #7 and #12 on Sites and operators: the page shows the fixed start as text beside the box.</summary>
     public const string ActorIdHint = "Type the 9-digit DUNS number. The fixed start is added for you.";
 
+    /// <summary>The hint when the page shows the whole value in one box (a value that doesn't split cleanly, or in another form).</summary>
+    public const string ActorIdWholeHint = "The DUNS number in the ISO/IEC 6523 form: iso6523-actorid-upis::0060: and its 9 digits.";
+
     /// <summary>The posted field that says the page showed <see cref="ActorIdPrefix"/> as fixed text beside the number's box (W11).</summary>
     public static string ActorIdPrefixField(string fieldName) => $"{fieldName}.prefix";
 
