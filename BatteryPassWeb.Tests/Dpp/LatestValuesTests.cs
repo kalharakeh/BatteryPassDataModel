@@ -280,6 +280,8 @@ public sealed class LatestValuesTests(MongoFixture mongo)
     {
         Assert.Equal(("Show all 29 readings", 29), (LatestValues.MoreWords(5, 29), LatestValues.NextShown(5, 29))); // really all
         Assert.True(LatestValues.Shown("29") >= 29);
+        Assert.Equal(10_000, LatestValues.Shown(int.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture))); // no overflow (shared review)
+        Assert.Equal(10_000, LatestValues.Shown("10001"));
         Assert.Equal(("Show all 200 readings", 200), (LatestValues.MoreWords(5, 200), LatestValues.NextShown(5, 200)));
         Assert.Equal(("Show 20 more", 25), (LatestValues.MoreWords(5, 201), LatestValues.NextShown(5, 201))); // too many at once
         Assert.Equal(("Show 3 more", 45), (LatestValues.MoreWords(25, 28), LatestValues.NextShown(25, 28)));

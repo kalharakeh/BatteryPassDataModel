@@ -104,6 +104,36 @@ public sealed class BmsExportUploadTests(MongoFixture mongo)
         Assert.Equal("the export has no serial number (metadata.identifiers.deviceIdentifiers.serialNumber)", Assert.Single(Read(anonymous).Entries).Problem);
     }
 
+    /// <summary>The shared review: the guard on the battery system's export, uploaded after a newer reading.</summary>
+    [Fact]
+    public async Task ABatterySystemsExportOlderThanTheSavedReadings_ShouldGoIntoTheHistoryOnly()
+    {
+        var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
+        var tokens = await DppApiWritingTests.TokensAsync(rig);
+        var newer = new DateTime(2026, 10, 28, 9, 0, 0, DateTimeKind.Utc); // the export was measured at 07:40
+        foreach (var property in new[] { "stateOfChargeSoC", "numberOfFullChargingAndDischargingCycles" })
+        {
+            await rig.Context.Database!.GetCollection<BsonDocument>(DppStore.Packs).UpdateOneAsync(
+                Builders<BsonDocument>.Filter.Eq("_id", rig.PackId),
+                Builders<BsonDocument>.Update.Set($"Values.{property}.GeneratedAtUtc", newer));
+        }
+
+        var before = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values;
+        var answer = Assert.IsType<ObjectResult>(await DppApiControllerTests.Controller(rig, tokens["north-write"])
+            .Upload(JsonDocument.Parse(Export(UploadServiceTests.Serial(rig)).ToJsonString()).RootElement.Clone(), false, CancellationToken.None));
+
+        Assert.Equal(StatusCodes.Status200OK, answer.StatusCode);
+        var battery = Assert.Single(DppApiControllerTests.Json(answer).GetProperty("data").GetProperty("batteries").EnumerateArray());
+        var outcomes = battery.GetProperty("values").EnumerateArray().ToDictionary(value => value.GetProperty("key").GetString()!, value => value.GetProperty("outcome").GetString());
+        Assert.Equal(2, outcomes.Count);
+        Assert.All(outcomes, pair => Assert.Equal("history", pair.Value));
+        var after = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values;
+        foreach (var property in outcomes.Keys)
+        {
+            Assert.Equal((before[property].Value!.ToJsonString(), newer), (after[property].Value!.ToJsonString(), after[property].GeneratedAtUtc));
+        }
+    }
+
     [Fact]
     public async Task ABatterySystemsExport_ShouldSaveItsLiveValuesAndModulesThroughTheApi()
     {

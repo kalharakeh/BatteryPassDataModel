@@ -57,7 +57,8 @@ public static class PassportStaticCore
             var value = attribute.Property == AttributeCatalog.TemperatureInformation
                 ? TemperatureInformation.Of(liveValues)
                 : liveValues?.GetValueOrDefault(attribute.Property);
-            if (value is not null)
+            // A charging or discharging count older than the combined count is left out, as the assembler does (shared review, point 1).
+            if (value is not null && (liveValues is null || !PassportAssembler.OlderThanTheCombinedCount(attribute, value, liveValues)))
             {
                 Child(Child(passport, AttributeDefinition.DataRoot), attribute.Section)[attribute.Property] = value.Value.DeepClone();
             }

@@ -498,7 +498,8 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
     /// <summary>
     /// #83 on two lines (decision 123): "Charging cycles" from E23 and "Discharging cycles" from E24, each falling back
     /// on #83's combined count when the battery hasn't sent it (an export or file with only the combined count, or a
-    /// value stored before). Dated by the first count shown that is the battery's own (E23, then E24), else by #83.
+    /// value stored before) or when #83 was measured later (the passport leaves such a count out, see
+    /// <see cref="PassportAssembler.OlderThanTheCombinedCount"/>). Dated by the first count shown that is the battery's own (E23, then E24), else by #83.
     /// Null when the battery has none of the three.
     /// </summary>
     private ShownValue? CycleLines(JsonObject passport, PassportSources sources, bool detail)

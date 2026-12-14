@@ -82,14 +82,14 @@ public sealed class ClusterBatteriesController(ClusterBatteryPages pages, DppRea
                 return NotFound();
             case EditorOutcome.Refused:
                 ViewData[BatteriesController.CardKey] = "live";
-                ViewData[BatteriesController.CardErrorKey] = $"{done} {Words.Count(save.RefusedCount, "value")} not saved; {(save.RefusedCount == 1 ? "it's" : "they're")} marked below.".TrimStart();
+                ViewData[BatteriesController.CardErrorKey] = $"{done} {save.HistoryOnlyWords} {Words.Count(save.RefusedCount, "value")} not saved; {(save.RefusedCount == 1 ? "it's" : "they're")} marked below.".TrimStart();
                 return View(PageView, await WithUploadAsync(await pages.BatteryAsync(sender, packId, new EditorState(post, save), cancellationToken), cancellationToken));
             case EditorOutcome.NothingChanged:
                 CardMessages.Put(TempData, packId, BatteriesController.CardKey, "live");
                 CardMessages.Put(TempData, packId, BatteriesController.CardInfoKey, "Nothing changed.");
                 break;
             default:
-                Card(packId, "live", $"{done} {Dpp.Publication.PublishWords.AfterLiveValues(save.Outcomes)}", null); // round two, A3
+                Card(packId, "live", save.LiveSavedWords(done), null); // round two, A3; older readings named (shared review)
                 break;
         }
 

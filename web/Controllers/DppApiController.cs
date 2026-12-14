@@ -313,6 +313,9 @@ public sealed class DppApiController(ExternalApiRepository tokens, ClusterReposi
         });
     }
 
+    /// <summary>The API's message when every value sent was older than the saved one (decision 132): nothing replaced.</summary>
+    public const string OlderOnly = "Kept in the history only: older than the saved reading; nothing replaced.";
+
     [HttpPost("batteries/{id}/live-values")]
     [EnableRateLimiting(SecurityRateLimitPolicyNames.ExternalApiWrite)]
     public async Task<IActionResult> WriteLiveValues(string id, [FromBody] JsonElement body, [FromQuery] bool preview, CancellationToken cancellationToken)
@@ -359,7 +362,10 @@ public sealed class DppApiController(ExternalApiRepository tokens, ClusterReposi
         var accepted = result.Keys.Any(key => key.Outcome is KeyOutcome.Saved or KeyOutcome.HistoryOnly);
         return Envelope(
             accepted ? StatusCodes.Status200OK : StatusCodes.Status422UnprocessableEntity,
-            !accepted ? "No value was saved; see each key." : preview ? "Preview only: nothing was saved." : "Live values saved.",
+            !accepted ? "No value was saved; see each key."
+                : preview ? "Preview only: nothing was saved."
+                : result.Keys.Any(key => key.Outcome == KeyOutcome.Saved) ? "Live values saved."
+                : OlderOnly, // the shared review's point 2
             new
             {
                 batteryId = target.Identifier,

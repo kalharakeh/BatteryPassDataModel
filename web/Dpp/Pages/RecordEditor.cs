@@ -65,6 +65,24 @@ public sealed record EditorSave(EditorOutcome Outcome, IReadOnlyList<KeyResult> 
 
     public int SavedCount => Keys.Count(key => key.Outcome == KeyOutcome.Saved);
 
+    /// <summary>The readings measured before the saved ones, kept in the history only (decision 132).</summary>
+    public int HistoryOnlyCount => Keys.Count(key => key.Outcome == KeyOutcome.HistoryOnly);
+
+    /// <summary>
+    /// "1 value kept in the history only: older than the saved reading." (the shared review's point 2); empty without one.
+    /// </summary>
+    public string HistoryOnlyWords => HistoryOnlyCount == 0
+        ? string.Empty
+        : $"{Words.Count(HistoryOnlyCount, "value")} kept in the history only: older than the saved reading.";
+
+    /// <summary>
+    /// The live values form's line after a save: what was saved, what went into the history only, then what the passport
+    /// got; when only older readings came, only that, since the passport didn't change.
+    /// </summary>
+    public string LiveSavedWords(string done) => SavedCount == 0 && RemovedCount == 0 && HistoryOnlyCount > 0
+        ? HistoryOnlyWords
+        : string.Join(" ", new[] { done, HistoryOnlyWords, PublishWords.AfterLiveValues(Outcomes) }.Where(part => part.Length > 0));
+
     public int RemovedCount => Keys.Count(key => key.Outcome == KeyOutcome.Removed);
 
     public int RefusedCount => Keys.Count(key => key.Outcome == KeyOutcome.Rejected);

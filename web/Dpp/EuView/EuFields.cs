@@ -552,7 +552,8 @@ public static class EuFields
 
     /// <summary>
     /// Decision 123: each field from its own count (E23, E24); a battery that only has the combined count (#83, G33)
-    /// sends that number in both.
+    /// sends that number in both. A count measured before #83 isn't in the passport (PassportAssembler), so the newer
+    /// combined count is sent then too.
     /// </summary>
     private static JsonNode? Cycles(EuSource s, int own)
     {

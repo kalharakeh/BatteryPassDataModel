@@ -24,7 +24,7 @@ public sealed class CyclesSplitTests
 {
     internal const string Charging = "numberOfChargingCycles";
     internal const string Discharging = "numberOfDischargingCycles";
-    private const string Combined = "numberOfFullChargingAndDischargingCycles";
+    internal const string Combined = "numberOfFullChargingAndDischargingCycles";
 
     [Fact]
     public void TheTwoCounts_ShouldBeLiveValuesOfThePack_LikeNumber83()
@@ -211,4 +211,58 @@ public sealed class CyclesSplitStoreTests(MongoFixture mongo)
         var stored = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values;
         Assert.Equal((431, 429), (stored[CyclesSplitTests.Charging].Value!.GetValue<int>(), stored[CyclesSplitTests.Discharging].Value!.GetValue<int>()));
     }
+    /// <summary>The shared review's point 1: an older E23/E24 doesn't hide a newer #83, on the page or in the EU view.</summary>
+    [Fact]
+    public async Task OlderOwnCounts_ShouldGiveWayToANewerCombinedCount_OnThePageAndInTheEuView()
+    {
+        var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
+        var now = rig.Clock.Now.UtcDateTime;
+        var api = BatteryApiTests.Api(rig);
+        async Task<SaveResult> SendAsync(DateTime measured, params (string Property, int Value)[] values) =>
+            await api.WriteLiveValuesAsync(NorthFeed, (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!, BatteryApiTests.Values([.. values.Select(value => (value.Property, (object?)value.Value))]), measured, preview: false);
+        async Task<(string?, string)[]> LinesAsync() =>
+            Assert.Single((await PassportPagesTests.Pages(rig).DetailAsync(Reader.With("team@example.com", ReaderRole.Team), PassportPagesTests.Identifier(rig)))!
+                .Audiences.SelectMany(section => section.Values), value => value.Attribute.Number == 83).Lines.Select(line => (line.Label, line.Text)).ToArray();
+        async Task<(JsonNode?, JsonNode?)> EuAsync()
+        {
+            var view = EuViewMapper.Map((await SigningTesting.Passports(rig.Store).CurrentAsync(rig.PackId))!.Passport, DppTestSeed.Answers).Combined();
+            return (view["numberOfChargingCycles"], view["numberOfDischargingCycles"]);
+        }
+
+        // Scenario A: the battery's #83 is from T2; a late export measured at T1 brings all three counts.
+        Assert.All((await SendAsync(now.AddHours(-1), (CyclesSplitTests.Combined, 500))).Keys, key => Assert.Equal(KeyOutcome.Saved, key.Outcome));
+        var late = await SendAsync(now.AddHours(-3), (CyclesSplitTests.Charging, 440), (CyclesSplitTests.Discharging, 438), (CyclesSplitTests.Combined, 439));
+        Assert.Equal(KeyOutcome.HistoryOnly, Assert.Single(late.Keys, key => key.Key == CyclesSplitTests.Combined).Outcome);
+        Assert.Equal([("Charging cycles", "500"), ("Discharging cycles", "500")], await LinesAsync()); // not the T1 counts
+        var (charging, discharging) = await EuAsync();
+        Assert.True(JsonNode.DeepEquals(new JsonArray(500), charging), charging?.ToJsonString());
+        Assert.True(JsonNode.DeepEquals(new JsonArray(500), discharging), discharging?.ToJsonString());
+
+        // Scenario B: a sender that sends only #83 is shown each time.
+        await SendAsync(now.AddMinutes(-30), (CyclesSplitTests.Combined, 503));
+        Assert.Equal([("Charging cycles", "503"), ("Discharging cycles", "503")], await LinesAsync());
+
+        // Own counts of the same time as #83 or newer win, as before.
+        await SendAsync(now.AddMinutes(-30), (CyclesSplitTests.Charging, 504), (CyclesSplitTests.Discharging, 502));
+        Assert.Equal([("Charging cycles", "504"), ("Discharging cycles", "502")], await LinesAsync());
+        (charging, discharging) = await EuAsync();
+        Assert.True(JsonNode.DeepEquals(new JsonArray(504), charging), charging?.ToJsonString());
+        Assert.True(JsonNode.DeepEquals(new JsonArray(502), discharging), discharging?.ToJsonString());
+    }
+
+    [Fact]
+    public void TheRule_ShouldLeaveOutOnlyACountOlderThanTheCombinedOne()
+    {
+        var t = new DateTime(2026, 12, 11, 12, 0, 0, DateTimeKind.Utc);
+        AttributeValue At(DateTime time) => new() { Value = JsonValue.Create(1), GeneratedAtUtc = time, Source = "feed" };
+        var pack = new Dictionary<string, AttributeValue>(StringComparer.Ordinal) { [CyclesSplitTests.Combined] = At(t) };
+
+        Assert.True(PassportAssembler.OlderThanTheCombinedCount(AttributeCatalog.FindByProperty(CyclesSplitTests.Charging)!, At(t.AddMinutes(-1)), pack));
+        Assert.True(PassportAssembler.OlderThanTheCombinedCount(AttributeCatalog.FindByProperty(CyclesSplitTests.Discharging)!, At(t.AddMinutes(-1)), pack));
+        Assert.False(PassportAssembler.OlderThanTheCombinedCount(AttributeCatalog.FindByProperty(CyclesSplitTests.Charging)!, At(t), pack)); // equal: its own
+        Assert.False(PassportAssembler.OlderThanTheCombinedCount(AttributeCatalog.FindByProperty(CyclesSplitTests.Charging)!, At(t.AddMinutes(1)), pack));
+        Assert.False(PassportAssembler.OlderThanTheCombinedCount(AttributeCatalog.FindByProperty(CyclesSplitTests.Charging)!, At(t.AddMinutes(-1)), new Dictionary<string, AttributeValue>()));
+        Assert.False(PassportAssembler.OlderThanTheCombinedCount(AttributeCatalog.FindByProperty("stateOfChargeSoC")!, At(t.AddMinutes(-1)), pack)); // only E23, E24
+    }
+
 }

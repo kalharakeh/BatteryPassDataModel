@@ -545,7 +545,7 @@ public sealed class BatteriesController(BatteryPages pages, DocumentService docu
             case EditorOutcome.NeedsConfirmation:
                 return View("Battery", await WithUploadAsync(await pages.BatteryAsync(packId, values: state, cancellationToken: cancellationToken), cancellationToken));
             case EditorOutcome.Refused:
-                var refused = $"{done} {Words.Count(save.RefusedCount, "value")} not saved; {(save.RefusedCount == 1 ? "it's" : "they're")} marked below.{version}".TrimStart();
+                var refused = $"{done} {save.HistoryOnlyWords} {Words.Count(save.RefusedCount, "value")} not saved; {(save.RefusedCount == 1 ? "it's" : "they're")} marked below.{version}".TrimStart();
                 if (liveValues)
                 {
                     ViewData[CardKey] = "live";
@@ -570,7 +570,7 @@ public sealed class BatteriesController(BatteryPages pages, DocumentService docu
             default:
                 if (liveValues)
                 {
-                    Card(packId, "live", $"{done} {PublishWords.AfterLiveValues(save.Outcomes)}", null); // round two, A3
+                    Card(packId, "live", save.LiveSavedWords(done), null); // round two, A3; older readings named (shared review)
                 }
                 else
                 {

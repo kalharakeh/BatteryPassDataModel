@@ -278,4 +278,30 @@ public sealed class BatteriesControllerTests(MongoFixture mongo)
         {
         }
     }
+    /// <summary>The shared review: the guard on the live values form, with a measured time typed by hand.</summary>
+    [Fact]
+    public async Task ALiveReadingTypedOlderThanTheSavedOne_ShouldBeKeptInTheHistoryOnly_AndSaySo()
+    {
+        var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
+        async Task<BatteriesController> TypeAsync(string cycles, string measured)
+        {
+            var stored = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values;
+            var form = BatteryTesting.ShownForm(RecordEditor.LiveAttributes, stored);
+            form[BatteryTesting.Field("numberOfChargingCycles")] = cycles;
+            form[ProductDataController.StampField] = PageTesting.Editor(rig).Stamp(RecordEditor.LiveAttributes, stored, null);
+            form[BatteriesController.MeasuredAtField] = measured;
+            var controller = Controller(rig, [.. form]);
+            Assert.IsType<RedirectResult>(await controller.SaveLiveValues(rig.PackId, CancellationToken.None));
+            return controller;
+        }
+
+        var first = await TypeAsync("1018", "2026-10-28T09:15");
+        var late = await TypeAsync("1010", "2026-10-27T09:15");
+
+        Assert.StartsWith("1 value saved.", (string)first.TempData[BatteriesController.CardStatusKey]!, StringComparison.Ordinal);
+        Assert.Equal("1 value kept in the history only: older than the saved reading.", late.TempData[BatteriesController.CardStatusKey]);
+        var cycles = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values["numberOfChargingCycles"];
+        Assert.Equal((1018, BatteriesController.MeasuredAt("2026-10-28T09:15")), (cycles.Value!.GetValue<int>(), cycles.GeneratedAtUtc));
+    }
+
 }

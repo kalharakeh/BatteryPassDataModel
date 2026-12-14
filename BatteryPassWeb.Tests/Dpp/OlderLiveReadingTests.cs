@@ -101,7 +101,7 @@ public sealed class OlderLiveReadingTests(MongoFixture mongo)
         var preview = await BatteryApiTests.Api(rig).WriteLiveValuesAsync(PublicationTesting.Team, pack, Values("stateOfChargeSoC", 71), now.AddHours(-1), preview: true);
 
         Assert.Equal(KeyOutcome.HistoryOnly, Assert.Single(preview.Keys).Outcome);
-        Assert.Single((await BatteryApiTests.Api(rig).HistoryAsync(Team, rig.PackId, 24)).Where(entry => entry.Attribute.Number == 63));
+        Assert.Single(await BatteryApiTests.Api(rig).HistoryAsync(Team, rig.PackId, 24), entry => entry.Attribute.Number == 63);
     }
 
     [Fact]
@@ -151,12 +151,48 @@ public sealed class OlderLiveReadingTests(MongoFixture mongo)
         Assert.Equal(now.AddHours(-1), DateTime.Parse(key["generatedAt"].AsString, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal));
     }
 
+    /// <summary>Through the API's live values action with a write token (the shared review: not the source text).</summary>
     [Fact]
-    public void TheApi_ShouldCallItHistory_AndAnswer200()
+    public async Task TheApi_ShouldCallItHistory_AndAnswer200()
     {
-        var controller = File.ReadAllText(DppTestFiles.RepoFile("web", "Controllers", "DppApiController.cs"));
+        var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
+        var token = (await DppApiWritingTests.TokensAsync(rig))["north-write"];
+        var now = rig.Clock.GetUtcNow().UtcDateTime;
+        string Body(int soc, DateTime measured) =>
+            $$"""{ "measuredAt": "{{measured.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture)}}", "values": { "stateOfChargeSoC": {{soc}} } }""";
+        async Task<System.Text.Json.JsonElement> PostAsync(string body)
+        {
+            var answer = Assert.IsType<Microsoft.AspNetCore.Mvc.ObjectResult>(await DppApiControllerTests.Controller(rig, token)
+                .WriteLiveValues(UploadServiceTests.Serial(rig), System.Text.Json.JsonDocument.Parse(body).RootElement.Clone(), false, CancellationToken.None));
+            Assert.Equal(200, answer.StatusCode);
+            return DppApiControllerTests.Json(answer);
+        }
 
-        Assert.Contains("KeyOutcome.HistoryOnly => \"history\",", controller, StringComparison.Ordinal);
-        Assert.Contains("var accepted = result.Keys.Any(key => key.Outcome is KeyOutcome.Saved or KeyOutcome.HistoryOnly);", controller, StringComparison.Ordinal);
+        var first = await PostAsync(Body(76, now.AddMinutes(-30)));
+        var late = await PostAsync(Body(71, now.AddHours(-1)));
+
+        Assert.Equal("Live values saved.", first.GetProperty("message").GetString());
+        Assert.Equal(BatteryPassWeb.Controllers.DppApiController.OlderOnly, late.GetProperty("message").GetString());
+        var key = Assert.Single(late.GetProperty("data").GetProperty("values").EnumerateArray().ToArray());
+        Assert.Equal(("stateOfChargeSoC", "history"), (key.GetProperty("key").GetString(), key.GetProperty("outcome").GetString()));
+        Assert.Equal(SavePipeline.OlderThanSaved(now.AddMinutes(-30)), key.GetProperty("message").GetString());
+        Assert.False(late.GetProperty("data").GetProperty("saved").GetBoolean());
+        Assert.Equal(76, Number((await StoredAsync(rig, "stateOfChargeSoC")).Value!));
+    }
+
+    [Fact]
+    public async Task TheUploadsSummary_ShouldNameTheOlderReadings_NotSayZeroValuesSaved()
+    {
+        var rig = await PublicationTesting.PublishedRigAsync(mongo).WithClustersAsync();
+        var now = rig.Clock.GetUtcNow().UtcDateTime;
+        await WriteAsync(rig, "stateOfChargeSoC", 76, now.AddMinutes(-10));
+        string At(DateTime time) => time.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+
+        var older = await UploadServiceTests.Run(rig, PublicationTesting.Team, UploadServiceTests.File(UploadServiceTests.Entry(UploadServiceTests.Serial(rig), """{ "stateOfChargeSoC": 71 }""", At(now.AddHours(-1)))));
+        var mixed = await UploadServiceTests.Run(rig, PublicationTesting.Team, UploadServiceTests.File(UploadServiceTests.Entry(UploadServiceTests.Serial(rig), """{ "stateOfChargeSoC": 70, "numberOfChargingCycles": 1300 }""", At(now.AddMinutes(-20)))));
+
+        Assert.Equal("1 value kept in the history only: older than the saved reading.", UploadPages.SavedWords(older));
+        var words = UploadPages.SavedWords(mixed);
+        Assert.StartsWith("Saved: 1 value. 1 value kept in the history only: older than the saved reading.", words, StringComparison.Ordinal);
     }
 }

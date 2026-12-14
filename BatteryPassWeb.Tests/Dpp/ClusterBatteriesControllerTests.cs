@@ -293,4 +293,25 @@ public sealed class ClusterBatteriesControllerTests(MongoFixture mongo)
         {
         }
     }
+    /// <summary>The shared review: the guard on the cluster admin's live values form, with a measured time typed by hand.</summary>
+    [Fact]
+    public async Task AClusterAdminsOlderReading_ShouldBeKeptInTheHistoryOnly_AndSaySo()
+    {
+        var rig = await RigAsync();
+        async Task<ClusterBatteriesController> TypeAsync(string cycles, string measured)
+        {
+            var form = await LiveFormAsync(rig, "numberOfChargingCycles", cycles);
+            form[BatteriesController.MeasuredAtField] = measured;
+            var controller = Controller(rig, NorthAdmin, "clusterAdmin", form);
+            Assert.IsType<RedirectResult>(await controller.SaveLiveValues(rig.PackId, CancellationToken.None));
+            return controller;
+        }
+
+        await TypeAsync("1021", "2026-10-28T09:15");
+        var late = await TypeAsync("1015", "2026-10-27T09:15");
+
+        Assert.Equal("1 value kept in the history only: older than the saved reading.", late.TempData[BatteriesController.CardStatusKey]);
+        Assert.Equal(1021, (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!.Values["numberOfChargingCycles"].Value!.GetValue<int>());
+    }
+
 }

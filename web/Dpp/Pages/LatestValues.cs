@@ -249,7 +249,7 @@ public static class LatestValues
     /// </summary>
     public static int Shown(string? requested) =>
         int.TryParse(requested, NumberStyles.Integer, CultureInfo.InvariantCulture, out var count) && count > First
-            ? Math.Min(First + (((count - First + Page - 1) / Page) * Page), 10_000)
+            ? Math.Min(First + (((Math.Min(count, 10_000) - First + Page - 1) / Page) * Page), 10_000) // clamped first: no overflow
             : First;
 
     /// <summary>Up to how many readings "Show all N readings" shows at once; with more, the list grows by 20.</summary>

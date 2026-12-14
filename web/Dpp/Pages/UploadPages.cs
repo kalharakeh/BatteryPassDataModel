@@ -295,6 +295,15 @@ public sealed class UploadPages(UploadService uploads, AttributeForms forms, Att
 
         var saved = battery.Values.Count(value => value.Outcome == KeyOutcome.Saved);
         var modules = battery.Modules?.Contains("was set", StringComparison.Ordinal) == true ? $", and {battery.Modules}" : string.Empty;
+        // The shared review's point 2: readings older than the saved ones are named, not counted as "0 values saved".
+        var older = battery.Values.Count(value => value.Outcome == KeyOutcome.HistoryOnly);
+        var history = older == 0 ? string.Empty : $"{Words.Count(older, "value")} kept in the history only: older than the saved reading.";
+        if (saved == 0 && modules.Length == 0 && battery.Status is null && older > 0)
+        {
+            return history;
+        }
+
+        history = history.Length == 0 ? string.Empty : " " + history;
         // Round two, A3: what the published passport got. Live values show at once and need no new version.
         var onlyLive = battery.Values.Where(value => value.Outcome == KeyOutcome.Saved)
             .All(value => AttributeCatalog.FindByProperty(value.Key)?.Change == ChangeRule.Live);
@@ -304,7 +313,7 @@ public sealed class UploadPages(UploadService uploads, AttributeForms forms, Att
             { Outcome: PublishOutcome.NothingChanged } outcome when onlyLive => $" The passport shows them now and keeps version {outcome.Version}.",
             { } outcome => " " + PublishWords.For(outcome),
         };
-        return battery.Status is { } status ? $"Saved. {status}{passport}" : $"Saved: {Words.Count(saved, "value")}{modules}.{passport}";
+        return battery.Status is { } status ? $"Saved. {status}{history}{passport}" : $"Saved: {Words.Count(saved, "value")}{modules}.{history}{passport}";
     }
 
     /// <summary>What "Check before saving" and the upload's report say about one value.</summary>

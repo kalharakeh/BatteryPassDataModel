@@ -58,8 +58,25 @@ public static class PassportAssembler
         {
             StorageLocation.System => SystemValue(attribute.Number, header),
             _ when attribute.Property == AttributeCatalog.TemperatureInformation => TemperatureInformation.Of(sources.Pack.Values)?.Value.DeepClone(),
-            _ => SourceValues.Of(attribute, sources) is { } stored ? Published(attribute, stored.Value) : null,
+            _ => SourceValues.Of(attribute, sources) is { } stored && !OlderThanTheCombinedCount(attribute, stored, sources.Pack.Values)
+                ? Published(attribute, stored.Value)
+                : null,
         };
+
+    /// <summary>
+    /// The shared review's point 1 (decision 123 with 132): a charging or discharging count (E23, E24) measured before the
+    /// battery's combined count (#83) is left out of the passport, so the pages and the EU view fall back on the newer
+    /// combined count, as they do for a battery that never sent its own counts. Equal times: the battery's own count.
+    /// </summary>
+    public static bool OlderThanTheCombinedCount(AttributeDefinition attribute, AttributeValue stored, IReadOnlyDictionary<string, AttributeValue> packValues)
+    {
+        ArgumentNullException.ThrowIfNull(attribute);
+        ArgumentNullException.ThrowIfNull(stored);
+        ArgumentNullException.ThrowIfNull(packValues);
+        return attribute.Property is AttributeCatalog.ChargingCycles or AttributeCatalog.DischargingCycles
+            && packValues.GetValueOrDefault(AttributeCatalog.FullCycles) is { } combined
+            && combined.GeneratedAtUtc > stored.GeneratedAtUtc;
+    }
 
     /// <summary>
     /// A stored value as this passport carries it. #42 and E9 are kept as the EU's addresses and carried as words, as the
