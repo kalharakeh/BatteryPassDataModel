@@ -17,12 +17,12 @@ public sealed record HistogramShape(string Property, string ExportName, string W
 /// <summary>
 /// The two histograms (package HI): the time a battery spent at each temperature and at each state of charge, which the
 /// EU's passport shows from February 2027. The battery system's export carries both as plain lists of numbers; what the
-/// numbers mean is ASSUMED here until the export team confirms (the owner's decision of 7 Dec 2026). Every assumption is
-/// in this one class, so their answer changes this file and its tests only. The app stores the lists as received, so a
+/// numbers mean was ASSUMED here (the owner's decision of 7 Dec 2026) until Scania's specification confirmed the bands
+/// (14 Dec 2026). Every assumption is in this one class, so a later answer changes this file and its tests only. The app stores the lists as received, so a
 /// new band table needs no change to stored data.
 /// <list type="number">
-/// <item>Temperature, 24 bands of 5 °C from −40 °C to +80 °C: band 1 = everything below −35 °C, bands 2–23 = [−35, −30) … [70, 75), band 24 = 75 °C and above. Lower edge inclusive.</item>
-/// <item>State of charge, 20 bands of 5 %: [0, 5) … [90, 95), and band 20 = [95, 100] (100 % falls in the last band).</item>
+/// <item>Temperature, 24 bands: band 1 = everything below −40 °C, bands 2–23 = [−40, −35) … [65, 70), band 24 = 70 °C and above. Lower edge inclusive. Confirmed by the owner from Scania's specification (14 Dec).</item>
+/// <item>State of charge, 20 bands of 5 %: [0, 5) … [90, 95), and band 20 = [95, 100] (100 % falls in the last band). Confirmed by the owner from Scania's specification (14 Dec).</item>
 /// <item>Unit: seconds spent in each band, counted from the battery's first use, never reset. A newer export replaces the older histogram (it's cumulative); an export whose totals are smaller than the stored ones is kept as received but noted in the audit line ("smaller than before: reset?").</item>
 /// <item>Every Core (Core800, Core800s, Core700) sends them from mapping BMS2_ACO 01.32.07 on; a battery without them simply has no histograms (never a publish blocker).</item>
 /// </list>
@@ -49,7 +49,7 @@ public static class Histograms
 
     private const decimal SecondsPerHour = 3600m;
 
-    /// <summary>Assumption 1: 24 bands of 5 °C, the first open below −35 °C and the last open from 75 °C.</summary>
+    /// <summary>Assumption 1, confirmed by the owner from Scania's specification (14 Dec): 24 bands of 5 °C, the first open below −40 °C and the last open from 70 °C.</summary>
     public static HistogramShape Temperature { get; } = new(
         TemperatureProperty,
         "temperatureHistogram",
@@ -57,17 +57,17 @@ public static class Histograms
         "degreeCelsius",
         Enumerable.Range(0, 24).Select(index =>
         {
-            var lower = -40m + (5 * index);
+            var lower = -45m + (5 * index);
             var label = index switch
             {
-                0 => "Below −35 °C",
-                23 => "75 °C and above",
+                0 => "Below −40 °C",
+                23 => "70 °C and above",
                 _ => $"{Degrees(lower)} to {Degrees(lower + 5)} °C",
             };
             return new HistogramBand(index + 1, lower, lower + 5, label);
         }).ToArray());
 
-    /// <summary>Assumption 2: 20 bands of 5 %, the last one holding 100 %.</summary>
+    /// <summary>Assumption 2, confirmed by the owner from Scania's specification (14 Dec): 20 bands of 5 %, the last one holding 100 %.</summary>
     public static HistogramShape StateOfCharge { get; } = new(
         StateOfChargeProperty,
         "stateOfChargeHistogram",

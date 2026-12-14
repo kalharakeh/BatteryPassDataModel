@@ -621,7 +621,7 @@ public static class EuFields
 
     /// <summary>
     /// A histogram in the EU's shape (<c>histogram</c>): the bands' edges in their unit and each band's time in hours, as
-    /// the EU's list of units has no seconds. The edges come from the assumed bands (<see cref="Histograms"/>), the
+    /// the EU's list of units has no seconds. The edges come from the bands (confirmed by Scania's specification, 14 Dec) (<see cref="Histograms"/>), the
     /// open first and last temperature bands with their nominal edges, as the EU wants both edges of every band.
     /// </summary>
     private static JsonObject? Histogram(EuSource s, int number, HistogramShape shape)

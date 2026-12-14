@@ -37,16 +37,16 @@ public sealed class HistogramsTests
     // ---- The assumptions, in one place ----
 
     [Fact]
-    public void TheTemperatureBands_ShouldBeTheAssumedTwentyFourBandsOfFiveDegrees()
+    public void TheTemperatureBands_ShouldBeScaniasTwentyFourBandsOfFiveDegrees()
     {
         var bands = Histograms.Temperature.Bands;
 
         Assert.Equal(24, bands.Count);
-        Assert.Equal((1, -40m, -35m, "Below −35 °C"), (bands[0].Number, bands[0].Lower, bands[0].Upper, bands[0].Label));
-        Assert.Equal((2, -35m, -30m, "−35 to −30 °C"), (bands[1].Number, bands[1].Lower, bands[1].Upper, bands[1].Label));
-        Assert.Equal((-5m, 0m, "−5 to 0 °C"), (bands[7].Lower, bands[7].Upper, bands[7].Label));
-        Assert.Equal((70m, 75m, "70 to 75 °C"), (bands[22].Lower, bands[22].Upper, bands[22].Label));
-        Assert.Equal((24, 75m, 80m, "75 °C and above"), (bands[23].Number, bands[23].Lower, bands[23].Upper, bands[23].Label));
+        Assert.Equal((1, -45m, -40m, "Below −40 °C"), (bands[0].Number, bands[0].Lower, bands[0].Upper, bands[0].Label));
+        Assert.Equal((2, -40m, -35m, "−40 to −35 °C"), (bands[1].Number, bands[1].Lower, bands[1].Upper, bands[1].Label));
+        Assert.Equal((-5m, 0m, "−5 to 0 °C"), (bands[8].Lower, bands[8].Upper, bands[8].Label));
+        Assert.Equal((65m, 70m, "65 to 70 °C"), (bands[22].Lower, bands[22].Upper, bands[22].Label));
+        Assert.Equal((24, 70m, 75m, "70 °C and above"), (bands[23].Number, bands[23].Lower, bands[23].Upper, bands[23].Label));
         Assert.All(bands, band => Assert.Equal(5m, band.Upper - band.Lower));
     }
 
@@ -181,8 +181,8 @@ public sealed class HistogramsTests
         Assert.Equal((Units + "degreeCelsius", Units + "hour"), (temperature["binRangeUnit"]!.GetValue<string>(), temperature["binValueUnit"]!.GetValue<string>()));
         var bins = temperature["bin"]!.AsArray();
         Assert.Equal(24, bins.Count);
-        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"lowerBound":-40,"upperBound":-35,"binValue":1}"""), bins[0]), bins[0]!.ToJsonString());
-        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"lowerBound":75,"upperBound":80,"binValue":24}"""), bins[23]), bins[23]!.ToJsonString());
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"lowerBound":-45,"upperBound":-40,"binValue":1}"""), bins[0]), bins[0]!.ToJsonString());
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"lowerBound":70,"upperBound":75,"binValue":24}"""), bins[23]), bins[23]!.ToJsonString());
 
         var charge = Assert.Single(document.Res3["stateOfChargeHistogram"]!.AsArray())!.AsObject();
         Assert.Equal(["binRangeUnit", "binValueUnit", "bin"], charge.Select(pair => pair.Key)); // the EU's state of charge takes no characteristic
@@ -252,8 +252,8 @@ public sealed class HistogramsTests
         Assert.Equal(["E21 Time at each temperature", "E22 Time at each state of charge"], bars.Select(chart => chart.Title));
         var temperature = bars[0];
         Assert.Equal(24, temperature.Bars.Count);
-        Assert.Equal(("Below −35 °C", "1.0 h"), (temperature.Bars[0].Label, temperature.Bars[0].Hours));
-        Assert.Equal(("75 °C and above", "24.0 h", 100m), (temperature.Bars[23].Label, temperature.Bars[23].Hours, temperature.Bars[23].Width));
+        Assert.Equal(("Below −40 °C", "1.0 h"), (temperature.Bars[0].Label, temperature.Bars[0].Hours));
+        Assert.Equal(("70 °C and above", "24.0 h", 100m), (temperature.Bars[23].Label, temperature.Bars[23].Hours, temperature.Bars[23].Width));
         Assert.Equal(50m, temperature.Bars[11].Width); // 12 h of the longest band's 24 h
         Assert.Equal("300.0 h in all", temperature.Total);
         Assert.Equal($"Measured {ValueWords.Time(Measured)} · {PassportPages.SourceWord("upload")}", temperature.Note);

@@ -303,7 +303,7 @@ public sealed class LatestValuesTests(MongoFixture mongo)
     [Fact]
     public void ATemperatureHistogram_ShouldLeaveOutItsEmptyEnds_AndNameThem()
     {
-        // 24 bands of 5 °C from below −35: time only from 5 to 50 °C (bands 10 to 18), one empty band inside.
+        // 24 bands of 5 °C from below −40: time only from 0 to 45 °C (bands 10 to 18), one empty band inside.
         var hours = new decimal[24];
         hours[9] = 99.2m; hours[13] = 1240.5m; hours[15] = 600; hours[17] = 99.2m;
 
@@ -312,14 +312,14 @@ public sealed class LatestValuesTests(MongoFixture mongo)
         Assert.Equal("Time at each temperature", card.Title);
         Assert.Equal(9, card.Shown.Count); // the empty band inside stays
         Assert.Equal(24, card.All.Count);
-        Assert.Equal(("5 to 10 °C", "5–10"), (card.Shown[0].Label, card.Shown[0].Short));
-        Assert.Equal("No time below 5 °C or at 50 °C and above.", card.Empty);
-        Assert.Equal("2,038.9 h in all · most time at 25 to 30 °C (1,240.5 h)", card.Summary);
+        Assert.Equal(("0 to 5 °C", "0–5"), (card.Shown[0].Label, card.Shown[0].Short));
+        Assert.Equal("No time below 0 °C or at 45 °C and above.", card.Empty);
+        Assert.Equal("2,038.9 h in all · most time at 20 to 25 °C (1,240.5 h)", card.Summary);
         Assert.Equal([100m], card.Shown.Where(column => column.Most).Select(column => column.Height));
-        Assert.Equal(0, card.Shown[5].Height); // 30 to 35 °C: no time
+        Assert.Equal(0, card.Shown[5].Height); // 25 to 30 °C: no time
         Assert.Equal(1, card.LabelEvery);
         Assert.Equal(3, card.AllLabelEvery);
-        Assert.Equal(("< −35", "≥ 75"), (card.All[0].Short, card.All[^1].Short));
+        Assert.Equal(("< −40", "≥ 70"), (card.All[0].Short, card.All[^1].Short));
     }
 
     [Fact]
