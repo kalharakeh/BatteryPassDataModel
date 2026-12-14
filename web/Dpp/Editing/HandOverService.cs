@@ -13,6 +13,10 @@ public sealed record WaitingHandOver(HandOver HandOver, string SerialNumber, str
 {
     /// <summary>Why "Accept" is unavailable (finding R20): a cluster's written authorisation is missing; null when it can be accepted.</summary>
     public string? CannotAccept { get; init; }
+
+    /// <summary>Who asked, in words (W2, P7): "the demo data", or the name of the person's account; null when the account
+    /// has no name of its own or is gone, so the card names only the sending customer. Never the stored sender itself.</summary>
+    public string? AskedByName { get; init; }
 }
 
 /// <summary>
@@ -274,10 +278,28 @@ public sealed class HandOverService(DppStore store, ClusterRepository clusters, 
                 CannotAccept = await demo.WriteProblemAsync(sender, handOver.ToClusterId, cancellationToken) is not null ? WrittenAuthorisation.Missing
                     : await demo.WriteProblemAsync(sender, handOver.FromClusterId, cancellationToken) is not null ? WrittenAuthorisation.GiverMissing
                     : null,
+                AskedByName = await AskedByNameAsync(handOver.AskedBy, cancellationToken),
             });
         }
 
         return waiting;
+    }
+
+    /// <summary>"the demo data" for the demo seeder; the name of the asking person's account when it has one of its own.</summary>
+    private async Task<string?> AskedByNameAsync(string askedBy, CancellationToken cancellationToken)
+    {
+        if (askedBy == Demo.DemoDataService.SeedActor)
+        {
+            return "the demo data";
+        }
+
+        if (string.IsNullOrWhiteSpace(askedBy) || await clusters.GetUserByEmailAsync(askedBy, cancellationToken) is not { } user)
+        {
+            return null;
+        }
+
+        var name = BsonHelpers.GetString(user, "name").Trim();
+        return name.Length == 0 || string.Equals(name, askedBy.Trim(), StringComparison.OrdinalIgnoreCase) ? null : name;
     }
 
     private Task LogAsync(string eventType, ChangeSender sender, HandOver handOver, string message, CancellationToken cancellationToken, bool? accepted = null)

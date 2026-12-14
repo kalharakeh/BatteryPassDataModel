@@ -20,7 +20,7 @@
             <div class="bp-handover-row">
                 <div>
                     <strong>@waiting.SerialNumber</strong>@(waiting.ModelName.Length > 0 ? $" · {waiting.ModelName}" : null)
-                    <small class="d-block text-secondary">From @waiting.FromName, asked @ValueWords.Time(waiting.HandOver.AskedAtUtc) by @waiting.HandOver.AskedBy</small>
+                    <small class="d-block text-secondary">From @waiting.FromName, asked @ValueWords.Time(waiting.HandOver.AskedAtUtc)@(waiting.AskedByName is { } askedBy ? $" by {askedBy}" : null)</small>
                 </div>
                 <form method="post" action="/registry/handovers/@Uri.EscapeDataString(waiting.HandOver.Id)">
                     @Html.AntiForgeryToken()
