@@ -43,9 +43,10 @@
                             <label><span>Why is the waste undone? (kept in the history and the audit log)</span><input type="text" name="undoReason" maxlength="@StatusChangeService.MaxDescription" placeholder="e.g. Set on the wrong battery" /></label>
                         </div>
                     }
-                    @* U09: the values fold away, as most status changes keep them; open when one is missing or refused, so a needed
-                       field is never hidden, and the script opens it for "Correct the values" and on a refused send. *@
-                    <details class="bp-status-values" data-status-values open="@(Model.Restated.Sections.SelectMany(section => section.Fields).Any(field => field.IsMissing || field.Refusal is not null))">
+                    @* U09: the values fold away, as most status changes keep them. The fold is sent open and the script folds it, so
+                       without the script nothing is hidden; it stays open when a value is missing or refused, so a needed field
+                       is never hidden, and the script opens it for "Correct the values" and on a refused send (E2 review, 6). *@
+                    <details class="bp-status-values" data-status-values open data-status-keep-open="@(Model.Restated.Sections.SelectMany(section => section.Fields).Any(field => field.IsMissing || field.Refusal is not null) ? "true" : "false")">
                     <summary>Change the values</summary>
                     <div class="bp-attr-list">
                         @foreach (var field in Model.Restated.Sections.SelectMany(section => section.Fields))

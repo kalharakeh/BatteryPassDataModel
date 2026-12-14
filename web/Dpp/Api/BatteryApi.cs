@@ -46,7 +46,7 @@ public sealed record LiveHistoryEntry(AttributeDefinition Attribute, JsonNode Va
         Attribute.Property == AttributeCatalog.TemperatureInformation && BatteryPassWeb.Dpp.Assembly.TemperatureInformation.IsOldReading(Value);
 
     /// <summary>The value's name as the history shows it: "Old temperature reading" for such a reading.</summary>
-    public string Name => IsOldTemperatureReading ? BatteryPassWeb.Dpp.Assembly.TemperatureInformation.OldReadingLabel : Attribute.Name;
+    public string Name => IsOldTemperatureReading ? BatteryPassWeb.Dpp.Assembly.TemperatureInformation.OldReadingLabel : BatteryPassWeb.Dpp.Catalog.AttributeCatalog.ApiName(Attribute);
 
     /// <summary>The value's unit as the history shows it: °C for an old temperature reading (#87's own unit is minutes now).</summary>
     public string? Unit => IsOldTemperatureReading ? "°C" : Attribute.Unit;

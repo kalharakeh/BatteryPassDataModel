@@ -342,7 +342,10 @@
     // Every value has the ⓘ now: it carries the regulation's reference even when the value has no source line.
     private static string? OriginFlag(ShownValue value) => string.Empty;
 
-    private static string? OriginTab(ShownValue value) => "0";
+    // A tab stop only where the value has a source line to show, as before; a value with a link has its link as its
+    // stop (the ⓘ shows while the link has focus), so it gets no second one (E2 review, 5).
+    private static string? OriginTab(ShownValue value) =>
+        value.Origin is null || value.Lines.Any(line => line.Href is not null) ? null : "0";
 
     private void OriginNote(ShownValue value)
     {
@@ -356,7 +359,7 @@
             <span class="bp-origin-detail">@if (origin is not null)
                 {
                     <span class="bp-origin-line">@OriginWords(origin)</span>
-                }<span class="bp-origin-reference">@BatteryPassWeb.Dpp.Catalog.AttributeCatalog.FileReference(value.Attribute)</span></span>
+                }<span class="bp-origin-reference">@BatteryPassWeb.Dpp.Catalog.AttributeCatalog.Reference(value.Attribute)</span></span>
         </span>
     }
 

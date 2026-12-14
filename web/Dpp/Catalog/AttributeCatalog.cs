@@ -237,10 +237,10 @@ public static class AttributeCatalog
         [19] = "Only when the battery has a commercial warranty.",
         [24] = "Not needed when the battery's lead and cadmium are below the thresholds for the symbols.",
         // Decision 140: the Commission's guidance V4 defers the recycled content shares (#49 to #52) past February 2027.
-        [49] = RecycledContentLater,
-        [50] = RecycledContentLater,
-        [51] = RecycledContentLater,
-        [52] = RecycledContentLater,
+        [49] = "Not needed when the battery contains no nickel. " + RecycledContentLater,
+        [50] = "Not needed when the battery contains no cobalt. " + RecycledContentLater,
+        [51] = "Not needed when the battery contains no lithium. " + RecycledContentLater,
+        [52] = "Not needed when the battery contains no lead. " + RecycledContentLater,
         [71] = "Not needed for non-cycle applications.",
         [72] = "Not needed for non-cycle applications.",
         [74] = "Not needed for non-cycle applications.",
@@ -258,10 +258,11 @@ public static class AttributeCatalog
     public static IReadOnlySet<int> RecycledContentShares { get; } = new HashSet<int> { 49, 50, 51, 52 };
 
     /// <summary>
-    /// The V3 file's own name where the page name differs from it: the Commission's wording (decision 140) and #70's
-    /// "Power limit". Every other file attribute carries the file's name as it is.
+    /// The names the external API's <c>name</c> field has always given (an integration contract): the V3 file's own
+    /// names, kept where decision 140 gave the pages the Commission's wording. Every other attribute's API name is its
+    /// page name, as before.
     /// </summary>
-    public static IReadOnlyDictionary<int, string> FileNames { get; } = new Dictionary<int, string>
+    public static IReadOnlyDictionary<int, string> ApiNames { get; } = new Dictionary<int, string>
     {
         [14] = "Economic operator information",
         [19] = "Warranty period of the battery",
@@ -269,22 +270,25 @@ public static class AttributeCatalog
         [43] = "Materials used in cathode, anode and electrolyte",
         [44] = "Hazardous substances and their impact",
         [45] = "Dismantling information: Manuals for the removal and the disassembly of the battery pack",
-        [70] = "Maximum permitted battery power",
         [79] = "Internal resistance increase of pack (cell and module recommended)",
         [85] = "C-rate of relevant cycle-life test",
         [88] = "Temperature range idle state, lower boundary",
         [89] = "Temperature range idle state, upper boundary",
         [92] = "Information on accidents",
+        [1005] = "Manufacturing city",
+        [1010] = "Test of the idle temperature range",
     };
 
-    /// <summary>
-    /// The regulation's reference behind a passport value's ⓘ (G1, decision 138a): "#79 · " and the V3 file's name, or
-    /// the code alone ("E22") for a value added beyond the file. The passport pages' labels carry the plain name.
-    /// </summary>
-    public static string FileReference(AttributeDefinition attribute) =>
-        attribute.IsExtension ? attribute.Label : $"{attribute.Label} · {FileNames.GetValueOrDefault(attribute.Number, attribute.Name)}";
+    /// <summary>The attribute's name in the external API's <c>name</c> field: unchanged by decision 140.</summary>
+    public static string ApiName(AttributeDefinition attribute) => ApiNames.GetValueOrDefault(attribute.Number, attribute.Name);
 
-    /// <summary>The line under each recycled content share in the editors (decision 140).</summary>
+    /// <summary>
+    /// The regulation's reference behind a passport value's ⓘ (G1, decision 138a): "#21 · Battery weight", the number
+    /// and the page's own name (decision 140), or "E22 · " and the name for a value added beyond the file.
+    /// </summary>
+    public static string Reference(AttributeDefinition attribute) => $"{attribute.Label} · {attribute.Name}";
+
+    /// <summary>The date note under each recycled content share in the editors (decision 140), after its condition.</summary>
     public const string RecycledContentLater = "Not needed from February 2027; required later, as Article 8 sets out.";
 
     /// <summary>The condition of a conditional attribute of the file, or of an EU value; null for the others.</summary>

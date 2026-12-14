@@ -15,7 +15,8 @@ public sealed class StatusValuesFoldTests
     {
         var dialog = Read("Views", "Batteries", "_StatusDialog.cshtml");
 
-        Assert.Contains("<details class=\"bp-status-values\" data-status-values open=\"@(Model.Restated.Sections.SelectMany(section => section.Fields).Any(field => field.IsMissing || field.Refusal is not null))\">", dialog, StringComparison.Ordinal);
+        // Sent open, so without the script nothing is hidden; a missing or refused value keeps it open (E2 review, 6).
+        Assert.Contains("<details class=\"bp-status-values\" data-status-values open data-status-keep-open=\"@(Model.Restated.Sections.SelectMany(section => section.Fields).Any(field => field.IsMissing || field.Refusal is not null) ? \"true\" : \"false\")\">", dialog, StringComparison.Ordinal);
         Assert.Contains("<summary>Change the values</summary>", dialog, StringComparison.Ordinal);
         Assert.Contains("The battery's values stay as they are unless you change them.", dialog, StringComparison.Ordinal);
         Assert.True(dialog.IndexOf("data-status-values", StringComparison.Ordinal) < dialog.IndexOf("_EditorField.cshtml", StringComparison.Ordinal));
@@ -29,6 +30,7 @@ public sealed class StatusValuesFoldTests
 
         Assert.Contains("if (values && corrected && step === 2)", script, StringComparison.Ordinal);
         Assert.Contains("addEventListener('invalid'", script, StringComparison.Ordinal);
+        Assert.Contains("if (fold && fold.dataset.statusKeepOpen !== 'true') {\n            fold.open = false;", script, StringComparison.Ordinal);
         Assert.Contains("closest('[data-status-values]')?.setAttribute('open', '')", script, StringComparison.Ordinal);
     }
 }

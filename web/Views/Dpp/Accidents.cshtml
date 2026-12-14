@@ -4,7 +4,7 @@
 @inject IIdentifierScheme Identifiers
 @model AccidentsPage
 @{
-    ViewData["Title"] = $"Accident information · {Model.SerialNumber}";
+    ViewData["Title"] = $"Accident reports · {Model.SerialNumber}";
     var english = CultureInfo.GetCultureInfo("en-GB");
     string Day(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(utc, TimeZoneInfo.Local).ToString("d MMM yyyy", english);
     static string Size(long bytes) => bytes < 1024
@@ -13,7 +13,7 @@
 }
 <main class="bp-page">
     <section class="bp-card bp-report-wide-section">
-        <span class="bp-summary-title">Accident information</span>
+        <span class="bp-summary-title">Accident reports</span>
         <h1 class="h3 mt-2 mb-2" title="Battery serial number">@Model.SerialNumber</h1>
         <dl class="bp-field-grid mb-0">
             <div><dt>Battery ID</dt><dd>@await Html.PartialAsync("_IdValue", Model.Identifier)</dd></div>

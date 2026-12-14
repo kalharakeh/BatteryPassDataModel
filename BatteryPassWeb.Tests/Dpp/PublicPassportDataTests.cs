@@ -116,7 +116,10 @@ public sealed class PublicPassportDataTests(MongoFixture mongo)
 
         var data = await DataAsync(Controller(rig).SummaryJson(id, CancellationToken.None));
 
-        // #5 and #6 show in the header card ("Passport ID", "Battery ID"), not again in a tab (U21).
+        // #5 and #6 show in the header card ("Passport ID", "Battery ID"), not again in a tab (U21): the data must hold
+        // exactly what the header shows.
+        Assert.Equal(page.Version.DigitalProductPassportId, Find(data, AttributeCatalog.ByNumber(5))!.GetValue<string>());
+        Assert.Equal(page.Identifier, Find(data, AttributeCatalog.ByNumber(6))!.GetValue<string>());
         var shown = page.Sections.SelectMany(section => section.Values).Select(value => value.Attribute)
             .Concat([AttributeCatalog.ByNumber(5), AttributeCatalog.ByNumber(6)]).ToArray();
         Assert.NotEmpty(shown);

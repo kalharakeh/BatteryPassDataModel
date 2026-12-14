@@ -3,6 +3,11 @@
 (() => {
     document.querySelectorAll('[data-status-dialog]').forEach((dialog) => {
         dialog.classList.add('is-stepped');
+        // U09: the values come open, so without this script nothing is hidden; fold them unless one is missing or refused.
+        const fold = dialog.querySelector('[data-status-values]');
+        if (fold && fold.dataset.statusKeepOpen !== 'true') {
+            fold.open = false;
+        }
         const chosen = () => dialog.querySelector('input[name="what"]:checked');
         const show = (step) => {
             dialog.classList.toggle('is-step-2', step === 2);

@@ -214,7 +214,7 @@ public sealed class DppApiController(ExternalApiRepository tokens, ClusterReposi
                 request = value.Request,
                 attribute = value.Attribute?.Label,
                 key = value.Attribute?.Property,
-                name = value.Attribute?.Name,
+                name = value.Attribute is null ? null : AttributeCatalog.ApiName(value.Attribute), // unchanged by decision 140
                 unit = value.Attribute?.Unit,
                 exists = value.Value is not null,
                 value = value.Value,
@@ -254,7 +254,7 @@ public sealed class DppApiController(ExternalApiRepository tokens, ClusterReposi
             {
                 attribute = attribute.Label,
                 key = attribute.Property,
-                name = attribute.Name,
+                name = AttributeCatalog.ApiName(attribute), // unchanged by decision 140
                 section = attribute.Section,
                 path = attribute.Path,
                 unit = attribute.Unit,

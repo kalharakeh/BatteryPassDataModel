@@ -79,7 +79,7 @@ public sealed class ReviewFixesTests
         var region = BatteryPassWeb.Dpp.Catalog.AttributeCatalog.FindByProperty(BatteryPassWeb.Dpp.Catalog.AttributeCatalog.ManufacturingRegion)!;
         Assert.Equal("Optional: the EU takes a region beside the city.", BatteryPassWeb.Dpp.Catalog.AttributeCatalog.ConditionOf(region));
         Assert.All(BatteryPassWeb.Dpp.Catalog.AttributeCatalog.All.Except(conditional).Except([region]), a => Assert.Null(BatteryPassWeb.Dpp.Catalog.AttributeCatalog.ConditionOf(a)));
-        Assert.Equal("Not needed from February 2027; required later, as Article 8 sets out.", BatteryPassWeb.Dpp.Catalog.AttributeCatalog.ConditionOf(BatteryPassWeb.Dpp.Catalog.AttributeCatalog.ByNumber(49)));
+        Assert.Equal("Not needed when the battery contains no nickel. Not needed from February 2027; required later, as Article 8 sets out.", BatteryPassWeb.Dpp.Catalog.AttributeCatalog.ConditionOf(BatteryPassWeb.Dpp.Catalog.AttributeCatalog.ByNumber(49)));
         // R01: the field's line says whether this model needs it; values no question decides keep the file's condition.
         Assert.Contains("field.NeedLine", Read("web", "Views", "ProductData", "_EditorField.cshtml"));
     }

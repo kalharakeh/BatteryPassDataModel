@@ -17,18 +17,20 @@ public sealed class DateNotesTests
     private const string Later = "Not needed from February 2027; required later, as Article 8 sets out.";
 
     [Theory]
-    [InlineData(49)]
-    [InlineData(50)]
-    [InlineData(51)]
-    [InlineData(52)]
-    public void RecycledContent_ShouldSayItIsNeededLater_InItsMarkerAndItsLine(int number)
+    [InlineData(49, "nickel")]
+    [InlineData(50, "cobalt")]
+    [InlineData(51, "lithium")]
+    [InlineData(52, "lead")]
+    public void RecycledContent_ShouldSayItIsNeededLater_InItsMarkerAndItsLine_BesideItsCondition(int number, string metal)
     {
+        // The file's condition stays beside the date note (E2 review, 8).
+        var line = $"Not needed when the battery contains no {metal}. {Later}";
         var attribute = AttributeCatalog.ByNumber(number);
         var field = new EditorField(AttributeFormsTests.Forms.For(attribute), new Dictionary<string, string>(), 0, null, null, false) { Answers = DppTestSeed.Answers };
 
         Assert.Equal("Not needed from Feb 2027", field.Marker);
-        Assert.Equal(Later, field.NeedLine);
-        Assert.Equal(Later, AttributeCatalog.ConditionOf(attribute));
+        Assert.Equal(line, field.NeedLine);
+        Assert.Equal(line, AttributeCatalog.ConditionOf(attribute));
         Assert.Equal(Need.Optional, PassportNeeds.NeedOf(attribute, DppTestSeed.Answers));
         Assert.False(field.IsMissing);
     }
