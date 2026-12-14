@@ -61,7 +61,8 @@ public static class App
             await output.WriteLineAsync($"  {duplicate.Address}: {duplicate.AsStored.Count} accounts ({string.Join(", ", duplicate.AsStored)})");
         }
 
-        await output.WriteLineAsync("Each account still signs in after the update, but the app warns at start and doesn't make addresses unique until each address has one account: delete the extra account on the Users page, or its owner changes its address on the Account page.");
+        await output.WriteLineAsync("The app warns at start and doesn't make addresses unique while an address has two accounts.");
+        await output.WriteLineAsync($"{ClusterRepository.DuplicateEmailsAdvice}.");
         return Found;
     }
 }

@@ -129,6 +129,43 @@ public sealed class UniqueEmailTests(MongoFixture mongo)
     }
 
     [Fact]
+    public async Task TheStart_ShouldGoOn_WhenTheDatabaseRefusesTheIndex_WithItsOwnWarning()
+    {
+        // CL review: an index of the same name made otherwise makes the database refuse ours; the app starts all the same.
+        using var rig = await AccountRig.StartAsync(mongo);
+        await rig.Database.GetCollection<BsonDocument>("users").Indexes.CreateOneAsync(new CreateIndexModel<BsonDocument>(
+            Builders<BsonDocument>.IndexKeys.Ascending("name"),
+            new CreateIndexOptions { Name = ClusterRepository.UniqueEmailIndex }));
+        var logger = new ListLogger();
+        var clusters = new ClusterRepository(rig.Services.GetRequiredService<MongoContext>(), logger);
+
+        await new ExternalApiInitializer(rig.Services.GetRequiredService<ExternalApiRepository>(), clusters).InitializeAsync();
+
+        var warning = Assert.Single(logger.Lines);
+        Assert.Equal(LogLevel.Warning, warning.Level);
+        Assert.Contains(ClusterRepository.UniqueIndexRefusedWarning, warning.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain(ClusterRepository.DuplicateEmailsWarning, warning.Text, StringComparison.Ordinal);
+        Assert.Equal("name", (await EmailIndexAsync(rig))!["key"].AsBsonDocument.Names.Single()); // ours was not made
+        Assert.True(await rig.SignsInAsync(AccountRig.NorthUser, AccountRig.Password));
+    }
+
+    [Fact]
+    public async Task TheWarningAndTheTool_ShouldNeverSendSomeoneToTheUsersPageToDeleteATwin()
+    {
+        // CL review: the Users page deletes and moves by address, ignoring capitals, so it would take the kept account's access too.
+        using var rig = await AccountRig.StartAsync(mongo);
+        await TwinAsync(rig, "North.User@Example.test");
+        var logger = new ListLogger();
+
+        await new ClusterRepository(rig.Services.GetRequiredService<MongoContext>(), logger).EnsureUniqueEmailsAsync();
+
+        var text = Assert.Single(logger.Lines).Text;
+        Assert.Contains("Don't delete either account on the Users page", text, StringComparison.Ordinal);
+        Assert.Contains("by account id", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("delete the extra", text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task FindDuplicateEmails_ShouldListEachSharedAddressWithHowItIsStored()
     {
         using var rig = await AccountRig.StartAsync(mongo);

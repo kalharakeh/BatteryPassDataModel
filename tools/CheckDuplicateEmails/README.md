@@ -14,5 +14,7 @@ From the repository root in PowerShell:
 
 It asks for the app's MongoDB connection string and keeps it only in that window. The answer is either
 "No two accounts share an e-mail address" or one line per shared address with each account's address as stored.
-Leave one account per address (delete the extra account on the Users page, or its owner changes its address on the
-Account page), run the check again, and restart the app: the index is made at the next start.
+Don't delete either account on the Users page and don't change either address: both steps work by address, ignoring
+capitals, so deleting one account also removes the other's memberships and guest access, and changing an address moves
+them. Tell the manager, who will give a backed-up step that works by account id (`_id`). Once each address has one
+account, run the check again and restart the app: the index is made at the next start.

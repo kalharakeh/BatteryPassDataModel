@@ -112,6 +112,12 @@ public sealed class ClusterRepository
     /// <summary>The start of the warning when two or more accounts share an address; the addresses follow.</summary>
     public const string DuplicateEmailsWarning = "Two or more accounts share an e-mail address, so the app can't make addresses unique yet";
 
+    /// <summary>What to do about a shared address, in the warning and in tools/CheckDuplicateEmails (CL review): never the Users page.</summary>
+    public const string DuplicateEmailsAdvice = "Each account still signs in as before. Don't delete either account on the Users page and don't change either address: both steps work by address, so they would also remove or move the other account's access. Tell the manager, who will give a backed-up step that works by account id";
+
+    /// <summary>The start's warning when the database refuses the index for another reason than shared addresses.</summary>
+    public const string UniqueIndexRefusedWarning = "The database refused the unique index on account addresses, so addresses aren't unique yet";
+
     /// <summary>An address that two or more accounts share, in the app's form, with each account's address as stored.</summary>
     public sealed record DuplicateEmail(string Address, IReadOnlyList<string> AsStored);
 
@@ -132,9 +138,10 @@ public sealed class ClusterRepository
         if (await FindDuplicateEmailsAsync(database, cancellationToken) is { Count: > 0 } duplicates)
         {
             _logger?.LogWarning(
-                "{Warning}: {Addresses}. Each account still signs in as before. Leave one account per address (delete the extra one, or its owner changes its address), then restart the app; tools/CheckDuplicateEmails lists them.",
+                "{Warning}: {Addresses}. {Advice}. tools/CheckDuplicateEmails lists them.",
                 DuplicateEmailsWarning,
-                string.Join(", ", duplicates.Select(duplicate => $"{duplicate.Address} ({duplicate.AsStored.Count} accounts)")));
+                string.Join(", ", duplicates.Select(duplicate => $"{duplicate.Address} ({duplicate.AsStored.Count} accounts)")),
+                DuplicateEmailsAdvice);
             return false;
         }
 
@@ -156,7 +163,7 @@ public sealed class ClusterRepository
         catch (MongoCommandException exception)
         {
             // An account made between the look and the index, or an index of the same name made otherwise: the app starts all the same.
-            _logger?.LogWarning("{Warning}: the database refused the index ({Reason}). tools/CheckDuplicateEmails lists any shared address.", DuplicateEmailsWarning, exception.CodeName);
+            _logger?.LogWarning("{Warning} ({Reason}). The app goes on and each account still signs in; tell the manager. tools/CheckDuplicateEmails lists any shared address.", UniqueIndexRefusedWarning, exception.CodeName);
             return false;
         }
     }

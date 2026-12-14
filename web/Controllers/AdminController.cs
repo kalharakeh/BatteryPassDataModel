@@ -637,7 +637,12 @@ public class AdminController : Controller
         }
 
         var passwordHash = string.IsNullOrWhiteSpace(password) ? string.Empty : BCryptNet.HashPassword(password);
-        await _clusterRepository.UpsertUserAsync(email, displayName, roles.ToList(), passwordHash, cancellationToken);
+        if (!await _clusterRepository.UpsertUserAsync(email, displayName, roles.ToList(), passwordHash, cancellationToken))
+        {
+            // The unique index refused a second account for this address in other capitals (decision 138): nothing was made.
+            TempData["ErrorMessage"] = AlreadyHasAnAccount;
+            return Redirect(back);
+        }
 
         var clusterId = Text(Request.Form, "clusterId");
         if (!string.IsNullOrWhiteSpace(clusterId))
