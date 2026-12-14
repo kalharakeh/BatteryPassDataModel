@@ -26,7 +26,7 @@
       ],
       "dismantlingInformation": { "contentType": "application/pdf", "url": "https://passport.example.com/dpp/documents/doc-dismantling", "language": "en-GB", "resourceTitle": "Dismantling manual" },
       "partNumbersForComponents": { "contentType": "application/pdf", "url": "https://passport.example.com/dpp/documents/doc-part-numbers", "language": "en-GB", "resourceTitle": "Part numbers for components" },
-      "informationOnSourcesOfSpareParts": { "contentType": "application/pdf", "url": "https://passport.example.com/dpp/documents/doc-spare-parts", "language": "en-GB", "resourceTitle": "Sources of spare parts" },
+      "informationOnSourcesOfSpareParts": { "contentType": "application/pdf", "url": "https://passport.example.com/dpp/documents/doc-part-numbers", "language": "en-GB", "resourceTitle": "Part numbers for components" },
       "safetyMeasures": { "contentType": "application/pdf", "url": "https://passport.example.com/dpp/documents/doc-safety-measures", "language": "en-GB", "resourceTitle": "Safety measures" },
       "informationOnTheRoleOfEndUsersInContributingToWastePrevention": { "contentType": "text/html", "url": "https://www.batteries.scania.test/battery/waste-prevention", "language": "en-GB", "resourceTitle": "Your role in waste prevention" },
       "informationOnTheRoleOfEndUsersInContributingToTheSeparateCollectionOfWasteBatteries": { "contentType": "text/html", "url": "https://www.batteries.scania.test/battery/separate-collection", "language": "en-GB", "resourceTitle": "Your role in separate collection" },

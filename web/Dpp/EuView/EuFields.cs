@@ -74,7 +74,7 @@ public static class EuFields
 
         // RES1 (res1-batteries.schema.json).
         new("detailedComposition", Res1, true, [43], "Detailed composition (cathode, anode, electrolyte)", DetailedComposition),
-        new("sparePartReplacementDetails", Res1, true, [46], "Spare parts document", s => Document(s, 46)),
+        new("sparePartReplacementDetails", Res1, true, [46, 47], "Spare parts document", SpareParts),
         new("dismantlingInformation", Res1, true, [45], "Dismantling information", s => Document(s, 45)),
         new("safetyMeasures", Res1, true, [48], "Safety measures", s => Document(s, 48)),
 
@@ -116,6 +116,27 @@ public static class EuFields
 
         s.Lacks($"{EuSource.Named(number)} is {(stored is null ? "not in a form the EU view can read" : $"\"{stored}\", which the EU's list doesn't have")}");
         return null;
+    }
+
+    /// <summary>
+    /// Decision 140 (c): the EU takes one spare-parts document with no extra field, so #46 "Part numbers for components" is
+    /// sent when the battery has one and #47 "Information on sources of spare parts" otherwise. When both are there and
+    /// differ, the page says that only one could be sent and which.
+    /// </summary>
+    private static JsonNode? SpareParts(EuSource s)
+    {
+        var parts = Document(s, 46);
+        if (parts is null)
+        {
+            return Document(s, 47);
+        }
+
+        if (s.Value(47) is not null && !string.Equals(Text(s.Value(47), "url"), parts["url"]!.GetValue<string>(), StringComparison.Ordinal))
+        {
+            s.Lacks($"only one document can be sent: {EuSource.Named(46)} was sent, {EuSource.Named(47)} wasn't");
+        }
+
+        return parts;
     }
 
     private static JsonNode? ManufacturerIdentification(EuSource s)
