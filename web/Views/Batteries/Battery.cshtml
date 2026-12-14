@@ -102,6 +102,37 @@
                 else if (Model.Status?.Predecessor is { } replaced)
                 {
                     <p class="bp-lineage"><svg class="bp-i" aria-hidden="true"><use href="#i-history" /></svg>New passport of @replaced.SerialNumber, whose passport @(replaced.Inactive ? "is now inactive" : "becomes inactive when this one is published").</p>
+                    @* Finding D17: a battery remanufactured from more than one; the team adds the others while it is a draft. *@
+                    @if (Model.Status.AlsoFrom.Count > 0 || Model.Status.EarlierChoices.Count > 0)
+                    {
+                        var editable = !publication.IsPublished;
+                        <p class="bp-lineage" data-also-from>
+                            <svg class="bp-i" aria-hidden="true"><use href="#i-history" /></svg>
+                            @if (Model.Status.AlsoFrom.Count > 0)
+                            {
+                                <span>Also made from</span>
+                                @for (var index = 0; index < Model.Status.AlsoFrom.Count; index++)
+                                {
+                                    var also = Model.Status.AlsoFrom[index];
+                                    <a href="@also.Href">@also.SerialNumber</a>
+                                    @if (editable)
+                                    {
+                                        <form method="post" action="@href/successor/earlier/remove" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="earlierPackId" value="@also.PackId" />
+                                            <button type="submit" class="bp-text-button">Remove</button>
+                                        </form>
+                                    }
+                                    @(index < Model.Status.AlsoFrom.Count - 1 ? "," : ".")
+                                }
+                                <span>@(editable ? "Their passports become inactive too." : Model.Status.AlsoFrom.All(also => also.Inactive) ? "Their passports are inactive." : "Their passports become inactive when this one is published.")</span>
+                            }
+                            @if (editable && Model.Status.EarlierChoices.Count > 0)
+                            {
+                                <button type="button" class="bp-text-button" data-open-dialog="earlier-dialog">Add an earlier passport…</button>
+                            }
+                        </p>
+                    }
                 }
                 @if (Model.Chain.FirstOrDefault(link => link.IsThis) is not { IsNewest: false } && Model.Status?.Succession is { Linked: true } linked && Model.Pack.Succession is { } succession)
                 {
@@ -467,6 +498,30 @@
     @if (Model.RemovePassport is { } removal && !Model.RemovalStarted)
     {
         @await Html.PartialAsync("~/Views/Batteries/_RemovePassportDialog.cshtml", (Model.RemovePassportAction, removal))
+    }
+    @* Finding D17: another battery the new passport is made from. *@
+    @if (!publication.IsPublished && Model.Status is { EarlierChoices.Count: > 0 } earlierCard)
+    {
+        <dialog id="earlier-dialog" class="bp-modal-panel bp-dialog" aria-labelledby="earlier-dialog-title">
+            <form method="post" action="@href/successor/earlier">
+                @Html.AntiForgeryToken()
+                <h2 id="earlier-dialog-title">Add an earlier passport</h2>
+                <p class="bp-help-text">A battery made from more than one battery links to each of their passports. Listed: batteries waiting for a new passport with the same status, with none made yet. Their passports become inactive when this one is published.</p>
+                <label class="bp-product-version-selected-field">
+                    <span>Earlier battery</span>
+                    <select name="earlierPackId">
+                        @foreach (var choice in earlierCard.EarlierChoices)
+                        {
+                            <option value="@choice.PackId">@choice.SerialNumber · @(StatusBadge.Battery(Model.Status.Status)?.Words ?? Model.Status.Status) on @ValueWords.Day(choice.Since.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))</option>
+                        }
+                    </select>
+                </label>
+                <div class="bp-dialog-actions">
+                    <button type="submit" formmethod="dialog" formnovalidate class="bp-secondary-button">Cancel</button>
+                    <button type="submit" class="bp-primary-button">Add</button>
+                </div>
+            </form>
+        </dialog>
     }
     @* Finding U17: a draft changes its batch (within its model) and its economic operator. *@
     @if (Model.BatchChoices.Count > 0)

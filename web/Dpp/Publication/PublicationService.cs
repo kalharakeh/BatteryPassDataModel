@@ -934,6 +934,10 @@ public sealed class PublicationService(
         if (version.Number == 1 && sources.Pack.SuccessorOf is { } predecessor)
         {
             await InactivateAsync(sender, predecessor, $"its new passport {passportId} is published", none);
+            foreach (var earlier in sources.Pack.EarlierPacks ?? []) // finding D17: every battery it was made from
+            {
+                await InactivateAsync(sender, earlier, $"its new passport {passportId} is published (made from it and other batteries)", none);
+            }
         }
 
         await audit.AppendApplicationAuditEventAsync(

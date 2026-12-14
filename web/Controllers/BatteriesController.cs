@@ -431,6 +431,26 @@ public sealed class BatteriesController(BatteryPages pages, DocumentService docu
         return Redirect($"{BatteryPages.BatteryHref(successorId ?? packId)}#status");
     }
 
+    /// <summary>A new passport's draft is also made from another battery waiting for one (finding D17).</summary>
+    [HttpPost("{packId}/successor/earlier")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddEarlier(string packId, [FromForm] string? earlierPackId, CancellationToken cancellationToken)
+    {
+        var (done, problem) = await status.AddEarlierAsync(ChangeSender.Team(Who), packId, earlierPackId, cancellationToken);
+        Card(packId, "cluster", done, problem);
+        return Redirect(BatteryPages.BatteryHref(packId));
+    }
+
+    /// <summary>Takes a battery off the new passport's draft (finding D17).</summary>
+    [HttpPost("{packId}/successor/earlier/remove")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RemoveEarlier(string packId, [FromForm] string? earlierPackId, CancellationToken cancellationToken)
+    {
+        var (done, problem) = await status.RemoveEarlierAsync(ChangeSender.Team(Who), packId, earlierPackId, cancellationToken);
+        Card(packId, "cluster", done, problem);
+        return Redirect(BatteryPages.BatteryHref(packId));
+    }
+
     /// <summary>Another operator places it on the market again (design 7.5): their details, or the link to their passport.</summary>
     [HttpPost("{packId}/successor/other")]
     [ValidateAntiForgeryToken]

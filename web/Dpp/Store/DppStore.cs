@@ -1478,6 +1478,18 @@ public sealed class DppStore
     }
 
     /// <summary>Sets or clears a pack's succession (design 7.5). False when the pack doesn't exist.</summary>
+    /// <summary>
+    /// A new passport's other earlier packs (finding D17); an empty list removes the field, so a pack with none is stored
+    /// as before.
+    /// </summary>
+    public async Task<bool> SetEarlierPacksAsync(string packId, IReadOnlyCollection<string> earlier, CancellationToken cancellationToken = default)
+    {
+        var update = earlier.Count == 0
+            ? Builders<BatteryPack>.Update.Unset(pack => pack.EarlierPacks)
+            : Builders<BatteryPack>.Update.Set(pack => pack.EarlierPacks, earlier.ToList());
+        return (await Collection<BatteryPack>().UpdateOneAsync(pack => pack.Id == packId, update, cancellationToken: cancellationToken)).MatchedCount == 1;
+    }
+
     public async Task<bool> SetSuccessionAsync(string packId, Succession? succession, CancellationToken cancellationToken = default)
     {
         var result = await Collection<BatteryPack>().UpdateOneAsync(

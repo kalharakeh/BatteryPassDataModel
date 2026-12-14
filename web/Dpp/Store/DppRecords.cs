@@ -249,6 +249,15 @@ public sealed class BatteryPack : IDppRecord
     /// <summary>The pack whose passport this one replaces (design 7.5); null for a battery placed on the market new.</summary>
     public string? SuccessorOf { get; set; }
 
+    /// <summary>
+    /// Finding D17 (decision 138, point 4): the other packs whose passports this new passport replaces, when a battery is
+    /// remanufactured from more than one ("the battery passport or passports of the original battery or batteries").
+    /// <see cref="SuccessorOf"/> stays the first; null, and never written, when there is none, so every record from before
+    /// and every pack with one earlier passport or none is stored as it was. App data: no passport JSON reads it.
+    /// </summary>
+    [BsonIgnoreIfNull]
+    public List<string>? EarlierPacks { get; set; }
+
     /// <summary>Why the passport is invalid or marked for deletion, by whom and when (step 4c-2); null otherwise.</summary>
     public PassportMark? Mark { get; set; }
 

@@ -11,6 +11,9 @@ using MongoDB.Bson;
 
 namespace BatteryPassWeb.Dpp.Editing;
 
+/// <summary>A battery the new passport may also be made from (finding D17), for the "Add an earlier passport" window.</summary>
+public sealed record EarlierChoice(string PackId, string SerialNumber, DateTime Since);
+
 /// <summary>Another operator who places the battery on the market again: their #7 and #14, and their new passport's ID or address.</summary>
 public sealed record OtherOperator(string? OperatorId, string? OperatorInfo, string? Passport);
 
@@ -43,6 +46,16 @@ public sealed class SuccessionService(
     public const string PassportNotAnAddress = "the new passport's ID must be a battery or passport ID, or a web address that starts with http:// or https://";
 
     public const string LinkNeedsPassport = "give the new passport's ID or web address to link it";
+
+    public const string EarlierAddedEvent = "dpp.successor-earlier-added";
+    public const string EarlierRemovedEvent = "dpp.successor-earlier-removed";
+
+    /// <summary>Why another battery can't be added to a new passport (finding D17).</summary>
+    public const string NotANewDraft = "only a new passport's draft is made from more than one battery";
+
+    public const string NotACandidate = "choose a battery that waits for a new passport with the same status, with none made yet";
+
+    public const string NotAnEarlier = "this battery isn't one this new passport is made from";
     public const string NeedsOperator = "give the operator's identifier or name";
 
     /// <summary>The pack values the new passport starts from (Q2 of 4c): serial number, service provider, manufacturing date.</summary>
@@ -248,7 +261,17 @@ public sealed class SuccessionService(
                 return NotAwaited; // published: the old passport is already inactive
             }
 
-            await store.DeleteAsync<BatteryPack>(successorId, cancellationToken);
+            var successor = await store.GetAsync<BatteryPack>(successorId, cancellationToken);
+            if (successor is not null && successor.SuccessorOf != old.Id)
+            {
+                // Finding D17: this battery is one more the new passport is made from; it leaves that draft, which stays.
+                await store.SetEarlierPacksAsync(successorId, (successor.EarlierPacks ?? []).Where(id => id != old.Id).ToArray(), cancellationToken);
+            }
+            else
+            {
+                await store.DeleteAsync<BatteryPack>(successorId, cancellationToken);
+                await FreeEarlierPacksAsync(successor, cancellationToken); // finding D17: the others wait again
+            }
         }
 
         await store.SetSuccessionAsync(old.Id, null, cancellationToken);
@@ -268,6 +291,147 @@ public sealed class SuccessionService(
             entityId: old.Id,
             cancellationToken: cancellationToken);
         return null;
+    }
+
+    /// <summary>
+    /// The batteries a new passport's draft may also be made from (finding D17): each waits for a new passport with the
+    /// same status as the battery it replaces, with none made or linked yet, inside the same demo boundary.
+    /// </summary>
+    public async Task<IReadOnlyList<EarlierChoice>> EarlierChoicesAsync(ChangeSender sender, string draftId, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(sender);
+        if (await NewDraftAsync(sender, draftId, cancellationToken) is not { } draft)
+        {
+            return [];
+        }
+
+        var choices = new List<EarlierChoice>();
+        foreach (var pack in await store.ListAsync<BatteryPack>(cancellationToken))
+        {
+            if (await IsCandidateAsync(sender, draft.Draft, draft.Status, pack, cancellationToken))
+            {
+                choices.Add(new EarlierChoice(pack.Id, Serial(pack), pack.Succession!.StartedAtUtc));
+            }
+        }
+
+        return choices.OrderBy(choice => choice.SerialNumber, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    /// <summary>
+    /// Adds a battery the new passport's draft is also made from (finding D17): it waits for this new passport now, and
+    /// publishing it makes its passport inactive too. The team only. Null when done.
+    /// </summary>
+    public async Task<string?> AddEarlierAsync(ChangeSender sender, string draftId, string? earlierId, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(sender);
+        if (await NewDraftAsync(sender, draftId, cancellationToken) is not { } draft)
+        {
+            return sender.Kind != SenderKind.Team ? TeamMakesIt : NotANewDraft;
+        }
+
+        if (string.IsNullOrWhiteSpace(earlierId) || await store.GetAsync<BatteryPack>(earlierId.Trim(), cancellationToken) is not { } earlier
+            || !await IsCandidateAsync(sender, draft.Draft, draft.Status, earlier, cancellationToken))
+        {
+            return NotACandidate;
+        }
+
+        var succession = earlier.Succession!;
+        succession.SuccessorPackId = draft.Draft.Id;
+        await store.SetSuccessionAsync(earlier.Id, succession, cancellationToken);
+        await store.SetEarlierPacksAsync(draft.Draft.Id, [.. draft.Draft.EarlierPacks ?? [], earlier.Id], cancellationToken);
+        await LogEarlierAsync(EarlierAddedEvent, sender, draft.Draft, earlier, $"New passport {Serial(draft.Draft)} is also made from battery {Serial(earlier)}", cancellationToken);
+        return null;
+    }
+
+    /// <summary>Takes a battery off the new passport's draft (finding D17): it waits for a new passport again. Null when done.</summary>
+    public async Task<string?> RemoveEarlierAsync(ChangeSender sender, string draftId, string? earlierId, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(sender);
+        if (await NewDraftAsync(sender, draftId, cancellationToken) is not { } draft)
+        {
+            return sender.Kind != SenderKind.Team ? TeamMakesIt : NotANewDraft;
+        }
+
+        var id = earlierId?.Trim();
+        if (id is null || draft.Draft.EarlierPacks?.Contains(id) != true)
+        {
+            return NotAnEarlier;
+        }
+
+        await store.SetEarlierPacksAsync(draft.Draft.Id, draft.Draft.EarlierPacks.Where(each => each != id).ToArray(), cancellationToken);
+        if (await store.GetAsync<BatteryPack>(id, cancellationToken) is { Succession: { } succession } earlier)
+        {
+            if (succession.SuccessorPackId == draft.Draft.Id && succession.LinkedAtUtc is null)
+            {
+                succession.SuccessorPackId = null;
+                await store.SetSuccessionAsync(id, succession, cancellationToken);
+            }
+
+            await LogEarlierAsync(EarlierRemovedEvent, sender, draft.Draft, earlier, $"New passport {Serial(draft.Draft)} is no longer made from battery {Serial(earlier)}", cancellationToken);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// A removed or cancelled new passport's other earlier batteries wait for a new passport again (finding D17): each
+    /// still pointing at it, and not yet linked, forgets it.
+    /// </summary>
+    public static async Task FreeEarlierPacksAsync(DppStore store, BatteryPack? successor, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        foreach (var id in successor?.EarlierPacks ?? [])
+        {
+            if (await store.GetAsync<BatteryPack>(id, cancellationToken) is { Succession: { LinkedAtUtc: null } succession } && succession.SuccessorPackId == successor!.Id)
+            {
+                succession.SuccessorPackId = null;
+                await store.SetSuccessionAsync(id, succession, cancellationToken);
+            }
+        }
+    }
+
+    private Task FreeEarlierPacksAsync(BatteryPack? successor, CancellationToken cancellationToken) => FreeEarlierPacksAsync(store, successor, cancellationToken);
+
+    /// <summary>The new passport's draft, for the team, with the status its first earlier battery was placed on the market again with.</summary>
+    private async Task<(BatteryPack Draft, string Status)?> NewDraftAsync(ChangeSender sender, string draftId, CancellationToken cancellationToken)
+    {
+        if (sender.Kind != SenderKind.Team
+            || await store.GetAsync<BatteryPack>(draftId, cancellationToken) is not { SuccessorOf: { } firstId } draft
+            || !await demo.ReachesAsync(sender, draft, cancellationToken)
+            || await store.GetLatestVersionNumberAsync(draftId, cancellationToken) > 0
+            || await store.GetAsync<BatteryPack>(firstId, cancellationToken) is not { Succession: { } first })
+        {
+            return null;
+        }
+
+        return (draft, first.Status);
+    }
+
+    private async Task<bool> IsCandidateAsync(ChangeSender sender, BatteryPack draft, string status, BatteryPack pack, CancellationToken cancellationToken) =>
+        pack.Id != draft.Id
+        && pack.Id != draft.SuccessorOf
+        && draft.EarlierPacks?.Contains(pack.Id) != true
+        && pack.IsDemo == draft.IsDemo
+        && pack.Succession is { LinkedAtUtc: null, SuccessorPackId: null, OtherPassport: null } waiting
+        && waiting.Status == status
+        && await store.GetActiveVersionAsync(pack.Id, cancellationToken) is not null
+        && await demo.ReachesAsync(sender, pack, cancellationToken);
+
+    private async Task LogEarlierAsync(string eventType, ChangeSender sender, BatteryPack draft, BatteryPack earlier, string message, CancellationToken cancellationToken)
+    {
+        foreach (var entity in new[] { draft.Id, earlier.Id })
+        {
+            await audit.AppendApplicationAuditEventAsync(
+                eventType,
+                sender.Who,
+                sender.Kind.ToString(),
+                "form",
+                message,
+                new BsonDocument { ["successor"] = draft.Id, ["earlier"] = earlier.Id },
+                entityType: "dpp-pack",
+                entityId: entity,
+                cancellationToken: cancellationToken);
+        }
     }
 
     private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();

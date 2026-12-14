@@ -149,6 +149,12 @@ public sealed record PassportNotice(string Pill, string Text, string? Href, stri
     /// plain line (redesign R3, owner's answer to Q4), not as a warning.
     /// </summary>
     public bool Calm { get; init; }
+
+    /// <summary>
+    /// Finding D17: the other batteries a new passport is made from, by serial number, each with its passport's address;
+    /// empty for a passport made from one battery.
+    /// </summary>
+    public IReadOnlyList<(string SerialNumber, string Href)> AlsoFrom { get; init; } = [];
 }
 
 /// <summary>Where a published passport is: its version, and the battery's ID (#6) and serial number (#11).</summary>
@@ -436,7 +442,17 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
                 : showsStatus
                     ? $"{Happened(earlier)}. Its earlier passport is inactive and stays readable."
                     : $"Replaces an earlier passport of this battery (since {Day(earlier.StartedAtUtc)}).";
-            return new PassportNotice("Active", text, Href(oldIdentifier), "Earlier passport") { Calm = true };
+            var also = new List<(string, string)>();
+            foreach (var id in pack.EarlierPacks ?? []) // finding D17
+            {
+                if (await store.GetAsync<BatteryPack>(id, cancellationToken) is { } other && PackText(other, "uniqueProductIdentifier") is { } otherIdentifier)
+                {
+                    also.Add((PackText(other, "batterySerialNumber") ?? otherIdentifier, Href(otherIdentifier)));
+                }
+            }
+
+            var notice = new PassportNotice("Active", text, Href(oldIdentifier), "Earlier passport") { Calm = true };
+            return also.Count == 0 ? notice : notice with { AlsoFrom = also }; // without others, equal to the notice as before
         }
 
         return null;

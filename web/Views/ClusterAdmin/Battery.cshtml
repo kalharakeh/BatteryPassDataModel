@@ -49,7 +49,7 @@
                 </div>
                 @if (Model.Status?.Predecessor is { } replaced)
                 {
-                    <p class="bp-lineage"><svg class="bp-i" aria-hidden="true"><use href="#i-history" /></svg>New passport of @replaced.SerialNumber. Its <a href="@PassportPages.DetailHref(Model.Identifier)">detail page</a> links the earlier one.</p>
+                    <p class="bp-lineage"><svg class="bp-i" aria-hidden="true"><use href="#i-history" /></svg>New passport of @replaced.SerialNumber@(Model.Status.AlsoFrom.Count > 0 ? $", also made from {string.Join(", ", Model.Status.AlsoFrom.Select(also => also.SerialNumber))}" : null). Its <a href="@PassportPages.DetailHref(Model.Identifier)">detail page</a> links the earlier @(Model.Status.AlsoFrom.Count > 0 ? "ones" : "one").</p>
                 }
             </div>
             <div class="bp-bh-facts-row">

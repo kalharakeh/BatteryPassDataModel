@@ -58,7 +58,14 @@
                 </div>
                 @if (Model.Notice is { Calm: true } calm)
                 {
-                    <p class="bp-lineage" data-passport-notice><svg class="bp-i" aria-hidden="true"><use href="#i-history" /></svg>@calm.Text</p>
+                    <p class="bp-lineage" data-passport-notice><svg class="bp-i" aria-hidden="true"><use href="#i-history" /></svg>@calm.Text@if (calm.AlsoFrom.Count > 0)
+                    {
+                        @* Finding D17: a battery made from more than one links each earlier passport. *@
+                        <text> Also made from </text>@for (var index = 0; index < calm.AlsoFrom.Count; index++)
+                        {
+                            <a href="@calm.AlsoFrom[index].Href" data-also-from>@calm.AlsoFrom[index].SerialNumber</a>@(index < calm.AlsoFrom.Count - 1 ? ", " : ".")
+                        }
+                    }</p>
                 }
                 else if (Model.Notice is { } warning)
                 {

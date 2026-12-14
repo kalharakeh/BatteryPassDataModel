@@ -42,6 +42,9 @@ public sealed record SuccessionView(
 /// <summary>The S5 line on a new passport's battery pages: the battery it replaces, and whether that one is inactive yet.</summary>
 public sealed record PredecessorView(string SerialNumber, string Href, bool Inactive);
 
+/// <summary>Another battery a new passport is made from (finding D17): its pack, serial number, page and whether its passport is inactive yet.</summary>
+public sealed record EarlierView(string PackId, string SerialNumber, string Href, bool Inactive);
+
 /// <summary>
 /// The battery status card both battery pages show (mock-up S2 and S3, step 4b): the status and since when, and the
 /// "Change status" window with the re-stated values filled in. No repair history since decision 135.
@@ -65,6 +68,12 @@ public sealed record StatusCardView(
 {
     /// <summary>The cluster isn't authorised in writing (finding R20): nothing here changes, the other operator's form included.</summary>
     public bool Locked { get; init; }
+
+    /// <summary>The other batteries this new passport is made from (finding D17), besides <see cref="Predecessor"/>.</summary>
+    public IReadOnlyList<EarlierView> AlsoFrom { get; init; } = [];
+
+    /// <summary>For the team on a new passport's draft: the batteries it may also be made from (finding D17).</summary>
+    public IReadOnlyList<EarlierChoice> EarlierChoices { get; init; } = [];
 
     /// <summary>The status in words, capitalised: "Re-used".</summary>
     public string StatusWords => Status.Length == 0 ? Status : char.ToUpperInvariant(Status[0]) + Status[1..];
@@ -157,6 +166,10 @@ public sealed class StatusPages(DppStore store, RecordEditor editor, StatusChang
             BatteryName: BatteryPages.Text(pack, "batterySerialNumber") ?? pack.Id)
         {
             Locked = cannotChange is not null,
+            AlsoFrom = await AlsoFromAsync(pack, forTeam, cancellationToken),
+            EarlierChoices = forTeam && pack.SuccessorOf is not null && !active && await store.GetLatestVersionNumberAsync(pack.Id, cancellationToken) == 0
+                ? await succession.EarlierChoicesAsync(ChangeSender.Team(string.Empty), pack.Id, cancellationToken)
+                : [],
         };
     }
 
@@ -192,6 +205,36 @@ public sealed class StatusPages(DppStore store, RecordEditor editor, StatusChang
             operators,
             pack.OperatorId);
     }
+
+    private async Task<IReadOnlyList<EarlierView>> AlsoFromAsync(BatteryPack pack, bool forTeam, CancellationToken cancellationToken)
+    {
+        var views = new List<EarlierView>();
+        foreach (var id in pack.EarlierPacks ?? [])
+        {
+            if (await store.GetAsync<BatteryPack>(id, cancellationToken) is { } earlier)
+            {
+                views.Add(new EarlierView(
+                    id,
+                    BatteryPages.Text(earlier, "batterySerialNumber") ?? id,
+                    forTeam ? BatteryPages.BatteryHref(id) : PassportPages.DetailHref(BatteryPages.Text(earlier, "uniqueProductIdentifier") ?? id),
+                    await store.PassportStatusAsync(id, cancellationToken) == DppStatuses.Inactive));
+            }
+        }
+
+        return views;
+    }
+
+    /// <summary>Adds another battery the new passport's draft is made from (finding D17).</summary>
+    public async Task<(string? Done, string? Problem)> AddEarlierAsync(ChangeSender sender, string packId, string? earlierId, CancellationToken cancellationToken = default) =>
+        await succession.AddEarlierAsync(sender, packId, earlierId, cancellationToken) is { } problem
+            ? (null, $"Not added: {problem}.")
+            : ("Added. Its passport becomes inactive when this one is published.", null);
+
+    /// <summary>Takes a battery off the new passport's draft (finding D17).</summary>
+    public async Task<(string? Done, string? Problem)> RemoveEarlierAsync(ChangeSender sender, string packId, string? earlierId, CancellationToken cancellationToken = default) =>
+        await succession.RemoveEarlierAsync(sender, packId, earlierId, cancellationToken) is { } problem
+            ? (null, $"Not removed: {problem}.")
+            : ("Removed. That battery waits for a new passport again.", null);
 
     private async Task<PredecessorView?> PredecessorAsync(BatteryPack pack, bool forTeam, CancellationToken cancellationToken)
     {
