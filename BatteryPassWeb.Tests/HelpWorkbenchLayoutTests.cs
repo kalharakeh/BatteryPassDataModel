@@ -243,14 +243,13 @@ public sealed class HelpWorkbenchLayoutTests
     }
 
     [Fact]
-    public void HelpDocumentation_ShouldExposeReadablePathsNewTabLink()
+    public void HelpDocumentation_ShouldShowTheReadablePathsExampleAsText()
     {
         var markup = File.ReadAllText(RepoFile("web", "Views", "Help", "Index.cshtml"));
 
-        Assert.Contains("id=\"supported-values-link\"", markup);
-        Assert.Contains("target=\"_blank\"", markup);
-        Assert.Contains("/batteries/{Model.ExampleBatteryId}/paths", markup);
-        Assert.Contains("openSupportedValues", markup);
+        // W2, P2: an example, not a link (the API needs a token), with the ID encoded as the API takes it.
+        Assert.DoesNotContain("id=\"supported-values-link\"", markup);
+        Assert.Contains("<code>@Model.BasePath/batteries/@Uri.EscapeDataString(Model.ExampleBatteryId)/paths</code>", markup);
     }
 
     [Fact]

@@ -48,7 +48,8 @@ internal sealed class ShellSite : IAsyncDisposable
     /// <param name="throwOn">An address that throws, to show the error page.</param>
     /// <param name="readLimit">The public read limit per minute, as the app sets it with rate limiting on; none when null.</param>
     /// <param name="softwareVersions">The DPP_SOFTWARE_VERSIONS setting (package SVS); missing, so off, when null.</param>
-    public static async Task<ShellSite> StartAsync(MongoContext context, bool demoData = true, string environment = "Production", string? throwOn = null, int? readLimit = null, string? softwareVersions = null)
+    /// <param name="dunsIds">The owner's battery ID settings (<see cref="DemoRig.WithDunsIds"/>), so battery IDs are web addresses.</param>
+    public static async Task<ShellSite> StartAsync(MongoContext context, bool demoData = true, string environment = "Production", string? throwOn = null, int? readLimit = null, string? softwareVersions = null, bool dunsIds = false)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -65,6 +66,11 @@ internal sealed class ShellSite : IAsyncDisposable
         }
 
         var options = new BatteryPassOptions { AppBaseUrl = DocumentTesting.BaseUrl, DemoAdminEmail = string.Empty, DemoUsersPassword = DemoRig.Password, ExternalApiEncryptionKey = "shell-test-key-for-the-token-hashes-0000" };
+        if (dunsIds)
+        {
+            DemoRig.WithDunsIds(options);
+        }
+
         var services = builder.Services;
         services.AddSingleton(Options.Create(options));
         services.AddSingleton(context);
