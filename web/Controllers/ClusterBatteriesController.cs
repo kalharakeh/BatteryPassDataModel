@@ -185,7 +185,7 @@ public sealed class ClusterBatteriesController(ClusterBatteryPages pages, DppRea
     /// </summary>
     [HttpPost("{packId}/handover")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> HandOver(string packId, [FromForm] string? toClusterId, [FromForm] string? checkedId, [FromServices] HandOverService handOvers, CancellationToken cancellationToken)
+    public async Task<IActionResult> HandOver(string packId, [FromForm] string? toClusterId, [FromForm] string? checkedId, [FromServices] HandOverService handOvers, CancellationToken cancellationToken, [FromServices] HandOverMailer? mailer = null)
     {
         if (await ClusterAdminAsync(cancellationToken) is not { } sender)
         {
@@ -211,11 +211,16 @@ public sealed class ClusterBatteriesController(ClusterBatteryPages pages, DppRea
         }
         else
         {
-            Card(packId, "handover", $"Asked. The battery stays with you until {asked.ReceiverName} accepts.", null);
+            // Finding U19: the receiving cluster's admins are e-mailed; a failed send doesn't stop the hand-over.
+            var mailed = mailer is null || await mailer.SendAsync(asked.HandOver, asked.ReceiverName ?? asked.HandOver.ToClusterId, cancellationToken);
+            Card(packId, "handover", $"Asked. The battery stays with you until {asked.ReceiverName} accepts.", mailed ? null : HandOverMailNotSent);
         }
 
         return Redirect($"{ClusterBatteryPages.BatteryHref(packId)}#handover");
     }
+
+    /// <summary>What the sender's page says when the hand-over e-mail couldn't be sent (finding U19).</summary>
+    public const string HandOverMailNotSent = "The e-mail to their admins couldn't be sent. They still see the hand-over on their Registry.";
 
     /// <summary>The sender cancels its waiting hand-over (step 4d).</summary>
     [HttpPost("{packId}/handover/cancel")]

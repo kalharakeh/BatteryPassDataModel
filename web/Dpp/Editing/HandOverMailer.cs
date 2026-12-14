@@ -1,0 +1,72 @@
+using BatteryPassWeb.Configuration;
+using BatteryPassWeb.Dpp.Store;
+using BatteryPassWeb.Services;
+using Microsoft.Extensions.Options;
+
+namespace BatteryPassWeb.Dpp.Editing;
+
+/// <summary>
+/// Finding U19 (decision 138, point 4): when a hand-over is asked, each admin of the receiving cluster gets an e-mail
+/// through the owner's Power Automate flow (<c>kind: "hand-over"</c>): the battery, the sending cluster's name and the
+/// link to their Registry, where they accept or decline. A failed send never stops the hand-over; the sender's page says
+/// the e-mail couldn't be sent. The demo data's hand-over is asked without this, so "Reset demo data" mails nobody.
+/// </summary>
+public sealed class HandOverMailer(IEmailSender sender, ClusterRepository clusters, DppStore store, IOptions<BatteryPassOptions> options, ILogger<HandOverMailer> logger)
+{
+    /// <summary>Where the receiver answers: the "Waiting for you" card on their Registry.</summary>
+    public const string AcceptPath = "/registry#waiting";
+
+    /// <summary>
+    /// Mails the receiving cluster's admins about this waiting hand-over. True when every mail went out (or there was no
+    /// admin to mail); false when e-mail isn't set up or one send failed. Never throws for a failed send.
+    /// </summary>
+    public async Task<bool> SendAsync(HandOver handOver, string toName, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(handOver);
+        var to = ClusterRepository.NormalizeClusterId(handOver.ToClusterId);
+        var admins = (await clusters.ListClusterMembershipsAsync(cancellationToken))
+            .Where(membership => ClusterRepository.NormalizeClusterId(BsonHelpers.GetString(membership, "clusterId")) == to
+                && BsonHelpers.GetString(membership, "role") == AccessControlService.RoleClusterAdmin)
+            .Select(membership => BsonHelpers.GetString(membership, "email").Trim())
+            .Where(email => email.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (admins.Length == 0)
+        {
+            return true;
+        }
+
+        if (!sender.IsConfigured)
+        {
+            return false;
+        }
+
+        var from = await clusters.GetClusterByIdAsync(handOver.FromClusterId, cancellationToken);
+        var fromName = from is not null && BsonHelpers.GetString(from, "name") is { Length: > 0 } named ? named : handOver.FromClusterId;
+        var pack = await store.GetAsync<BatteryPack>(handOver.PackId, cancellationToken);
+        var serial = pack is null ? handOver.PackId : Pages.BatteryPages.Text(pack, "batterySerialNumber") ?? pack.Id;
+        var batteryId = pack is null ? string.Empty : Pages.BatteryPages.Text(pack, "uniqueProductIdentifier") ?? string.Empty;
+        var baseUrl = options.Value.AppBaseUrl;
+        var acceptUrl = string.IsNullOrWhiteSpace(baseUrl) ? string.Empty : baseUrl.Trim().TrimEnd('/') + AcceptPath;
+        var allSent = true;
+        foreach (var email in admins)
+        {
+            var user = await clusters.GetUserByEmailAsync(email, cancellationToken);
+            var name = user is null ? string.Empty : BsonHelpers.GetString(user, "name");
+            try
+            {
+                await sender.SendHandOverAsync(
+                    new HandOverMail(email, string.IsNullOrWhiteSpace(name) ? email : name, serial, batteryId, fromName, toName, new DateTimeOffset(handOver.AskedAtUtc, TimeSpan.Zero), acceptUrl),
+                    cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                // A time-out or a refusal by the flow: the hand-over stays asked; the page says so. No address is logged.
+                logger.LogWarning("A hand-over e-mail could not be sent: {Reason}", exception.GetType().Name);
+                allSent = false;
+            }
+        }
+
+        return allSent;
+    }
+}

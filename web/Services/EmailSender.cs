@@ -25,6 +25,24 @@ public sealed record OneTimePasswordMail(string Kind, string Email, string Name,
     public IReadOnlyList<string>? Batteries { get; init; }
 }
 
+/// <summary>
+/// The e-mail to one admin of the receiving cluster that a hand-over waits for their answer (finding U19, decision 138,
+/// point 4): <c>kind: "hand-over"</c>. It carries no password and no token: the link opens the Registry, where they sign in.
+/// A hand-over doesn't expire, so the mail has no end date (the manager, 14 Dec 2026).
+/// </summary>
+public sealed record HandOverMail(
+    string Email,
+    string Name,
+    string BatterySerialNumber,
+    string BatteryId,
+    string FromCluster,
+    string ToCluster,
+    DateTimeOffset AskedAt,
+    string AcceptUrl)
+{
+    public const string Kind = "hand-over";
+}
+
 /// <summary>What a guest invitation says besides G5's invitation (R13): until when, and which batteries.</summary>
 public sealed record GuestInvitation(DateOnly AccessUntil, IReadOnlyList<string> Batteries);
 
@@ -36,6 +54,9 @@ public interface IEmailSender
     /// <summary>The mail with what the flow needs to word it; a sender that only knows the older call sends it that way.</summary>
     Task SendOneTimePasswordAsync(OneTimePasswordMail mail, CancellationToken cancellationToken = default) =>
         SendTemporaryPasswordAsync(mail.Email, mail.TemporaryPassword, cancellationToken);
+
+    /// <summary>The hand-over mail (finding U19); a sender that doesn't know it sends nothing. Throws when the send failed.</summary>
+    Task SendHandOverAsync(HandOverMail mail, CancellationToken cancellationToken = default) => Task.CompletedTask;
 }
 
 public sealed class PowerAutomateEmailSender : IEmailSender
@@ -77,13 +98,6 @@ public sealed class PowerAutomateEmailSender : IEmailSender
             return;
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, _options.PowerAutomateResetWebhookUrl);
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        if (!string.IsNullOrWhiteSpace(_options.PowerAutomateResetWebhookSecret))
-        {
-            request.Headers.TryAddWithoutValidation("x-battery-pass-secret", _options.PowerAutomateResetWebhookSecret);
-        }
-
         // email, temporaryPassword and appName stay exactly as before, so the owner's flow works until it is edited.
         var payload = JsonSerializer.Serialize(new
         {
@@ -104,6 +118,48 @@ public sealed class PowerAutomateEmailSender : IEmailSender
             guest["accessUntil"] = mail.AccessUntil?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
             guest["batteries"] = string.Join(", ", mail.Batteries ?? []);
             payload = guest.ToJsonString();
+        }
+
+        await PostAsync(payload, cancellationToken);
+    }
+
+    /// <summary>
+    /// Posts the hand-over mail (finding U19) to the same flow, <c>kind: "hand-over"</c>. There is no
+    /// <c>temporaryPassword</c>: a flow without the hand-over branch, whose schema asks for it, refuses the body, so no
+    /// password mail with an empty password can go out; the page then says the e-mail couldn't be sent.
+    /// </summary>
+    public async Task SendHandOverAsync(HandOverMail mail, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(mail);
+        if (!IsConfigured)
+        {
+            throw new InvalidOperationException("The Power Automate webhook is not configured.");
+        }
+
+        var payload = JsonSerializer.Serialize(new
+        {
+            email = mail.Email,
+            appName = string.IsNullOrWhiteSpace(_options.PasswordResetAppName) ? "Battery Pass" : _options.PasswordResetAppName,
+            kind = HandOverMail.Kind,
+            name = mail.Name,
+            batterySerialNumber = mail.BatterySerialNumber,
+            batteryId = mail.BatteryId,
+            fromCluster = mail.FromCluster,
+            toCluster = mail.ToCluster,
+            askedOn = mail.AskedAt.UtcDateTime.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            acceptUrl = mail.AcceptUrl,
+        });
+        await PostAsync(payload, cancellationToken);
+    }
+
+    /// <summary>The flow's address and secret header, with the body; throws when the flow doesn't answer with success.</summary>
+    private async Task PostAsync(string payload, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, _options.PowerAutomateResetWebhookUrl);
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        if (!string.IsNullOrWhiteSpace(_options.PowerAutomateResetWebhookSecret))
+        {
+            request.Headers.TryAddWithoutValidation("x-battery-pass-secret", _options.PowerAutomateResetWebhookSecret);
         }
 
         request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
