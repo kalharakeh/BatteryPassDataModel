@@ -9,6 +9,7 @@
     var fields = Model.Sections.SelectMany(section => section.Fields).ToArray();
     var later = fields.Any(field => field.Marker == "Required later");
     var conditional = fields.Any(field => field.Marker == "Conditional");
+    var notYet = fields.Any(field => field.Marker == "Not needed from Feb 2027");
     var kindWord = Model.KindLabel.ToLowerInvariant();
     var editorStatus = (TempData[ProductDataController.EditorStatusKey] ?? ViewData[ProductDataController.EditorStatusKey]) as string;
     var editorError = (TempData[ProductDataController.EditorErrorKey] ?? ViewData[ProductDataController.EditorErrorKey]) as string;
@@ -131,6 +132,11 @@
             @if (conditional)
             {
                 <span><em class="bp-field-marker">Conditional</em> only if it applies to this battery; each says when.</span>
+            }
+            @if (notYet)
+            {
+                @* Decision 140: the recycled content shares come later, as Article 8 sets out. *@
+                <span><em class="bp-field-marker">Not needed from Feb 2027</em> required later; each says when.</span>
             }
             <span>Empty a field to remove its value.</span>
         </div>

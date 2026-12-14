@@ -236,10 +236,11 @@ public static class AttributeCatalog
     {
         [19] = "Only when the battery has a commercial warranty.",
         [24] = "Not needed when the battery's lead and cadmium are below the thresholds for the symbols.",
-        [49] = "Not needed when the battery contains no nickel.",
-        [50] = "Not needed when the battery contains no cobalt.",
-        [51] = "Not needed when the battery contains no lithium.",
-        [52] = "Not needed when the battery contains no lead.",
+        // Decision 140: the Commission's guidance V4 defers the recycled content shares (#49 to #52) past February 2027.
+        [49] = RecycledContentLater,
+        [50] = RecycledContentLater,
+        [51] = RecycledContentLater,
+        [52] = RecycledContentLater,
         [71] = "Not needed for non-cycle applications.",
         [72] = "Not needed for non-cycle applications.",
         [74] = "Not needed for non-cycle applications.",
@@ -249,6 +250,15 @@ public static class AttributeCatalog
         [85] = "Not needed for non-cycle applications.",
         [1006] = "Optional: the EU takes a region beside the city.",
     };
+
+    /// <summary>
+    /// The recycled content shares (#49 to #52): the Commission's guidance V4 (decision 140) says they aren't to be filled
+    /// in from February 2027 and come later, as Article 8 sets out. They never block publishing, as before.
+    /// </summary>
+    public static IReadOnlySet<int> RecycledContentShares { get; } = new HashSet<int> { 49, 50, 51, 52 };
+
+    /// <summary>The line under each recycled content share in the editors (decision 140).</summary>
+    public const string RecycledContentLater = "Not needed from February 2027; required later, as Article 8 sets out.";
 
     /// <summary>The condition of a conditional attribute of the file, or of an EU value; null for the others.</summary>
     public static string? ConditionOf(AttributeDefinition attribute)

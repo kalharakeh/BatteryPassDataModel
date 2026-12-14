@@ -196,9 +196,11 @@ public sealed record EditorField(
     public string Text(string fieldName) => Texts.GetValueOrDefault(fieldName, string.Empty);
 
     /// <summary>The requirement in the grey marker: the file's M, (M) or C, and whether it is needed by February 2027.</summary>
-    public string Marker => Attribute.Requirement == Requirement.Conditional
-        ? "Conditional"
-        : Need == Need.Required ? "Required by Feb 2027" : "Required later";
+    public string Marker => AttributeCatalog.RecycledContentShares.Contains(Attribute.Number)
+        ? "Not needed from Feb 2027"
+        : Attribute.Requirement == Requirement.Conditional
+            ? "Conditional"
+            : Need == Need.Required ? "Required by Feb 2027" : "Required later";
 
     /// <summary>Who may see the value, shown only when it isn't public.</summary>
     public string? AudienceLabel => Attribute.Audience switch
@@ -254,14 +256,17 @@ public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, Dp
         [AttributeDefinition.HeaderSection] = ("Identifiers", "The operator's unique identifier, as registered."),
         ["identifiersAndProductData"] = ("Identifiers and product data", "What the battery is and who makes it."),
         ["symbolsLabelsAndDocumentationOfConformity"] = ("Symbols, labels and conformity", "Public documents are a link to your website or a file you upload here; test reports are uploaded and shown only to authorities."),
-        ["batteryCarbonFootprint"] = ("Carbon footprint", "Per functional unit and per life-cycle stage. Not needed until after February 2027."),
-        ["supplyChainDueDiligence"] = ("Due diligence", "A link to your supply chain due diligence report, or the report as a file. Not needed until after February 2027."),
+        ["batteryCarbonFootprint"] = ("Carbon footprint", "Per functional unit and per life-cycle stage. Not needed until after February 2027; the EU's format for it is still to come in an implementing act."),
+        ["supplyChainDueDiligence"] = ("Due diligence", "A link to your supply chain due diligence report, or the report as a file. Required from 18 August 2028."),
         ["batteryMaterialsAndComposition"] = ("Materials and composition", "Chemistry, critical raw materials and hazardous substances."),
         ["circularityAndResourceEfficiency"] = ("Circularity", "Recycled and renewable content, and what repairers, recyclers and end users need to know."),
         ["performanceAndDurability"] = ("Performance and durability", "Fades and expected lifetime are starting values; each battery re-states them when its status changes."),
     };
 
     public AttributeForms Forms => forms;
+
+    /// <summary>A section's intro line on a record's editor (the date notes of decision 140 among them).</summary>
+    public static string SectionNote(TargetKind kind, string section) => Note(kind, section);
 
     // A site's and an operator's few values sit in the model's sections; their intro says what they are about.
     private static string Note(TargetKind kind, string section) => (kind, section) switch
