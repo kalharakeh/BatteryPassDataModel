@@ -95,7 +95,8 @@ public sealed class EuViewNoExtraFieldsTests
         var combined = EuViewMapper.Map(passport, DppTestSeed.Answers).Combined();
         var strings = EuFieldsTests.Strings(combined).ToHashSet(StringComparer.Ordinal);
 
-        int[] kept = [1, 7, 12, 13, 23, 24, 25, 27, 30, 31, 32, 33, 34, 35, 36, 38, 47, 49, 50, 51, 52, 54, 55, 56, 63, 87];
+        // #47 is no longer here: decision 140 (c) sends it as the spare-parts document when there are no part numbers (EuSparePartsSourcesTests).
+        int[] kept = [1, 7, 12, 13, 23, 24, 25, 27, 30, 31, 32, 33, 34, 35, 36, 38, 49, 50, 51, 52, 54, 55, 56, 63, 87];
         foreach (var number in kept)
         {
             var attribute = AttributeCatalog.ByNumber(number);

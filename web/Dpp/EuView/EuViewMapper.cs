@@ -25,8 +25,11 @@ public sealed record EuDocument(JsonObject Pub, JsonObject Res1, JsonObject Res2
         _ => throw new ArgumentOutOfRangeException(nameof(view)),
     };
 
-    /// <summary>The gaps of required fields: what keeps a view from passing the EU's schema.</summary>
-    public IReadOnlyList<EuGap> Missing => Gaps.Where(gap => gap.Field.Required).ToArray();
+    /// <summary>
+    /// The gaps of required fields the view doesn't carry: what keeps a view from passing the EU's schema. A required field
+    /// that is sent with a note (the spare-parts document when two were held) isn't missing.
+    /// </summary>
+    public IReadOnlyList<EuGap> Missing => Gaps.Where(gap => gap.Field.Required && !View(gap.Field.View ?? EuViewName.Pub).ContainsKey(gap.Field.Name)).ToArray();
 
     /// <summary>The four views in one object: the public view, then each restricted view's fields.</summary>
     public JsonObject Combined()

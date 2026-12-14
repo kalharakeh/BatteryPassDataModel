@@ -97,6 +97,26 @@ public sealed class EuSparePartsSourcesTests
     }
 
     [Fact]
+    public void TwoDifferentDocuments_ShouldNotCountAsAMissingRequiredField()
+    {
+        var document = Map(sources => sources.Model.Values["informationOnSourcesOfSpareParts"] = Link(Sources, "Sources of spare parts"));
+
+        Assert.Empty(document.Missing);
+    }
+
+    [Fact]
+    public void NoSpareParts_ShouldCountAsAMissingRequiredField()
+    {
+        var document = Map(sources =>
+        {
+            sources.Model.Values.Remove("partNumbersForComponents");
+            sources.Model.Values.Remove("informationOnSourcesOfSpareParts");
+        });
+
+        Assert.Equal(["sparePartReplacementDetails"], document.Missing.Select(gap => gap.Field.Name));
+    }
+
+    [Fact]
     public void TheSameDocumentInBoth_ShouldBeSentOnceWithoutANote()
     {
         var document = Map(sources => sources.Model.Values["informationOnSourcesOfSpareParts"] = Link(PartNumbers, "Part numbers for components"));
