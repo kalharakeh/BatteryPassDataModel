@@ -80,11 +80,15 @@ public sealed partial class ProductDataPages
         return new BatchStart(CopyValues(entered, ids, who, now), copies, copies.Where(copy => copy.IsExample).Select(copy => copy.Id).ToList());
     }
 
+    /// <summary>The step a batch copy reports after each document record it stages (<see cref="CopyStepHook"/>).</summary>
+    public const string BatchDocumentStep = "batch document";
+
     /// <summary>
-    /// Stores the new batch's document records. When one can't be made, the batch and what it got are removed again, so
-    /// no half-copied batch is left behind.
+    /// Stages the new batch's document records before the batch exists (decision 138, point 5): owned by its id, linked
+    /// by nothing until the batch is stored, and on the files already stored. When one can't be made, or the copy stops,
+    /// the records staged so far are removed again. False when the earlier batch's file went meanwhile.
     /// </summary>
-    private async Task<bool> LinkDocumentsAsync(string batchId, IReadOnlyList<DppDocument> copies)
+    private async Task<bool> StageDocumentsAsync(string batchId, IReadOnlyList<DppDocument> copies)
     {
         var done = false;
         try
@@ -95,6 +99,8 @@ public sealed partial class ProductDataPages
                 {
                     return false;
                 }
+
+                await StepAsync(BatchDocumentStep);
             }
 
             done = true;
@@ -105,8 +111,16 @@ public sealed partial class ProductDataPages
             if (!done)
             {
                 await documents.DeleteOwnedAsync(TargetKind.Batch, batchId, CancellationToken.None);
-                await store.DeleteAsync<ProductionBatch>(batchId, CancellationToken.None);
             }
+        }
+    }
+
+    /// <summary>Removes the staged records of a batch that wasn't stored; their files stay while another record uses them.</summary>
+    private async Task UnstageDocumentsAsync(string batchId, BatchStart? start)
+    {
+        if (start is { Documents.Count: > 0 })
+        {
+            await documents.DeleteOwnedAsync(TargetKind.Batch, batchId, CancellationToken.None);
         }
     }
 }

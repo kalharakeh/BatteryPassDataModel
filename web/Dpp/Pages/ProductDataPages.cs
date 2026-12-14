@@ -753,18 +753,27 @@ public sealed partial class ProductDataPages(
         }
 
         var batch = new ProductionBatch { Id = batchId, ModelId = modelId, SiteId = siteId, Year = year, Values = values, ExampleDocumentIds = start?.ExampleDocumentIds ?? [] };
+
+        // All or nothing (decision 138, point 5): a copy's document records are staged first, where nothing links them,
+        // and the batch is stored last, in one write; a copy that stops before it removes what it staged.
+        if (start is not null && !await StageDocumentsAsync(batch.Id, start.Documents))
+        {
+            return new(null, EarlierBatchChanged);
+        }
+
         try
         {
             await store.InsertAsync(batch, cancellationToken);
         }
         catch (MongoWriteException exception) when (exception.WriteError.Category == ServerErrorCategory.DuplicateKey)
         {
+            await UnstageDocumentsAsync(batch.Id, start);
             return new(null, $"this model already has a {year} batch from that site");
         }
-
-        if (start is not null && !await LinkDocumentsAsync(batch.Id, start.Documents))
+        catch
         {
-            return new(null, EarlierBatchChanged);
+            await UnstageDocumentsAsync(batch.Id, start);
+            throw;
         }
 
         var from = earlier is null ? null : $"{earlier.Year} · {(await store.GetAsync<ManufacturingSite>(earlier.SiteId, cancellationToken))?.Name ?? earlier.SiteId}";

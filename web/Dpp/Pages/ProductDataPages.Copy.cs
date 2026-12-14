@@ -37,7 +37,10 @@ public sealed partial class ProductDataPages
 
     private static readonly SemaphoreSlim CopyGate = new(1, 1);
 
-    /// <summary>Called after each record a copy makes ("model", "batch", "site"); a test's way to fail a copy part way.</summary>
+    /// <summary>
+    /// Called after each record a copy makes ("model", "batch", "site", and <see cref="BatchDocumentStep"/> when a batch
+    /// starts from an earlier one); a test's way to fail a copy part way.
+    /// </summary>
     public Func<string, Task>? CopyStepHook { get; set; }
 
     /// <summary>
