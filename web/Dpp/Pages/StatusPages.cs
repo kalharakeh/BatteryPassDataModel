@@ -275,11 +275,22 @@ public sealed class StatusPages(DppStore store, RecordEditor editor, StatusChang
             ? (null, problem == SuccessionService.LinkNeedsPassport ? $"The details are saved, but not linked: {problem}." : $"Nothing was saved: {problem}.")
             : (link ? "Linked: the new passport is named, and this passport is inactive." : "The operator's details are saved.", null);
 
-    /// <summary>The team cancels the new passport; the card's message.</summary>
-    public async Task<(string? Done, string? Problem)> CancelSuccessorAsync(ChangeSender sender, string packId, CancellationToken cancellationToken = default) =>
-        await succession.CancelAsync(sender, packId, cancellationToken) is { } problem
+    /// <summary>What the card says when one more battery a new passport is made from is taken off it (finding D17).</summary>
+    public const string TakenOff = "This battery is off the new passport, and the old status is back. The new passport's draft stays for the others.";
+
+    /// <summary>
+    /// The team cancels the new passport; the card's message. For one more battery the new passport is made from (finding
+    /// D17), only that battery is taken off.
+    /// </summary>
+    public async Task<(string? Done, string? Problem)> CancelSuccessorAsync(ChangeSender sender, string packId, CancellationToken cancellationToken = default)
+    {
+        var oneOfSeveral = await store.GetAsync<BatteryPack>(packId, cancellationToken) is { Succession.SuccessorPackId: { } successorId } pack
+            && await store.GetAsync<BatteryPack>(successorId, cancellationToken) is { } successor
+            && successor.SuccessorOf != pack.Id;
+        return await succession.CancelAsync(sender, packId, cancellationToken) is { } problem
             ? (null, $"Nothing was cancelled: {problem}.")
-            : ("The new passport is cancelled, and the old status is back.", null);
+            : (oneOfSeveral ? TakenOff : "The new passport is cancelled, and the old status is back.", null);
+    }
 
     /// <summary>Reads the window and makes the change; null when the battery doesn't exist.</summary>
     public async Task<StatusChangeResult?> ChangeAsync(

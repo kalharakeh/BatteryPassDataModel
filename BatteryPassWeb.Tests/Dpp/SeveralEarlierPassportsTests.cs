@@ -119,7 +119,7 @@ public sealed class SeveralEarlierPassportsTests(MongoFixture mongo)
         var service = SuccessionTests.Service(rig);
         await service.AddEarlierAsync(Team, draftId, secondId);
 
-        Assert.Null(await service.CancelAsync(Team, secondId));
+        Assert.Equal((BatteryPassWeb.Dpp.Pages.StatusPages.TakenOff, (string?)null), await StatusChangeTests.Pages(rig).CancelSuccessorAsync(Team, secondId)); // not "the new passport is cancelled"
 
         var draft = await Pack(rig, draftId);
         Assert.Null(draft.EarlierPacks);
