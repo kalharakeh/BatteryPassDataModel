@@ -281,7 +281,7 @@ public sealed record BatteryPage(
         Versions,
         Values.Languages,
         ForTeam: true,
-        $"{ProductDataPages.FamilyHref(Sources.Model.FamilyId, Sources.Model.Id)}#modules",
+        FamilySections.Href(Sources.Model.FamilyId, Sources.Model.Id, FamilySections.Modules),
         !string.IsNullOrWhiteSpace(Sources.Model.ModuleDescription),
         FrozenAs: Publication.NoLongerActive ? Publication.Latest!.DppStatus : null,
         NewPassportHref: Status?.Succession is { Linked: true } next ? next.NewPassportLink : null);
@@ -1243,7 +1243,7 @@ public sealed class BatteryPages(
         return new PublicationView(active, await store.GetLatestVersionAsync(sources.Pack.Id, cancellationToken), groups, problems, later, await FilesAsync(sources, cancellationToken),
             report.Warnings.Where(warning => Numbered(warning) is null).ToArray())
         {
-            QuestionsHref = report.Blocking.Contains(PassportNeeds.QuestionsNotAnswered) ? $"{ProductDataPages.FamilyHref(sources.Model.FamilyId, sources.Model.Id)}#questions" : null,
+            QuestionsHref = report.Blocking.Contains(PassportNeeds.QuestionsNotAnswered) ? FamilySections.Href(sources.Model.FamilyId, sources.Model.Id, FamilySections.Questions) : null,
             ModelName = sources.Model.Name,
             Waiting = waiting,
         };
@@ -1289,9 +1289,9 @@ public sealed class BatteryPages(
         var href = BatteryHref(sources.Pack.Id);
         return holder switch
         {
-            Record.Model => new($"Model {sources.Model.Name}", $"{ProductDataPages.FamilyHref(sources.Model.FamilyId, sources.Model.Id)}#editor", attributes),
+            Record.Model => new($"Model {sources.Model.Name}", $"{FamilySections.Href(sources.Model.FamilyId, sources.Model.Id, FamilySections.Values)}#editor", attributes),
             Record.Version when sources.Version is { } version => new($"Software version {version.Number} of {sources.Model.Name}", $"{ProductDataPages.SoftwareVersionHref(version.Id)}#editor", attributes),
-            Record.Version => new($"Model {sources.Model.Name}: this battery has no software version", $"{ProductDataPages.FamilyHref(sources.Model.FamilyId, sources.Model.Id)}#versions", attributes),
+            Record.Version => new($"Model {sources.Model.Name}: this battery has no software version", FamilySections.Href(sources.Model.FamilyId, sources.Model.Id, FamilySections.Versions), attributes),
             Record.Batch => new($"Batch {sources.Batch.Year} · {sources.Site.Name}", $"/admin/batches/{Uri.EscapeDataString(sources.Batch.Id)}#editor", attributes),
             Record.Site => new($"Site {sources.Site.Name}", $"{ProductDataPages.SitesHref("site", sources.Site.Id)}#editor", attributes),
             Record.Operator => new($"Operator {sources.Operator.Name}", $"{ProductDataPages.SitesHref("operator", sources.Operator.Id)}#editor", attributes),

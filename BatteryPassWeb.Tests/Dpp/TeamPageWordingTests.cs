@@ -45,7 +45,7 @@ public sealed class TeamPageWordingTests
         var page = View("Batch.cshtml");
 
         Assert.Contains("bp-value-sources", page, StringComparison.Ordinal);
-        Assert.Contains("ProductDataPages.FamilyHref(Model.Family.Id, Model.Model.Id)", page, StringComparison.Ordinal);
+        Assert.Contains("FamilySections.Href(Model.Family.Id, Model.Model.Id, FamilySections.Values)", page, StringComparison.Ordinal);
         Assert.Contains("ProductDataPages.SitesHref(\"site\", Model.Site.Id)", page, StringComparison.Ordinal);
         Assert.Contains("RecordEditor.CountMissing(TargetKind.Site", page, StringComparison.Ordinal);
     }

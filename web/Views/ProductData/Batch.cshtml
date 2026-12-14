@@ -13,7 +13,7 @@
     <nav class="bp-breadcrumb" aria-label="Breadcrumb">
         <a href="/admin/families">Battery families</a>
         <a href="@ProductDataPages.FamilyHref(Model.Family.Id)">@Model.Family.Name</a>
-        <a href="@ProductDataPages.FamilyHref(Model.Family.Id, Model.Model.Id)#batches">@Model.Model.Name</a>
+        <a href="@FamilySections.Href(Model.Family.Id, Model.Model.Id, FamilySections.Batches)">@Model.Model.Name</a>
         <span aria-current="page">Batch @Model.Batch.Year · @Model.Site.Name</span>
     </nav>
     <header class="bp-page-heading">
@@ -28,7 +28,7 @@
                 <span>Their other values:</span>
             </li>
             <li>
-                <a href="@ProductDataPages.FamilyHref(Model.Family.Id, Model.Model.Id)#editor">Model @Model.Model.Name</a>
+                <a href="@(FamilySections.Href(Model.Family.Id, Model.Model.Id, FamilySections.Values))#editor">Model @Model.Model.Name</a>
                 <span class="@(modelState.Done ? "bp-done-note" : "bp-missing-note")">@modelState.Words</span>
             </li>
             <li>

@@ -46,7 +46,7 @@ public sealed class ModelQuestionsPagesTests(MongoFixture mongo)
         Assert.Null(result.Version);
         Assert.Contains(PassportNeeds.QuestionsNotAnswered, result.Report!.Blocking);
         Assert.False(page.Publication.Ready);
-        Assert.Equal("/admin/families/family-test?model=model-test#questions", page.Publication.QuestionsHref);
+        Assert.Equal("/admin/families/family-test?model=model-test&section=questions", page.Publication.QuestionsHref);
         Assert.DoesNotContain(PassportNeeds.QuestionsNotAnswered, page.Publication.Problems);
     }
 

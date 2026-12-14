@@ -10,7 +10,7 @@
     <nav class="bp-breadcrumb" aria-label="Breadcrumb">
         <a href="/admin/families">Battery families</a>
         <a href="@ProductDataPages.FamilyHref(Model.Family.Id)">@Model.Family.Name</a>
-        <a href="@ProductDataPages.FamilyHref(Model.Family.Id, Model.Model.Id)#versions">@Model.Model.Name</a>
+        <a href="@FamilySections.Href(Model.Family.Id, Model.Model.Id, FamilySections.Versions)">@Model.Model.Name</a>
         <span aria-current="page">Software version @Model.Version.Number</span>
     </nav>
     <header class="bp-page-heading">

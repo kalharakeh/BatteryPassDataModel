@@ -109,7 +109,7 @@ public sealed class BatteryPagesTests(MongoFixture mongo)
             page.Publication.Missing,
             group => Assert.Equal(("This battery", "/admin/batteries/pack-VPC8C05-6788#values", 13), (group.Record, group.Href, group.Attributes.Single().Number)),
             group => Assert.Equal(("This battery's live values", "/admin/batteries/pack-VPC8C05-6788#live", 63), (group.Record, group.Href, group.Attributes.Single().Number)),
-            group => Assert.Equal(($"Model {rig.Seed.Sources.Model.Name}", $"{ProductDataPages.FamilyHref(rig.Seed.Sources.Model.FamilyId, rig.Seed.Sources.Model.Id)}#editor", 21), (group.Record, group.Href, group.Attributes.Single().Number)));
+            group => Assert.Equal(($"Model {rig.Seed.Sources.Model.Name}", $"{FamilySections.Href(rig.Seed.Sources.Model.FamilyId, rig.Seed.Sources.Model.Id, FamilySections.Values)}#editor", 21), (group.Record, group.Href, group.Attributes.Single().Number)));
         Assert.Equal(3, page.Publication.MissingCount);
         Assert.Equal([11, 13, 17, 19], page.Values.Sections.SelectMany(section => section.Fields).Select(field => field.Attribute.Number));
         Assert.Null(page.Removal.Blocked);

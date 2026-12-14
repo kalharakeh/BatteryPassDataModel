@@ -47,7 +47,7 @@ public sealed class AuditLinesTests(MongoFixture mongo)
         Assert.Equal(["Battery model", "Team page"], line.Tags);
         var row = Assert.Single(line.Values);
         Assert.Equal(("Battery mass (#21)", "600 kg", "Saved"), (row.Name, row.After, row.Result));
-        Assert.Contains(line.Facts, fact => fact.Term == "Record" && fact.Href == "/admin/families/family-test?model=model-test#editor");
+        Assert.Contains(line.Facts, fact => fact.Term == "Record" && fact.Href == "/admin/families/family-test?model=model-test&section=values#editor");
     }
 
     [Fact]

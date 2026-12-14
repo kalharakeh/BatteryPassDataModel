@@ -658,7 +658,7 @@ public sealed class AuditLines(DppStore store, DocumentStore documents, Attribut
                 result.names[("dpp-model", model.Id)] = new(
                     "model",
                     model.Name,
-                    $"{ProductDataPages.FamilyHref(model.FamilyId, model.Id)}#editor",
+                    $"{FamilySections.Href(model.FamilyId, model.Id, FamilySections.Values)}#editor",
                     familyById.TryGetValue(model.FamilyId, out var family) ? $"of family {family.Name}" : null);
             }
 
