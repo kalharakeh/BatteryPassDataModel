@@ -194,6 +194,11 @@
         {
             <em class="bp-field-marker">@field.Marker</em>
         }
+        @if (field.DemoMarker is { } demo)
+        {
+            @* Decision 138: still the demo's example, as the list above the editor says, until someone changes it. *@
+            <span class="badge text-bg-warning" data-demo-value title="Copied from the demo data: replace it before a real battery is published.">@demo</span>
+        }
         @if (field.IsMissing)
         {
             <span class="bp-attr-missing">@field.MissingWords</span>

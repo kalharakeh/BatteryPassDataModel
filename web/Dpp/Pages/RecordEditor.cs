@@ -150,6 +150,12 @@ public sealed record EditorField(
     /// <summary>True on a battery's own editors (its values and live values, and the status window).</summary>
     public bool OnABattery { get; init; }
 
+    /// <summary>
+    /// "Demo value" or "Demo file" while the stored value is still the demo's example (decision 138, point 5): set by the
+    /// product data pages from the rule of their list (<see cref="Editing.ExampleValues.ByProperty"/>); null otherwise.
+    /// </summary>
+    public string? DemoMarker { get; init; }
+
     /// <summary>True when this input of a grouped value should be marked as refused.</summary>
     public bool IsRefused(FormInput input) =>
         Refusal is not null && (RefusedParts.Count == 0 || RefusedParts.Contains(input.Path));

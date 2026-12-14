@@ -44,14 +44,30 @@ public static partial class ExampleValues
             || text.Contains("demo data", StringComparison.OrdinalIgnoreCase)
             || DemoWord().IsMatch(text));
 
+    /// <summary>The marker at a field whose value is still the demo's example (decision 138, point 5).</summary>
+    public const string DemoValueWords = "Demo value";
+
+    /// <summary>The marker at a document field that still links the copied demo file.</summary>
+    public const string DemoFileWords = "Demo file";
+
     /// <summary>
     /// A record's example values and files, in attribute order. <paramref name="exampleDocumentIds"/> are the copied demo
     /// documents the record was given; a document attribute that links one of them is an example file.
     /// </summary>
-    public static IReadOnlyList<ExampleItem> Of(IReadOnlyDictionary<string, AttributeValue> values, IReadOnlyCollection<string>? exampleDocumentIds = null)
+    public static IReadOnlyList<ExampleItem> Of(IReadOnlyDictionary<string, AttributeValue> values, IReadOnlyCollection<string>? exampleDocumentIds = null) =>
+        Collect(values, exampleDocumentIds).Select(item => item.Item).ToArray();
+
+    /// <summary>
+    /// The same examples as <see cref="Of"/>, by attribute property: the list above an editor and the
+    /// marker at each field (decision 138) come from this one rule.
+    /// </summary>
+    public static IReadOnlyDictionary<string, ExampleItem> ByProperty(IReadOnlyDictionary<string, AttributeValue> values, IReadOnlyCollection<string>? exampleDocumentIds = null) =>
+        Collect(values, exampleDocumentIds).ToDictionary(item => item.Property, item => item.Item, StringComparer.Ordinal);
+
+    private static IReadOnlyList<(string Property, ExampleItem Item)> Collect(IReadOnlyDictionary<string, AttributeValue> values, IReadOnlyCollection<string>? exampleDocumentIds)
     {
         ArgumentNullException.ThrowIfNull(values);
-        var items = new List<(int Number, ExampleItem Item)>();
+        var items = new List<(int Number, string Property, ExampleItem Item)>();
         foreach (var (key, value) in values)
         {
             var attribute = AttributeCatalog.FindByProperty(key);
@@ -63,15 +79,15 @@ public static partial class ExampleValues
             var label = $"{attribute.Label} {attribute.Name}";
             if (DppLinks.RestrictedDocumentProperties.Contains(key) && exampleDocumentIds is { Count: > 0 } && LinkedDocument(value.Value) is { } documentId && exampleDocumentIds.Contains(documentId))
             {
-                items.Add((attribute.Number, new ExampleItem(label, IsFile: true)));
+                items.Add((attribute.Number, key, new ExampleItem(label, IsFile: true)));
             }
             else if (IsExampleText(value.Value))
             {
-                items.Add((attribute.Number, new ExampleItem(label, IsFile: false)));
+                items.Add((attribute.Number, key, new ExampleItem(label, IsFile: false)));
             }
         }
 
-        return items.OrderBy(item => item.Number).Select(item => item.Item).ToArray();
+        return items.OrderBy(item => item.Number).Select(item => (item.Property, item.Item)).ToArray();
     }
 
     /// <summary>Every example value and file a battery's passport would hold: its own, its batch's, model's, software version's, site's and operator's.</summary>

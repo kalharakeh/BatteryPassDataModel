@@ -308,7 +308,8 @@ public sealed partial class ProductDataPages(
                 counts[batch.Id].Packs,
                 counts[batch.Id].Published))
             .ToArray();
-        var view = await EditorAsync(TargetKind.Model, selected.Id, selected.Name, await ModelEditorValuesAsync(selected, cancellationToken), $"/admin/models/{Uri.EscapeDataString(selected.Id)}", FamilyHref(familyId, selected.Id), state, cancellationToken, selected.Answers());
+        var modelValues = await ModelEditorValuesAsync(selected, cancellationToken);
+        var view = await EditorAsync(TargetKind.Model, selected.Id, selected.Name, modelValues, $"/admin/models/{Uri.EscapeDataString(selected.Id)}", FamilyHref(familyId, selected.Id), state, cancellationToken, selected.Answers(), family.IsDemo || selected.IsDemo ? null : ExampleValues.ByProperty(modelValues, selected.ExampleDocumentIds));
         return new FamilyPage(family, chips, selected, rows, sites, view)
         {
             Removal = removal,
@@ -381,7 +382,7 @@ public sealed partial class ProductDataPages(
         }
 
         var href = SoftwareVersionHref(version.Id);
-        var view = await EditorAsync(TargetKind.Version, version.Id, $"Software version {version.Number}", version.Values, href, href, state, cancellationToken, model.Answers());
+        var view = await EditorAsync(TargetKind.Version, version.Id, $"Software version {version.Number}", version.Values, href, href, state, cancellationToken, model.Answers(), family.IsDemo || version.IsDemo ? null : ExampleValues.ByProperty(version.Values));
         return new SoftwareVersionPage(version, model, family, view, (await store.FindPackIdsOnVersionAsync(version.Id, cancellationToken)).Count);
     }
 
@@ -481,7 +482,7 @@ public sealed partial class ProductDataPages(
         }
 
         var href = $"/admin/batches/{Uri.EscapeDataString(batch.Id)}";
-        var view = await EditorAsync(TargetKind.Batch, batch.Id, $"Batch {batch.Year} · {site.Name}", batch.Values, href, href, state, cancellationToken);
+        var view = await EditorAsync(TargetKind.Batch, batch.Id, $"Batch {batch.Year} · {site.Name}", batch.Values, href, href, state, cancellationToken, examples: batch.IsDemo ? null : ExampleValues.ByProperty(batch.Values, batch.ExampleDocumentIds));
         return new BatchPage(batch, model, family, site, view) { ModelState = Completeness.OfModel(model, await ModelMissingAsync(model, cancellationToken)), Examples = batch.IsDemo ? [] : ExampleGroup.Of($"Batch {batch.Year} · {site.Name}", Editing.ExampleValues.Of(batch.Values, batch.ExampleDocumentIds)) };
     }
 
@@ -504,13 +505,13 @@ public sealed partial class ProductDataPages(
         if (sites.FirstOrDefault(site => site.Id == siteId) is { } selectedSite)
         {
             var href = $"/admin/sites/{Uri.EscapeDataString(selectedSite.Id)}";
-            view = await EditorAsync(TargetKind.Site, selectedSite.Id, selectedSite.Name, selectedSite.Values, href, SitesHref("site", selectedSite.Id), state, cancellationToken);
+            view = await EditorAsync(TargetKind.Site, selectedSite.Id, selectedSite.Name, selectedSite.Values, href, SitesHref("site", selectedSite.Id), state, cancellationToken, examples: selectedSite.IsDemo ? null : ExampleValues.ByProperty(selectedSite.Values));
             chosen = selectedSite;
         }
         else if (operators.FirstOrDefault(item => item.Id == operatorId) is { } selectedOperator)
         {
             var href = $"/admin/operators/{Uri.EscapeDataString(selectedOperator.Id)}";
-            view = await EditorAsync(TargetKind.Operator, selectedOperator.Id, selectedOperator.Name, selectedOperator.Values, href, SitesHref("operator", selectedOperator.Id), state, cancellationToken);
+            view = await EditorAsync(TargetKind.Operator, selectedOperator.Id, selectedOperator.Name, selectedOperator.Values, href, SitesHref("operator", selectedOperator.Id), state, cancellationToken, examples: selectedOperator.IsDemo ? null : ExampleValues.ByProperty(selectedOperator.Values));
             chosen = selectedOperator;
         }
 
@@ -1167,10 +1168,22 @@ public sealed partial class ProductDataPages(
         string cancelHref,
         EditorState? state,
         CancellationToken cancellationToken,
-        ModelAnswers? answers = null)
+        ModelAnswers? answers = null,
+        IReadOnlyDictionary<string, ExampleItem>? examples = null)
     {
         var refusals = state?.Save.Refusals(editor.Forms);
         var sections = await editor.SectionsAsync(kind, id, editor.EditedAttributes(kind), stored, answers ?? ModelAnswers.NotAnswered, state?.Post, refusals, cancellationToken);
+        if (examples is { Count: > 0 })
+        {
+            // The demo's example values and files, marked at their fields as the list above names them (decision 138).
+            sections = sections.Select(section => section with
+            {
+                Fields = section.Fields.Select(field => examples.TryGetValue(field.Attribute.Property, out var example)
+                    ? field with { DemoMarker = example.IsFile ? ExampleValues.DemoFileWords : ExampleValues.DemoValueWords }
+                    : field).ToArray(),
+            }).ToArray();
+        }
+
         var published = await editor.AffectedAsync(kind, id, cancellationToken);
         var recordKind = kind switch
         {
