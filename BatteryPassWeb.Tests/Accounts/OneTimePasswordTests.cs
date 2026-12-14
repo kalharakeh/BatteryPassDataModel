@@ -55,7 +55,12 @@ public sealed class OneTimePasswordTests(MongoFixture mongo)
         var reset = await ResetAsync(rig, newPerson);
         Assert.False(await AsksForANewPasswordAsync(rig, newPerson, invitation));
 
-        clock.Now = clock.Now.AddMinutes(61); // the reset expired unused; the invitation had days to go
+        // A reset for an invited person lasts until the invitation ends (decision 138, package CL), not 60 minutes.
+        clock.Now = clock.Now.AddMinutes(61);
+        Assert.True(await AsksForANewPasswordAsync(rig, newPerson, reset));
+        Assert.False(await AsksForANewPasswordAsync(rig, newPerson, invitation));
+
+        clock.Now = clock.Now.AddDays(7); // the reset expired unused, with the invitation
         Assert.False(await AsksForANewPasswordAsync(rig, newPerson, reset));
         Assert.False(await AsksForANewPasswordAsync(rig, newPerson, invitation));
         Assert.False(await rig.Auth.ConsumeTemporaryPasswordAsync(newPerson, invitation, Chosen));

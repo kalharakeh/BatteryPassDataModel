@@ -488,7 +488,8 @@ public sealed class AuthService : IDisposable, IAsyncDisposable
     public DateTimeOffset UtcNow => _clock.GetUtcNow();
 
     /// <summary>
-    /// "Forgot password": a one-time password for 60 minutes, mailed to the account. Nothing is stored, mailed or logged for
+    /// "Forgot password": a one-time password for 60 minutes (or, for an account with an open invitation, until the
+    /// invitation ends), mailed to the account. Nothing is stored, mailed or logged for
     /// an address with no account (weak spot W19), and an account gets at most <see cref="ResetLimits.PerHour"/> mails an
     /// hour and <see cref="ResetLimits.PerDay"/> a day, whoever asks; a request above that makes, closes and changes nothing
     /// (only the audit log notes it, once an hour).
@@ -524,7 +525,17 @@ public sealed class AuthService : IDisposable, IAsyncDisposable
             return await NoteResetLimitAsync(normalizedEmail, remoteIp, cancellationToken) ? PasswordResetOutcome.LimitedNoted : PasswordResetOutcome.Limited;
         }
 
-        var issued = await CreateOneTimePasswordAsync(user, normalizedEmail, OneTimePasswordMail.Reset, remoteIp, start => start.AddMinutes(60), cancellationToken);
+        // A reset's mail closes every older one-time password (W5), an open invitation's too. So that a stranger's "Forgot
+        // password" never cuts an invitation down to 60 minutes, a reset for an invited account lasts until the invitation
+        // ends (decision 138, point 5); the invitation's own end doesn't change.
+        var invitationEnd = Invitations.Until(user);
+        var issued = await CreateOneTimePasswordAsync(
+            user,
+            normalizedEmail,
+            OneTimePasswordMail.Reset,
+            remoteIp,
+            start => invitationEnd is { } end && end > start.AddMinutes(60) ? end : start.AddMinutes(60),
+            cancellationToken);
         if (!_emailSender.IsConfigured)
         {
             await RecordNotConfiguredAsync(issued.RequestId, cancellationToken);
