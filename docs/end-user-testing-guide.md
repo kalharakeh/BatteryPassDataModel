@@ -45,6 +45,8 @@ Each step says what to do, then **Expected:** what should happen.
    **Expected:** no list: "No published battery passport was found for …". A visitor's near matches start at the beginning of a serial number and need three letters or digits.
 13. Open `/no-such-page`, then `/api/no-such-call`.
    **Expected:** the first shows the "Page not found" page with the home search (status 404); the second is a plain 404 with no page.
+14. On the home page, `/help` and `/login`, press Tab once and then Enter.
+   **Expected:** the first Tab stop is "Skip to content" (it shows when it has focus), and Enter moves to the page's main part.
 
 ## 2. Customer user: `demo.north.user@example.test`
 
@@ -55,11 +57,11 @@ Log in.
    **Expected:** DEMO-C7M-0001 and DEMO-C7M-0003 only (demo-north's published batteries), each with both badges.
 2. Open DEMO-C7M-0001's detail page (its icon in the Registry).
    **Expected:**
-   - tabs Purchaser, Shared, Live values, Modules, then the public sections; no Authorities tab;
-   - every value says when it was measured or entered, and how;
-   - the Purchaser tab ends with the repair history.
+   - tabs "Condition and use", "Dismantling and safety" and "Live values", then the public sections; no "Test reports" tab (that one is for the authorities) and no Modules tab (the header shows the module count);
+   - every changing value shows a short date; the ⓘ beside it (on hover, or on the tab) says when it was measured or entered and how, and gives the value's number in the EU's long list (for example #79);
+   - "Condition and use" holds the purchaser's values, with no repair history.
 3. The Live values tab.
-   **Expected:** a small chart per value for the last 7 days, and "All readings" folded below.
+   **Expected:** the latest state of charge and cycles, each with its last 7 days; short bar charts for the time at each temperature and at each state of charge (bands with no time are left out; "Show all N bands" shows them); the latest readings as a list, with "Show all N readings".
 4. Open `/dpp/DEMO-C13M-0001/detail` (demo-south's).
    **Expected:** the public sections only.
 5. Open `/help`.
@@ -74,52 +76,56 @@ Log in.
 
 ## 3. Customer admin: `demo.north.admin@example.test`
 
-1. Log in, and open the Registry if you are not on it.
-   **Expected:** you land on the Registry: demo-north's batteries, "Your customer ID: demo-north" at the top (with a button that copies it), and a "Waiting for you" card for DEMO-CORE-0001 from demo-fleet. The top bar has Registry, Admin and Help; Admin opens on Batteries, with Users and API tokens beside it and the customer ID at its top too.
+1. Log in.
+   **Expected:** you land on Admin, Batteries: demo-north's batteries, "Your customer ID: demo-north" at the top (with a button that copies it), and a "Waiting for you" card for DEMO-CORE-0001 from demo-fleet. The top bar has Admin (with the number of hand-overs waiting) and Help, and no Registry; `/registry` leads to the same page. Users and API tokens are beside Batteries.
 2. Open DEMO-C7M-0001's battery page (its battery-page icon).
    **Expected:**
    - a header with the picture, the two badges and the facts;
    - a side menu with one section at a time;
    - on a phone, a section picker, and the actions in a bar at the bottom.
-3. Live values: change the state of charge and save.
-   **Expected:** saved in place, with no new version; the detail page shows the new value with its time.
+3. Live values: change the state of charge and save. The form offers the state of charge and the charging and discharging cycles.
+   **Expected:** saved in place, with no new version; the detail page shows the new value with its time. A reading measured earlier than the one already saved goes into the history only.
 4. Accident reports: "Add a report" with a small PDF.
    **Expected:** listed. The passport's accident page lists it for the battery's readers.
-5. Change status: choose "Repaired", describe the repair, keep the pre-filled values, Next, confirm.
+5. Change status: open the window and read the choices, then Cancel.
    **Expected:**
-   - the battery stays re-used;
-   - the repair history gains the entry;
-   - a new version is published;
+   - "Prepared for re-use and placed on the market again", "Remanufactured", "Repurposed" and "Waste"; no "Repaired" (a repair isn't a status change) and no "Correct the values" (only the team makes that change, section 4, step 31);
    - every choice and button in the window is fully visible at every size.
    Then choose "Waste" on a battery you can spare, such as one the team has made for the test.
    **Expected:** a second question ("Yes, it is waste" or "No, go back"). After "Yes", the status is waste and only the team can undo it (section 4, step 8).
-6. Add a note.
-   **Expected:** the history gains a "Correction" entry, with no new version.
+6. Open the battery page's History.
+   **Expected:** every change has a line with who and when; there is no "Add a note" and no repair entry.
 7. Upload a file: download "An upload file" from `/help`, choose it, then "Check the file".
-   **Expected:** the check lists what would change, including the repair line and the kept values. "Save" saves it, and it shows under Earlier uploads.
+   **Expected:** the check lists what would change: the state of charge (#63) with its value now and in the file, and "Will be saved" beside it. "Save" saves it, and it shows under Earlier uploads. Change the file's `measuredAt` to a day before today and check again: the line says "Older than the saved reading (…): kept in the history only".
 8. Hand over…: type the receiving customer's ID, `demo-south`.
    **Expected:**
-   - the app shows "Demo South Operations" to confirm;
-   - after confirming, the battery waits and stays demo-north's until demo-south's admin accepts.
+   - the app shows "Demo South Operations" to confirm, and says their admins find it at the top of their Admin page;
+   - after confirming, the battery waits and stays demo-north's until demo-south's admin accepts;
+   - the receiving customer's admins get an e-mail (only where the mail flow is set up; otherwise the page says the e-mail to their admins couldn't be sent, and they still see the hand-over on their Admin page);
+   - a waiting hand-over is cancelled by itself when the battery's passport stops being active (for example when a new passport replaces it).
    - (Cancel it, or have `demo.south.admin` decline, to keep the demo as it was.)
-9. On the Registry's "Waiting for you" card, press Accept for DEMO-CORE-0001.
+9. On Admin, Batteries, on the "Waiting for you" card, press Accept for DEMO-CORE-0001.
    **Expected:** it becomes demo-north's. `demo.fleet.user` then sees it as the public does.
 10. Admin, Users and API tokens.
     **Expected:**
     - "Give guest access" with a new address, one battery and a last day next week: the "Guests" list shows "Invited, not logged in yet"; logged in as the guest, the Registry shows only that battery and nothing else of demo-north; "End access" on the row makes it "Ended on …" and the guest's Registry empty;
-    - "Add user" with a new address (no password field) makes an account in demo-north and sends an invitation; the row says "Invited, not logged in yet (until …)"; the invitation's one-time password leads to "Change temporary password", and the person's own password then works;
+    - "Add user" with a new address (no password field) makes an account in demo-north and sends an invitation; the row says "Invited, not logged in yet (until …)"; the invitation's one-time password leads to "Change temporary password", and the person's own password then works; where the mail flow isn't set up the row says "Invitation not sent";
+    - "Forgot password" for a person who was invited and has not chosen a password: the e-mailed password works until the invitation ends, and the invitation's end date stays (needs the mail flow);
+    - "Add user" with an address that already has an account, even in other capitals, is refused: "This address already has an account. Change it from its row in the list.";
     - "Add user" with `demo.msa@example.test` and a typed password gives "This person already has an account. They were added to your customer; …", and the name and password stay as they were;
     - a person from another customer, a team account or your own account can't be changed: "You can't change this person's account here. Ask the Scania team.";
     - the x beside a customer asks first ("Remove from this customer"), then removes the person;
     - a typed password of fewer than 12 characters is refused;
     - a new token's value is shown once;
     - "Deactivate token" switches a token off.
-11. Open a demo-south battery's page address, e.g. a manage link copied from `demo.south.admin`'s Registry.
+11. Open a demo-south battery's page address, e.g. a manage link copied from `demo.south.admin`'s Admin, Batteries.
     **Expected:** refused.
 12. After the team has taken demo-north's written authorisation away (section 4, step 23), open DEMO-C7M-0001's battery page again.
     **Expected:** a line says the Scania team hasn't recorded your authorisation; every section shows its values and no form; Change status and Hand over are disabled and open no window; declining or cancelling a hand-over still works and accepting doesn't.
 13. With a model's questions unanswered (section 4, step 21), open a published battery of that model, Status section.
-    **Expected:** "No status change can be made now: the passport can't get a new version until …", naming what is missing and who adds it; no "Change status"; "Add a note" is still offered. After the missing live value is typed: "Version N of the passport is published, with the saved changes that were waiting."
+    **Expected:** "No status change can be made now: the passport can't get a new version until …", naming what is missing and who adds it; no "Change status". After the missing live value is typed: "Version N of the passport is published, with the saved changes that were waiting."
+14. The team adds `demo.north.admin@example.test` as a user of demo-south (Admin, Users). Log in again as `demo.north.admin`, open Admin, Batteries.
+    **Expected:** demo-south's batteries are listed too, with the notice "This data is shared with you under the Battery Regulation for your role as Customer admin…", and a Customer filter. (Take the person off demo-south again afterwards.)
 
 ## 4. The team
 
@@ -128,13 +134,14 @@ Log in.
 
 1. Admin, Batteries tab.
    **Expected:** every battery, drafts included, one row per battery, with both badges.
-2. DEMO-C7M-0002 (a draft).
+2. DEMO-C13M-0002 (a draft with one value missing).
    **Expected:**
-   - the missing values are listed once;
+   - "Not ready to publish yet": the missing value (#17, Manufacturing date) is listed once;
    - each field says required by Feb 2027, required later or conditional;
    - Publish stays blocked until the Feb 2027 values are in.
-3. Fill them in and Publish.
+3. Fill it in, and Publish. Then open DEMO-C7M-0002 (a draft that is ready) and Publish it.
    **Expected:**
+   - DEMO-C7M-0002 says "Ready to publish", with no missing value;
    - version 1 is published, signed, with a QR code;
    - the public page opens from the QR code;
    - the detail page says "Signature: Verified".
@@ -150,6 +157,7 @@ Log in.
    **Expected:**
    - the battery page asks who places it on the market;
    - "Scania" makes a draft new passport from the old battery;
+   - the draft's Economic operator has a "Change" (the full list); a draft made from a battery keeps that battery's batch;
    - publishing it makes the old one inactive and links the two.
 8. The battery the customer admin set to waste (section 3, step 5): open its battery page, Change status, "Undo the waste", with a reason.
    **Expected:** the battery goes back to the status of the last version before the waste, a new version is published, and the history shows the undo.
@@ -170,7 +178,7 @@ Log in.
    - an Excel file with that release's ten IDs, one row per ID: serial number, battery ID, QR code address (a link), model, reference, released by and when, status, and the QR code as a picture; scanning a picture gives its row's address;
    - a sheet of labels (press "Print or save as PDF" and print at 100 %): A4, three to a row, each QR code 45 mm square with the serial number and model under it, the address in small print and dashed cut lines, and the addresses listed on the last page. Each code scans to the address under it. The demo data's release offers no "Print labels".
 14. Create battery: a Compact 7M batch, pick VPC-12221.
-   **Expected:** the picker offers Compact 7M's IDs first, then any model's, then the test IDs (the demo's spares); the software version 01.32.07 is already chosen (the model's only one); the draft shows `UN778474481-VPC-12221` and its QR code, with "Software version 01.32.07" on its page; the ID is Used.
+   **Expected:** the picker offers Compact 7M's IDs first, then any model's, then the test IDs (the demo's spares); the draft shows `UN778474481-VPC-12221` and its QR code; the ID is Used. No software version is asked for or shown (the setting `DPP_SOFTWARE_VERSIONS` is off); with it on, the model's only version is already chosen and the page shows it.
 15. On that draft, More: Change its battery ID…, VPC-12222.
    **Expected:** the draft now has VPC-12222 and its ID; VPC-12221 is Available again.
 16. All IDs: search VPC-12230; in its row's ⋯ menu, Void…, with a reason. Then tick "Show voided", and then "Show test IDs".
@@ -193,7 +201,7 @@ Log in.
    - on a model with a published battery, a Yes the battery lacks the values for asks first, with "Save the answers anyway";
    - a warranty of 8 years is kept as P8Y and shows "8 years" (18 months shows as 18 months); 0 and "P99999999999Y" are refused with "The warranty must be a whole number of years (1 to 100) or months (1 to 1200)."; the rated capacity #57 is listed as needed.
 22. New battery, with the battery system's export for its serial number (the help's export file, for a draft's serial).
-   **Expected:** "Draft battery created with its export's readings. Saved: N values, and the module list was set (the numbers depend on the file)." The overview shows the state of charge and cycles; #87 is not asked for: it reads as the export's four extreme-temperature times, in minutes, once an export with them is uploaded. If the export has the two histograms, the Live values tab shows them as bars (time at each temperature, time at each state of charge). An export for another serial creates nothing. The manufacturing date is the export's production date; when the export has none that can be true (before 2015-01, after the export, or the all-zeros date of the real exports), it is the month of the export, and the message says "The manufacturing date was taken from the export's date, YYYY-MM, …". A date typed on the form is kept.
+   **Expected:** "Draft battery created with its export's readings. Saved: N values, and the module list was set (the numbers depend on the file)." The overview shows the state of charge and cycles; #87 is not asked for: the passport shows the battery system's temperature histogram there, and it never holds up publishing. The export's extreme-temperature times (E1 to E4) are not kept. If the export has the two histograms, the Live values tab shows them as bars (time at each temperature, time at each state of charge). An export for another serial creates nothing. The manufacturing date is the export's production date; when the export has none that can be true (before 2015-01, after the export, or the all-zeros date of the real exports), it is the month of the export, and the message says "The manufacturing date was taken from the export's date, YYYY-MM, …". A date typed on the form is kept.
 23. Clusters tab, open demo-north: "Written authorisation": take it away, then record it again with today's date.
    **Expected:** the row's tag changes between "Authorised …" and "Not authorised"; the audit log has both entries; a future date is refused; with it away, `demo.north.admin`'s page and token are read only (section 3, step 12); "Reset demo data" keeps it away if you took it away, and ticks the others.
 24. A published battery whose model says Yes to a question it lacks a value for (step 21), then the battery list.
@@ -209,16 +217,32 @@ Log in.
    - Battery IDs: the test release isn't counted and goes with the reset; a real battery can't go into a demo customer ("A real battery can't belong to a demo customer.").
 28. A key change (only with the person who runs the site): restart the app with another `BATTERY_PASS_SIGNING_PRIVATE_KEY_BASE64`.
    **Expected:** the battery page's versions say "Not verified / Signed with a key this site doesn't know." (the team's page also says to list the earlier key in `BATTERY_PASS_SIGNING_TRUSTED_PUBLIC_KEYS`), the public data says `"proof": null`, and with the earlier key listed everything is Verified again.
+29. A model's page, "Passport values", the box "Search these values".
+   **Expected:** type `45`, a part of a name (`carbon`) or part of a value: the values that don't match step aside, and a line says "N of M values match."; a search with no match says "0 of M values match. Clear the search to see them all."; Esc or Clear shows everything again. (It needs JavaScript.) A family copied as real product data shows a yellow "Demo value" (or "Demo file") mark on each value still copied from the demo.
+30. A draft, "Batch" and "Economic operator", each with its "Change". Then, on a model's Batches tab, "Add batch" with "Start from" a copy of an earlier batch.
+   **Expected:**
+   - the Batch change offers the model's batches only ("Only while the battery is a draft… for another model, remove the draft and create it again."); the operator change offers the full list; neither is offered once the battery is published;
+   - a copied batch brings its values and documents, and the page says to check them; if its year and site are taken, no batch is added and the page says why.
+31. A published battery, Change status: "Correct the values" (a mistyped value, or a value that changed after a repair).
+   **Expected:** the status stays, the changed value gets a new version, and there is no "Repaired" choice anywhere. The cluster admin's status window has no "Correct the values".
+32. A new passport made from a remanufactured battery: on its draft, "Add an earlier passport…" (it lists batteries of the same customer with the same status that are waiting), then "Remove" beside one.
+   **Expected:** "Added. Its passport becomes inactive when this one is published."; the draft says "Also made from … Their passports become inactive too."; "Remove" takes it off. Publishing makes every earlier passport inactive. Removing the passport (step 25) takes every earlier passport of it with it.
+33. Users: two accounts that share one address (older data can have them), or an address typed in other capitals.
+   **Expected:** one account per address, capitals not counted; "Add user" refuses an address that has an account. For two accounts with one address, the person uses the newest e-mail they were sent; don't delete either account or change either address on the Users page.
+34. Open `/admin/leftover-files` (no menu link).
+   **Expected:** a list of files the database still stores but nothing in the app points to; it only lists, and deletes nothing. Look at each file's date before anyone removes it.
+35. The economic operator's page (#7) and the manufacturing site's page (#12): the identifier.
+   **Expected:** the fixed start `iso6523-actorid-upis::0060:` is shown; you type the 9-digit DUNS number and the start is added for you; any other form is kept whole.
 
 ## 5. Market surveillance: `demo.msa@example.test`
 
 1. Registry.
    **Expected:** every published battery, the invalid and marked ones included.
 2. DEMO-C7M-0001's detail page.
-   **Expected:** Purchaser, Shared, Authorities, Live values and Modules, then the public sections.
+   **Expected:** "Condition and use", "Dismantling and safety", "Test reports" and "Live values", then the public sections; no Modules tab. "Test reports" lists #7, #12, #13 and #29.
 3. DEMO-C7M-0003.
    **Expected:** invalid, with the reason "Demo: wrong carbon footprint figures".
-4. On an active passport's detail page, in the Purchaser card, press Mark as invalid…, give a reason, then confirm ("Continue", then "Yes, mark it").
+4. On an active passport's detail page, on the "Condition and use" tab, press Mark as invalid…, give a reason, then confirm ("Continue", then "Yes, mark it").
    **Expected:**
    - the public page says invalid;
    - no Undo for market surveillance (only the team undoes it);
@@ -230,17 +254,17 @@ Log in.
 
 For each account, open the Registry and DEMO-C7M-0001's detail page.
 
-| Account | Expected tabs before the public sections | Shared tab lists |
+| Account | Expected tabs before the public sections | "Dismantling and safety" lists |
 |---|---|---|
-| `demo.notified-body@example.test` | Shared, Authorities | Materials, dismantling, part numbers, spare parts, safety measures |
-| `demo.commission@example.test` | Shared, Authorities | Materials, dismantling, part numbers, spare parts, safety measures |
-| `demo.repair@example.test` | Shared | Materials, dismantling, part numbers, spare parts, safety measures |
-| `demo.recycling@example.test` | Shared | Materials, dismantling, safety measures |
-| `demo.treatment@example.test` | Shared | Safety measures |
+| `demo.notified-body@example.test` | Dismantling and safety, Test reports | Materials, dismantling, part numbers, spare parts, safety measures |
+| `demo.commission@example.test` | Dismantling and safety, Test reports | Materials, dismantling, part numbers, spare parts, safety measures |
+| `demo.repair@example.test` | Dismantling and safety | Materials, dismantling, part numbers, spare parts, safety measures |
+| `demo.recycling@example.test` | Dismantling and safety | Materials, dismantling, safety measures |
+| `demo.treatment@example.test` | Dismantling and safety | Safety measures |
 
 **Expected for all five:**
 - the Registry lists every published battery;
-- no Purchaser, Live values or Modules tab;
+- no "Condition and use", "Live values" or Modules tab;
 - `/help` shows "What your account adds", naming exactly these values;
 - a restricted document (e.g. the dismantling manual) downloads only for the roles whose tab lists it.
 - a public document kept in the app downloads for anyone once the battery is published; before that, only for the team.
@@ -258,7 +282,7 @@ Use the tokens copied after the reset, on `/help/api`'s workbench or with any HT
 4. demo-north's "Read and write live values" token, the same POST with a state of charge.
    **Expected:** saved. The live value history shows it.
 5. The same token, `POST /api/external/v1/uploads?preview=true` with the help's upload file.
-   **Expected:** the battery is refused: "status changes are made on the battery's page" (the file carries a repair).
+   **Expected:** the check lists the state of charge (#63) as saved (or "kept in the history only" when it is older than the saved reading), and nothing is saved. Add `"reason": "repair"` to the entry: it is refused, "a repair isn't a status change; leave reason out, and if a value changed, the team corrects it with "Correct the values" on the battery's page". Add a status instead: "status changes are made on the battery's page".
 6. The demo data's "Demo team (full access)" token: `GET /api/external/v1/batches`, then `POST /api/external/v1/batteries` with `"batterySerialNumber": "DEMO-SPARE-0001"`.
    **Expected:** a new draft demo battery with that released ID. The same with a serial number that isn't released is refused.
    A demo token on a battery that isn't demo is answered as an unknown ID, and no change is accepted.
@@ -270,6 +294,10 @@ Use the tokens copied after the reset, on `/help/api`'s workbench or with any HT
    **Expected:** each battery has `passport: { outcome, version, blocking }`: "new version", "nothing changed" or "held back". With demo-north's authorisation taken away, a cluster token's POST of a live value is 403 with the line.
 10. Any call for a removed battery.
    **Expected:** 410 with "This battery's passport no longer exists. It was removed after the battery was recycled or exported."
+11. A token that may write live values: `POST …/live-values` with `stateOfChargeSoC`, `numberOfChargingCycles` and `numberOfDischargingCycles`; then once with `timeSpentInExtremeTemperaturesAboveBoundary`.
+   **Expected:** the first three are saved (#63, E23, E24); the extreme-temperature time is answered "ignored: the extreme-temperature times (E1–E4) are no longer kept, so this value was left out". `GET …/values?path=E1` says "Not an attribute of the passport."
+12. `GET …/batteries/<ID>/paths`, find #21 and #92.
+   **Expected:** the API's `name` is still "Battery mass" and "Information on accidents" (an integration's contract); the pages say "Battery weight" and "Negative events (such as accidents)". The key and the number are the same.
 
 ## 8. The live site: no demo data
 
@@ -280,7 +308,7 @@ The team's own account, on a site with `ENABLE_DEMO_DATA=false`. Trial batteries
 2. **The lock.** Type a wrong password for a test account, 11 times, from one network.
    **Expected:** the right password is then refused from that network with "Invalid email or password. Try again later.", but logs in from another network (a phone on mobile data). "Forgot password" works while the lock is on: its temporary password logs in, and choosing a new password unlocks the account at once.
 3. **Load the product data.** Battery families, "Load product data from Excel". Choose the filled workbook and its files, press **Check**.
-   **Expected:** a list of what would be saved, and every problem by sheet, row and column. Nothing is saved yet.
+   **Expected:** a list of what would be saved, and every problem by sheet, row and column. Nothing is saved yet. A problem names the workbook's own row, which can differ from the page's name ("Models, Battery mass, …" is "Battery weight" on a model's page).
 4. **Fix and load.** Correct the workbook until the check says "No problems", then press **Load**.
    **Expected:** the family, its models, batches, site, operator, hazardous substances and documents are on their pages, with the workbook's values and no demo example.
 5. **Again.** Press Check with the same workbook.
@@ -312,7 +340,7 @@ The team's own account, on a site with `ENABLE_DEMO_DATA=false`. Trial batteries
 16. **A save that would leave published passports short.** On a published battery's model, empty a voltage's test temperatures and save. In the workbook, give the model a critical raw material that isn't on the EU's list and press **Check**.
     **Expected:** the page refuses the save, naming what would be missing; fill in the part too, or keep the value as it was. The check shows the raw material as a problem at its cell. Internal resistance is typed in ohms with decimals (45 milliohm is 0.045) and shows as typed.
 17. **The EU format card.** On a battery's page, find "EU format".
-    **Expected:** it says whether the passport as the EU registry reads it passes the EU's checks, and what it lacks if not.
+    **Expected:** it says whether the passport as the EU registry reads it passes the EU's checks, and what it lacks if not. It may also say "Sent in part": one spare-parts document is sent (#46, or #47 when there is no #46), and the other says it wasn't. After a status change it says "Left out of the EU view": the model's power, internal resistance, round-trip efficiency and expected lifetime in cycles are the model's starting values, so they aren't sent until the battery has its own. A battery published earlier keeps the EU view it had.
 18. **The EU registry's token** (only where the four `EU_REGISTRY_` settings are set, with a token from the project owner). Ask a battery's address for data with `Authorization: Bearer <token>`; then with an expired token, and with an API token.
     **Expected:** the valid token gets the four EU views in one object; the expired one gets 401; the API token gets 401. Nobody gets the public part by mistake.
 19. **A public document uploaded on a page.** On a batch's page, the EU declaration of conformity field: "Upload a new file" with a small PDF. Then try an SVG, and a file over 10 MB.
