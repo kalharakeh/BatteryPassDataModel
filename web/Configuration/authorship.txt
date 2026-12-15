@@ -1,0 +1,3 @@
+Battery Pass (c) 2026 Kassem Al-Harakeh (kassem.elharakeh@gmail.com). Proprietary - all rights reserved.
+Licensed to Scania Industrial Batteries AB for its own internal use. See LICENSE.
+Delivered copy: BPASS-HANDOFF-2026-12-15-66829AD0-94D4-4F05-A4CA-85AF092F6AF4

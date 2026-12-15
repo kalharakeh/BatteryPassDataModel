@@ -1,0 +1,48 @@
+Battery Pass NOTICE
+
+Battery Pass
+Copyright (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. All rights reserved.
+Proprietary software. Licensed to Scania Industrial Batteries AB for its own internal use. See LICENSE.
+
+Delivered copy: BPASS-HANDOFF-2026-12-15-66829AD0-94D4-4F05-A4CA-85AF092F6AF4
+
+This identifier marks the copy of the source and the program delivered on
+15 December 2026. It is part of the authorship notices that LICENSE protects.
+
+
+Third-party parts
+-----------------
+
+These parts are not the Owner's work and are not covered by LICENSE. Each
+stays under its own licence.
+
+1. Bootstrap 5.3.3
+   Folder: web/wwwroot/lib/bootstrap/
+   Copyright (c) 2011-2024 The Bootstrap Authors
+   Licence: MIT (web/wwwroot/lib/bootstrap/LICENSE)
+   https://getbootstrap.com/
+
+2. jsQR
+   Folder: web/wwwroot/lib/jsqr/
+   Copyright the jsQR authors (Cosmo Wolfe and contributors)
+   Licence: Apache-2.0 (web/wwwroot/lib/jsqr/LICENSE)
+   https://github.com/cozmo/jsQR
+
+3. The EU's battery passport format 1.0.0 (DPP Registry semantic data artifacts)
+   Folder: web/Dpp/Schemas/eu-batteries-1.0.0/
+   Copyright (c) European Union
+   Licence: EUPL-1.2
+   https://repository.product-passport.ec.europa.eu/
+   (details in that folder's NOTICE.md)
+
+4. BatteryPass-Ready schemas v2.0.1
+   Folder: web/Dpp/Schemas/v2.0.1/
+   Copyright (c) 2026 BatteryPass-Ready Consortium; maintained by acatech
+   Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0)
+   (details in that folder's NOTICE.md)
+
+The NuGet packages the program uses (listed in web/BatteryPassWeb.csproj) are
+fetched at build time under their own licences.
+
+Earlier versions of this repository contained the BatteryPass Data Model
+(CC-BY-4.0); it is no longer part of this app.

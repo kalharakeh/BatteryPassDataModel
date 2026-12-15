@@ -38,6 +38,10 @@
     <Content Remove="Dpp\Demo\**" />
     <EmbeddedResource Include="Dpp\Demo\demo-catalogue.json;Dpp\Demo\Pictures\*.png" LogicalName="Dpp.Demo.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Dpp\Loading\Workbooks\*.xlsx" LogicalName="Dpp.Loading.%(Filename)%(Extension)" />
+    <!-- The ownership string and the delivered copy's mark, as a resource (decision 142c, point 9). -->
+    <Content Remove="Configuration\authorship.txt" />
+    <None Remove="Configuration\authorship.txt" />
+    <EmbeddedResource Include="Configuration\authorship.txt" LogicalName="BatteryPassWeb.Authorship.txt" />
   </ItemGroup>
 
 </Project>
