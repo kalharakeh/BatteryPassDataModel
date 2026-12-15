@@ -890,6 +890,11 @@ a:hover {
   text-align: center;
 }
 
+/* The authorship notice at the top of the team's and customer admins' pages (decision 142d), a warning bar. */
+.bp-authorship-notice {
+  margin: 0 0 16px;
+}
+
 /* The same small print on the About page, at the end of the Help pages and on the error pages (decision 142c). */
 .bp-credit-line {
   margin: 0;

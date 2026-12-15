@@ -7,6 +7,10 @@
 }
 <div class="bp-page bp-message-page bp-about-page">
     <h1>About Battery Pass</h1>
+    @if (Model.Altered)
+    {
+        <p class="bp-warning bp-authorship-notice" role="status">@BatteryPassWeb.Configuration.AuthorshipState.Notice</p>
+    }
     <p class="bp-credit-line">Version: @Model.Version</p>
     <p class="bp-credit-line">Developed by Kassem Al-Harakeh &middot; kassem.elharakeh@gmail.com</p>
     <p class="bp-credit-line">Licensed to Scania Industrial Batteries AB for internal use. See LICENSE.</p>

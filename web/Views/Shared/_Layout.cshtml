@@ -23,6 +23,8 @@
     // The one top bar (finding L04): the main links by who is signed in, and the account as initials and a name.
     var topLinks = BatteryPassWeb.Services.TopBar.Links(User, requestPath.Value);
     var account = await BatteryPassWeb.Services.TopBar.AccountAsync(User, ClusterRepository);
+    // The authorship notice (decision 142d): for the team and customer admins only, never on the public passport pages.
+    var authorship = Context.RequestServices.GetService(typeof(BatteryPassWeb.Configuration.AuthorshipState)) as BatteryPassWeb.Configuration.AuthorshipState;
 }
 <!DOCTYPE html>
 <html lang="en" data-theme="@theme">
@@ -130,6 +132,10 @@
         </header>
 
         <main id="main-content" tabindex="-1" class="bp-main @mainClass">
+            @if (BatteryPassWeb.Configuration.AuthorshipCheck.ShowNotice(authorship, User, requestPath))
+            {
+                <p class="bp-warning bp-authorship-notice" role="status">@BatteryPassWeb.Configuration.AuthorshipState.Notice</p>
+            }
             @RenderBody()
         </main>
 

@@ -44,4 +44,10 @@
     <EmbeddedResource Include="Configuration\authorship.txt" LogicalName="BatteryPassWeb.Authorship.txt" />
   </ItemGroup>
 
+  <!-- LICENSE and NOTICE ride with the program, in its output and in every publish, the Elastic Beanstalk bundle included
+       (decision 142, step 7); the start-up self-check looks for them there. -->
+  <ItemGroup>
+    <None Include="..\LICENSE;..\NOTICE" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

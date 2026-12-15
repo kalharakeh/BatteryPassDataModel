@@ -272,10 +272,17 @@ builder.Services.AddSingleton<ExternalApiSecurityService>();
 builder.Services.AddSingleton<ExternalApiRepository>();
 builder.Services.AddSingleton<ExternalApiInitializer>();
 builder.Services.AddDpp();
+// The start-up self-check of the authorship notices (decisions 142c and 142d): once, kept; it never stops or slows the app.
+var authorship = BatteryPassWeb.Configuration.AuthorshipCheck.AtStart(builder.Environment.ContentRootPath);
+builder.Services.AddSingleton(authorship);
 builder.Services.AddSingleton<BatteryPassWeb.Dpp.Demo.DemoDataService>();
 
 var app = builder.Build();
 app.Logger.LogInformation("{Ownership}", BatteryPassWeb.Configuration.Ownership.Copyright);
+if (authorship.Warning is { } authorshipWarning)
+{
+    app.Logger.LogWarning("{Authorship}", authorshipWarning);
+}
 foreach (var registryTokenWarning in registryToken.StartWarnings(app.Environment.IsDevelopment()))
 {
     app.Logger.LogWarning("{RegistryTokenWarning}", registryTokenWarning);

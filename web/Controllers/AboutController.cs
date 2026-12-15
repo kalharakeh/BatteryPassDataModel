@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace BatteryPassWeb.Controllers;
 
 /// <summary>What the About page shows: the app's version (its build's date when no version was given) and who made it.</summary>
-public sealed record AboutPage(string Version);
+public sealed record AboutPage(string Version, bool Altered = false);
 
 /// <summary>"About Battery Pass" in the account menu (decision 142c): for every signed-in role, small print only.</summary>
 [Authorize]
@@ -16,7 +16,9 @@ public sealed class AboutController : Controller
 {
     // Author: Kassem Al-Harakeh.
     [HttpGet("")]
-    public IActionResult Index() => View(new AboutPage(Version(typeof(AboutController).Assembly)));
+    public IActionResult Index() => View(new AboutPage(
+        Version(typeof(AboutController).Assembly),
+        HttpContext.RequestServices.GetService<BatteryPassWeb.Configuration.AuthorshipState>()?.Altered == true));
 
     /// <summary>The version given at build time (<c>-p:Version=3.24.0</c>), or else the build's date.</summary>
     public static string Version(Assembly assembly)
