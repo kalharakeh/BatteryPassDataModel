@@ -902,6 +902,34 @@ a:hover {
   font-size: 0.75rem;
 }
 
+/* The About page's parts: what the app does, who sees what, what it is built with, help; then the small print. */
+.bp-about-page h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.bp-about-part ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.bp-about-part ul.bp-about-parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 4px 16px;
+  margin-top: 8px;
+}
+
+.bp-about-print {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 .bp-page {
   display: flex;
   flex-direction: column;

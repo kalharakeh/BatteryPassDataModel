@@ -2,7 +2,8 @@
 @* Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE. *@
 @model BatteryPassWeb.Controllers.AboutPage
 @{
-    // "About Battery Pass" (decision 142c): the name, the version and who made it, in the page's small print.
+    // "About Battery Pass" (decision 142c): what the app is for, what it does, who may see what, what it is built on, and
+    // this copy's version, maker and licence.
     ViewData["Title"] = "About Battery Pass";
 }
 <div class="bp-page bp-message-page bp-about-page">
@@ -11,7 +12,48 @@
     {
         <p class="bp-warning bp-authorship-notice" role="status">@BatteryPassWeb.Configuration.AuthorshipState.Notice</p>
     }
-    <p class="bp-credit-line">Version: @Model.Version</p>
-    <p class="bp-credit-line">Developed by Kassem Al-Harakeh &middot; kassem.elharakeh@gmail.com</p>
-    <p class="bp-credit-line">Licensed to Scania Industrial Batteries AB for internal use. See LICENSE.</p>
+    <p>Battery Pass keeps the digital battery passport of each industrial battery, from the first data to the end of the battery's life. Each passport is published behind the QR code on the battery's label, as the EU Battery Regulation (EU) 2023/1542 asks for.</p>
+
+    <section class="bp-card bp-about-part" aria-labelledby="about-does">
+        <h2 id="about-does">What it does</h2>
+        <ul>
+            <li><strong>Passports.</strong> One passport per battery: its model's data, its own serial number, and every published version kept.</li>
+            <li><strong>Battery IDs and labels.</strong> IDs reserved before a battery is built, and QR labels ready to print.</li>
+            <li><strong>Live values.</strong> State of charge, cycles and time spent at each temperature, read from the battery's exports.</li>
+            <li><strong>Status over the battery's life.</strong> Original, re-used, remanufactured, repurposed or waste, with a new linked passport where the regulation asks for one.</li>
+            <li><strong>EU format.</strong> Each passport can also be read in the EU's own data format and through the API.</li>
+            <li><strong>Audit log.</strong> Every change is recorded with who made it and when.</li>
+        </ul>
+    </section>
+
+    <section class="bp-card bp-about-part" aria-labelledby="about-who">
+        <h2 id="about-who">Who sees what</h2>
+        <p>Anyone who scans a QR code sees the public part of the passport. Signed-in readers see more, as Annex XIII of the regulation sets out: notified bodies, market surveillance authorities and the Commission, and the operators who repair, repurpose, treat or recycle batteries. The team and each customer's administrators look after their own batteries and users.</p>
+    </section>
+
+    <section class="bp-card bp-about-part" aria-labelledby="about-built">
+        <h2 id="about-built">Built with</h2>
+        <p>ASP.NET Core on .NET @Environment.Version.ToString(2), with MongoDB for the data. It also uses these open-source parts, each under its own licence:</p>
+        <ul class="bp-about-parts">
+            <li>MongoDB .NET Driver (Apache 2.0)</li>
+            <li>QRCoder (MIT)</li>
+            <li>jsQR (Apache 2.0)</li>
+            <li>Bootstrap (MIT)</li>
+            <li>BCrypt.Net-Next (MIT)</li>
+            <li>JsonSchema.Net (MIT)</li>
+            <li>Microsoft IdentityModel (MIT)</li>
+            <li>Snappier (BSD 3-Clause)</li>
+        </ul>
+    </section>
+
+    <section class="bp-card bp-about-part" aria-labelledby="about-help">
+        <h2 id="about-help">Help</h2>
+        <p>The <a href="/help">guide</a> explains each page step by step, and the <a href="/help/api">API reference</a> shows how other systems read the passports. For your account or your rights, ask your Battery Pass administrator.</p>
+    </section>
+
+    <div class="bp-about-print">
+        <p class="bp-credit-line">Version: @Model.Version</p>
+        <p class="bp-credit-line">Developed by Kassem Al-Harakeh</p>
+        <p class="bp-credit-line">Licensed to Scania Industrial Batteries AB for internal use. See LICENSE.</p>
+    </div>
 </div>

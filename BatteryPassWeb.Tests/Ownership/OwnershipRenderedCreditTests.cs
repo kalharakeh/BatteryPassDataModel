@@ -12,7 +12,7 @@ namespace BatteryPassWeb.Tests.Ownership;
 /// </summary>
 public sealed class OwnershipRenderedCreditTests
 {
-    private const string Developed = "<p class=\"bp-credit-line\">Developed by Kassem Al-Harakeh &middot; kassem.elharakeh@gmail.com</p>";
+    private const string Developed = "<p class=\"bp-credit-line\">Developed by Kassem Al-Harakeh</p>";
     private const string HelpLine = "<p class=\"bp-credit-line\">Battery Pass is developed by Kassem Al-Harakeh.</p>";
 
     [Fact]
@@ -20,7 +20,7 @@ public sealed class OwnershipRenderedCreditTests
     {
         var html = await OwnershipViews.RenderAsync("/Views/Login/Index.cshtml", new LoginViewModel(), path: "/login");
 
-        Assert.Contains("<p class=\"bp-login-credit\">Developed by Kassem Al-Harakeh &middot; kassem.elharakeh@gmail.com</p>", html, StringComparison.Ordinal);
+        Assert.Contains("<p class=\"bp-login-credit\">Developed by Kassem Al-Harakeh</p>", html, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -32,7 +32,11 @@ public sealed class OwnershipRenderedCreditTests
         Assert.Contains("<p class=\"bp-credit-line\">Version: 3.24.0</p>", html, StringComparison.Ordinal);
         Assert.Contains(Developed, html, StringComparison.Ordinal);
         Assert.Contains("<p class=\"bp-credit-line\">Licensed to Scania Industrial Batteries AB for internal use. See LICENSE.</p>", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("<a ", html, StringComparison.Ordinal);
+        Assert.Contains("<h2 id=\"about-does\">What it does</h2>", html, StringComparison.Ordinal);
+        Assert.Contains("<h2 id=\"about-who\">Who sees what</h2>", html, StringComparison.Ordinal);
+        Assert.Contains("<h2 id=\"about-built\">Built with</h2>", html, StringComparison.Ordinal);
+        Assert.Contains("<a href=\"/help\">guide</a>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("@", html.Replace("@media", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
     }
 
     [Fact]
