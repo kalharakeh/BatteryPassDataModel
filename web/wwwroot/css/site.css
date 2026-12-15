@@ -888,6 +888,13 @@ a:hover {
   text-align: center;
 }
 
+/* The same small print on the About page, at the end of the Help pages and on the error pages (decision 142c). */
+.bp-credit-line {
+  margin: 0;
+  color: var(--bp-muted);
+  font-size: 0.75rem;
+}
+
 .bp-page {
   display: flex;
   flex-direction: column;

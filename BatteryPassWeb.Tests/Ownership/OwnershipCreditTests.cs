@@ -21,14 +21,14 @@ public sealed class OwnershipCreditTests
     }
 
     [Fact]
-    public void DevelopedByLine_ShouldBeOnTheLoginPageOnly()
+    public void DevelopedByLine_ShouldBeOnTheLoginAboutAndErrorPagesOnly()
     {
         var views = Directory.GetFiles(Path.GetDirectoryName(DppTestFiles.RepoFile("web", "Views", "_ViewStart.cshtml"))!, "*.cshtml", SearchOption.AllDirectories);
         var withCredit = views.Where(view => File.ReadAllText(view).Contains("Developed by", StringComparison.Ordinal))
             .Select(view => Path.GetRelativePath(Path.GetDirectoryName(DppTestFiles.RepoFile("web", "Views", "_ViewStart.cshtml"))!, view).Replace('\\', '/'))
             .ToArray();
 
-        Assert.Equal(["Login/Index.cshtml"], withCredit);
+        Assert.Equal(["About/Index.cshtml", "Errors/NotFound.cshtml", "Home/NotAllowed.cshtml", "Login/Index.cshtml", "Shared/Error.cshtml"], withCredit.Order(StringComparer.Ordinal));
     }
 
     [Fact]
