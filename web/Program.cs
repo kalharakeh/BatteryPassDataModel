@@ -273,6 +273,7 @@ builder.Services.AddDpp();
 builder.Services.AddSingleton<BatteryPassWeb.Dpp.Demo.DemoDataService>();
 
 var app = builder.Build();
+app.Logger.LogInformation("{Ownership}", BatteryPassWeb.Configuration.Ownership.Copyright);
 foreach (var registryTokenWarning in registryToken.StartWarnings(app.Environment.IsDevelopment()))
 {
     app.Logger.LogWarning("{RegistryTokenWarning}", registryTokenWarning);
@@ -288,6 +289,7 @@ var batteryPassOptions = app.Services.GetRequiredService<Microsoft.Extensions.Op
 
 // The security headers go on every response, so they come first (finding R24).
 app.UseSecurityHeaders();
+app.UseOwnershipHeaders();
 
 // The error page outside Development, and the "not found" page after the routes (finding U04).
 app.UseErrorPages();
