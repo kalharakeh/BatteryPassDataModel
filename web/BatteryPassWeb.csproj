@@ -15,6 +15,15 @@
     <Description>Battery Pass, the EU battery passport web app, by Kassem Al-Harakeh (kassem.elharakeh@gmail.com). Licensed to Scania Industrial Batteries AB for its own internal use.</Description>
   </PropertyGroup>
 
+  <!-- Release builds (decision 142, step 7): no debug symbols ship, the build is deterministic, and the build folder's
+       path is mapped away so the program does not carry the path of the computer it was built on. Debug is unchanged. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <Deterministic>true</Deterministic>
+    <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..'))=/_/</PathMap>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
     <PackageReference Include="JsonSchema.Net" Version="9.5.0" />

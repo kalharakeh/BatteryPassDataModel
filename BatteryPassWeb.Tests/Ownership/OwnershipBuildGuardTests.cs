@@ -96,6 +96,18 @@ public sealed class OwnershipBuildGuardTests
     }
 
     [Fact]
+    public void ReleaseBuilds_ShouldShipNoSymbolsAndNoBuildPaths()
+    {
+        var release = Project().Descendants("PropertyGroup").Single(group => group.Attribute("Condition")?.Value == "'$(Configuration)' == 'Release'");
+
+        Assert.Equal("none", release.Element("DebugType")!.Value);
+        Assert.Equal("false", release.Element("DebugSymbols")!.Value);
+        Assert.Equal("true", release.Element("Deterministic")!.Value);
+        Assert.EndsWith("=/_/", release.Element("PathMap")!.Value, StringComparison.Ordinal);
+        Assert.Contains(Project().Descendants("None"), item => item.Attribute("Include")?.Value == "..\\LICENSE;..\\NOTICE" && item.Attribute("CopyToPublishDirectory")?.Value == "PreserveNewest");
+    }
+
+    [Fact]
     public void PublishScripts_ShouldStopWhenThePublishFails()
     {
         foreach (var script in new[] { "publish-elastic-beanstalk.ps1", "publish-portable-win-x64.ps1" })
