@@ -19,7 +19,8 @@ public sealed class SiteShellLayoutTests
         Assert.Contains("~/images/scania_wordmark_blue_rgb.svg", markup);
         Assert.DoesNotContain("bp-header-nav-row", markup);
         Assert.DoesNotContain("bp-identity", markup);
-        Assert.Contains("Copyright Scania Industrial Batteries 2026 All rights reserved. Scania Industrial Batteries AB, SE-151 87 Stockholm, Sweden. Tel: +46-8-55 38 10 00", markup);
+        Assert.Contains("<p class=\"bp-footer-copy\">Scania Industrial Batteries AB, SE-151 87 Stockholm, Sweden. Tel: +46-8-55 38 10 00</p>", markup); // decision 142a: no copyright line
+        Assert.DoesNotContain("All rights reserved", markup);
         Assert.DoesNotContain("Scania in region:", markup);
         Assert.DoesNotContain("API help", markup);
         Assert.DoesNotContain(">SCANIA<", markup);
