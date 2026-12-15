@@ -105,7 +105,7 @@ public sealed record AuthorshipEvidence(
 public static class AuthorshipCheck
 {
     // Kassem Al-Harakeh · Battery Pass
-    private const string OwnershipHash = "8fd8d226ebdafffae662fd034f87dc6411ed65a45f5fa73f21e160dd374f0b9c";
+    private const string OwnershipHash = "d77f59c183e8e668b3924673b9a0907fd221b1161da928e07e6ab5a47e4aab0d";
     private const string WatermarkHash = "a81b27523ec0601901fa61ffda7011ca46880f82364c73e47d50a4c547d5e461";
 
     public const string OwnerName = "Kassem Al-Harakeh";

@@ -11,7 +11,7 @@ public static class Ownership
     // Part of Battery Pass, by Kassem Al-Harakeh.
     public const string Author = "Kassem Al-Harakeh";
 
-    public const string Copyright = "Battery Pass (c) 2026 Kassem Al-Harakeh. Proprietary - all rights reserved.";
+    public const string Copyright = "Battery Pass (c) 2026 Kassem Al-Harakeh (kassem.elharakeh@gmail.com). Proprietary - all rights reserved.";
 
     public const string AuthorHeader = "X-Author";
 

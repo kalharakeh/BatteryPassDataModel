@@ -21,10 +21,10 @@ public sealed class OwnershipCreditTests
     }
 
     [Fact]
-    public void OwnersEmail_ShouldNotBeShown_OnAnyPageHeaderOrFileProperty()
+    public void OwnersEmail_ShouldNotBeShown_InAnyPagesText()
     {
-        // The owner's wish (15 Dec): the name stays, the e-mail is shown nowhere. Only the files' own header comments
-        // (lines 1-2), LICENSE and NOTICE still carry it.
+        // The owner's wish (15 Dec, 142e): the pages' text shows the name only. The hidden marks (headers, the layout's
+        // comment, file properties, the log, LICENSE, NOTICE and the files' header comments) keep the e-mail.
         string[][] views =
         [
             ["Login", "Index.cshtml"], ["About", "Index.cshtml"], ["Errors", "NotFound.cshtml"],
@@ -36,8 +36,6 @@ public sealed class OwnershipCreditTests
             Assert.DoesNotContain(body, line => line.Contains(OwnerEmail, StringComparison.OrdinalIgnoreCase));
         }
 
-        Assert.DoesNotContain(OwnerEmail, BatteryPassWeb.Configuration.Ownership.Copyright, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain(OwnerEmail, File.ReadAllText(DppTestFiles.RepoFile("web", "Configuration", "authorship.txt")), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -70,7 +68,6 @@ public sealed class OwnershipCreditTests
         Assert.Equal(Owner, Property("Company"));
         Assert.Equal(Owner, Property("Authors"));
         Assert.Equal($"Battery Pass (c) 2026 {Owner}. Proprietary - all rights reserved.", Property("Copyright"));
-        Assert.Contains(Owner, Property("Description"), StringComparison.Ordinal);
-        Assert.DoesNotContain(OwnerEmail, Property("Description"), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains($"{Owner} ({OwnerEmail})", Property("Description"), StringComparison.Ordinal);
     }
 }

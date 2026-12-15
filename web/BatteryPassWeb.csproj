@@ -12,7 +12,7 @@
     <Company>Kassem Al-Harakeh</Company>
     <Authors>Kassem Al-Harakeh</Authors>
     <Copyright>Battery Pass (c) 2026 Kassem Al-Harakeh. Proprietary - all rights reserved.</Copyright>
-    <Description>Battery Pass, the EU battery passport web app, by Kassem Al-Harakeh. Licensed to Scania Industrial Batteries AB for its own internal use.</Description>
+    <Description>Battery Pass, the EU battery passport web app, by Kassem Al-Harakeh (kassem.elharakeh@gmail.com). Licensed to Scania Industrial Batteries AB for its own internal use.</Description>
   </PropertyGroup>
 
   <!-- Release builds (decision 142, step 7): no debug symbols ship, the build is deterministic, and the build folder's
@@ -70,15 +70,15 @@
     <BatteryPassOwnershipCheck Include="..\NOTICE" Text="Copyright (c) 2026 Kassem Al-Harakeh &lt;kassem.elharakeh%40gmail.com&gt;. All rights reserved." />
     <BatteryPassOwnershipCheck Include="..\NOTICE" Text="Delivered copy: BPASS-HANDOFF-2026-12-15-66829AD0-94D4-4F05-A4CA-85AF092F6AF4" />
     <BatteryPassOwnershipCheck Include="Configuration\HandoffWatermark.cs" Text="public const string Value = &quot;BPASS-HANDOFF-2026-12-15-66829AD0-94D4-4F05-A4CA-85AF092F6AF4&quot;%3B" />
-    <BatteryPassOwnershipCheck Include="Configuration\Ownership.cs" Text="public const string Copyright = &quot;Battery Pass (c) 2026 Kassem Al-Harakeh. Proprietary - all rights reserved.&quot;%3B" />
+    <BatteryPassOwnershipCheck Include="Configuration\Ownership.cs" Text="public const string Copyright = &quot;Battery Pass (c) 2026 Kassem Al-Harakeh (kassem.elharakeh%40gmail.com). Proprietary - all rights reserved.&quot;%3B" />
     <BatteryPassOwnershipCheck Include="Configuration\Ownership.cs" Text="response.Headers[CopyrightHeader] = Copyright%3B" />
-    <BatteryPassOwnershipCheck Include="Configuration\authorship.txt" Text="Battery Pass (c) 2026 Kassem Al-Harakeh. Proprietary - all rights reserved." />
+    <BatteryPassOwnershipCheck Include="Configuration\authorship.txt" Text="Battery Pass (c) 2026 Kassem Al-Harakeh (kassem.elharakeh%40gmail.com). Proprietary - all rights reserved." />
     <BatteryPassOwnershipCheck Include="Configuration\authorship.txt" Text="Delivered copy: BPASS-HANDOFF-2026-12-15-66829AD0-94D4-4F05-A4CA-85AF092F6AF4" />
     <BatteryPassOwnershipCheck Include="Configuration\AssemblyAuthorship.cs" Text="[assembly: AssemblyMetadata(&quot;Authorship&quot;, BatteryPassWeb.Configuration.Ownership.Copyright)]" />
     <BatteryPassOwnershipCheck Include="Configuration\AssemblyAuthorship.cs" Text="[assembly: AssemblyMetadata(&quot;Handoff&quot;, BatteryPassWeb.Configuration.HandoffWatermark.Value)]" />
     <BatteryPassOwnershipCheck Include="Configuration\AuthorshipCheck.cs" Text="public const string Notice = &quot;The authorship notices in this copy of Battery Pass have been altered. See LICENSE.&quot;%3B" />
     <BatteryPassOwnershipCheck Include="Configuration\AuthorshipCheck.cs" Text="a81b27523ec0601901fa61ffda7011ca46880f82364c73e47d50a4c547d5e461" />
-    <BatteryPassOwnershipCheck Include="Configuration\AuthorshipCheck.cs" Text="8fd8d226ebdafffae662fd034f87dc6411ed65a45f5fa73f21e160dd374f0b9c" />
+    <BatteryPassOwnershipCheck Include="Configuration\AuthorshipCheck.cs" Text="d77f59c183e8e668b3924673b9a0907fd221b1161da928e07e6ab5a47e4aab0d" />
     <BatteryPassOwnershipCheck Include="Program.cs" Text="app.UseOwnershipHeaders()%3B" />
     <BatteryPassOwnershipCheck Include="Program.cs" Text="AuthorshipCheck.AtStart(builder.Environment.ContentRootPath)%3B" />
     <BatteryPassOwnershipCheck Include="Program.cs" Text="app.Logger.LogWarning(&quot;{Authorship}&quot;, authorshipWarning)%3B" />

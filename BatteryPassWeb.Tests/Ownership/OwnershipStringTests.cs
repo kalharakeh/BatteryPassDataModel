@@ -21,7 +21,7 @@ public sealed class OwnershipStringTests
     [Fact]
     public void OwnershipString_ShouldNameTheOwnerTheAppAndTheYears()
     {
-        Assert.Equal("Battery Pass (c) 2026 Kassem Al-Harakeh. Proprietary - all rights reserved.", BatteryPassWeb.Configuration.Ownership.Copyright);
+        Assert.Equal("Battery Pass (c) 2026 Kassem Al-Harakeh (kassem.elharakeh@gmail.com). Proprietary - all rights reserved.", BatteryPassWeb.Configuration.Ownership.Copyright);
         Assert.Equal("Kassem Al-Harakeh", BatteryPassWeb.Configuration.Ownership.Author);
         // Header values must be plain ASCII.
         Assert.All(BatteryPassWeb.Configuration.Ownership.Copyright + BatteryPassWeb.Configuration.Ownership.Author, character => Assert.InRange(character, ' ', '~'));
