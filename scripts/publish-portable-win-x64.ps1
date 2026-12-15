@@ -13,6 +13,9 @@ $projectName = [System.IO.Path]::GetFileNameWithoutExtension($projectFullPath)
 
 Write-Host "Publishing $projectName with profile '$PublishProfile'..."
 dotnet publish $projectFullPath -c Release -p:PublishProfile=$PublishProfile
+if ($LASTEXITCODE -ne 0) {
+    throw "dotnet publish failed (exit code $LASTEXITCODE). If the Battery Pass ownership guard stopped it, put back the file it names; see LICENSE."
+}
 
 $publishDir = Join-Path $projectDir "..\artifacts\publish\portable-win-x64"
 $publishDir = (Resolve-Path $publishDir).Path

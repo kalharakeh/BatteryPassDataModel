@@ -50,4 +50,50 @@
     <None Include="..\LICENSE;..\NOTICE" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!--
+    The ownership guard (decision 142, step 6; 142c point 6). The build and every publish stop when LICENSE, NOTICE, the
+    watermark's value, the credits, the layout's comment, the About page, the authorship notice or the program's details
+    have gone. Each failure names its file. Removing any of them breaks LICENSE, section 4 (e).
+  -->
+  <ItemGroup>
+    <BatteryPassOwnershipCheck Include="..\LICENSE" Text="Copyright (c) 2026 Kassem Al-Harakeh &lt;kassem.elharakeh%40gmail.com&gt;. All rights reserved." />
+    <BatteryPassOwnershipCheck Include="..\LICENSE" Text="Scania Industrial Batteries AB" />
+    <BatteryPassOwnershipCheck Include="..\NOTICE" Text="Copyright (c) 2026 Kassem Al-Harakeh &lt;kassem.elharakeh%40gmail.com&gt;. All rights reserved." />
+    <BatteryPassOwnershipCheck Include="..\NOTICE" Text="Delivered copy: BPASS-HANDOFF-2026-12-15-66829AD0-94D4-4F05-A4CA-85AF092F6AF4" />
+    <BatteryPassOwnershipCheck Include="Configuration\HandoffWatermark.cs" Text="public const string Value = &quot;BPASS-HANDOFF-2026-12-15-66829AD0-94D4-4F05-A4CA-85AF092F6AF4&quot;%3B" />
+    <BatteryPassOwnershipCheck Include="Configuration\Ownership.cs" Text="public const string Copyright = &quot;Battery Pass (c) 2026 Kassem Al-Harakeh (kassem.elharakeh%40gmail.com). Proprietary - all rights reserved.&quot;%3B" />
+    <BatteryPassOwnershipCheck Include="Configuration\Ownership.cs" Text="response.Headers[CopyrightHeader] = Copyright%3B" />
+    <BatteryPassOwnershipCheck Include="Configuration\authorship.txt" Text="Battery Pass (c) 2026 Kassem Al-Harakeh (kassem.elharakeh%40gmail.com). Proprietary - all rights reserved." />
+    <BatteryPassOwnershipCheck Include="Configuration\authorship.txt" Text="Delivered copy: BPASS-HANDOFF-2026-12-15-66829AD0-94D4-4F05-A4CA-85AF092F6AF4" />
+    <BatteryPassOwnershipCheck Include="Configuration\AssemblyAuthorship.cs" Text="[assembly: AssemblyMetadata(&quot;Authorship&quot;, BatteryPassWeb.Configuration.Ownership.Copyright)]" />
+    <BatteryPassOwnershipCheck Include="Configuration\AssemblyAuthorship.cs" Text="[assembly: AssemblyMetadata(&quot;Handoff&quot;, BatteryPassWeb.Configuration.HandoffWatermark.Value)]" />
+    <BatteryPassOwnershipCheck Include="Configuration\AuthorshipCheck.cs" Text="public const string Notice = &quot;The authorship notices in this copy of Battery Pass have been altered. See LICENSE.&quot;%3B" />
+    <BatteryPassOwnershipCheck Include="Configuration\AuthorshipCheck.cs" Text="a81b27523ec0601901fa61ffda7011ca46880f82364c73e47d50a4c547d5e461" />
+    <BatteryPassOwnershipCheck Include="Configuration\AuthorshipCheck.cs" Text="d77f59c183e8e668b3924673b9a0907fd221b1161da928e07e6ab5a47e4aab0d" />
+    <BatteryPassOwnershipCheck Include="Program.cs" Text="app.UseOwnershipHeaders()%3B" />
+    <BatteryPassOwnershipCheck Include="Program.cs" Text="AuthorshipCheck.AtStart(builder.Environment.ContentRootPath)%3B" />
+    <BatteryPassOwnershipCheck Include="Program.cs" Text="app.Logger.LogWarning(&quot;{Authorship}&quot;, authorshipWarning)%3B" />
+    <BatteryPassOwnershipCheck Include="Views\Login\Index.cshtml" Text="&lt;p class=&quot;bp-login-credit&quot;&gt;Developed by Kassem Al-Harakeh &amp;middot%3B kassem.elharakeh%40gmail.com&lt;/p&gt;" />
+    <BatteryPassOwnershipCheck Include="Views\About\Index.cshtml" Text="&lt;p class=&quot;bp-credit-line&quot;&gt;Developed by Kassem Al-Harakeh &amp;middot%3B kassem.elharakeh%40gmail.com&lt;/p&gt;" />
+    <BatteryPassOwnershipCheck Include="Views\About\Index.cshtml" Text="&lt;p class=&quot;bp-credit-line&quot;&gt;Licensed to Scania Industrial Batteries AB for internal use. See LICENSE.&lt;/p&gt;" />
+    <BatteryPassOwnershipCheck Include="Views\About\Index.cshtml" Text="BatteryPassWeb.Configuration.AuthorshipState.Notice" />
+    <BatteryPassOwnershipCheck Include="Views\Shared\_Layout.cshtml" Text="&lt;meta name=&quot;author&quot; content=&quot;Kassem Al-Harakeh&quot; /&gt;" />
+    <BatteryPassOwnershipCheck Include="Views\Shared\_Layout.cshtml" Text="%40Html.Raw(%24&quot;" />
+    <BatteryPassOwnershipCheck Include="Views\Shared\_Layout.cshtml" Text="{BatteryPassWeb.Configuration.Ownership.Copyright} --&gt;&quot;)" />
+    <BatteryPassOwnershipCheck Include="Views\Shared\_Layout.cshtml" Text="&lt;a class=&quot;bp-account-item&quot; href=&quot;/about&quot;&gt;About Battery Pass&lt;/a&gt;" />
+    <BatteryPassOwnershipCheck Include="Views\Shared\_Layout.cshtml" Text="BatteryPassWeb.Configuration.AuthorshipCheck.ShowNotice(authorship, User, requestPath)" />
+    <BatteryPassOwnershipCheck Include="Views\Shared\_Layout.cshtml" Text="BatteryPassWeb.Configuration.AuthorshipState.Notice" />
+    <BatteryPassOwnershipCheck Include="Views\Help\Guide.cshtml" Text="Battery Pass is developed by Kassem Al-Harakeh." />
+    <BatteryPassOwnershipCheck Include="Views\Help\Index.cshtml" Text="Battery Pass is developed by Kassem Al-Harakeh." />
+    <BatteryPassOwnershipCheck Include="Views\Errors\NotFound.cshtml" Text="Developed by Kassem Al-Harakeh &amp;middot%3B kassem.elharakeh%40gmail.com" />
+    <BatteryPassOwnershipCheck Include="Views\Shared\Error.cshtml" Text="Developed by Kassem Al-Harakeh &amp;middot%3B kassem.elharakeh%40gmail.com" />
+    <BatteryPassOwnershipCheck Include="Views\Home\NotAllowed.cshtml" Text="Developed by Kassem Al-Harakeh &amp;middot%3B kassem.elharakeh%40gmail.com" />
+  </ItemGroup>
+
+  <Target Name="BatteryPassOwnershipGuard" BeforeTargets="CoreCompile;PrepareForPublish">
+    <Error Condition="!Exists('%(BatteryPassOwnershipCheck.FullPath)')" Text="Battery Pass ownership guard: %(BatteryPassOwnershipCheck.Identity) is missing. It is part of the authorship notices; see LICENSE." />
+    <Error Condition="Exists('%(BatteryPassOwnershipCheck.FullPath)') And !$([System.IO.File]::ReadAllText('%(BatteryPassOwnershipCheck.FullPath)').Contains('%(BatteryPassOwnershipCheck.Text)'))" Text="Battery Pass ownership guard: %(BatteryPassOwnershipCheck.Identity) no longer holds its authorship notice (%(BatteryPassOwnershipCheck.Text)). See LICENSE." />
+    <Error Condition="'$(Product)' != 'Battery Pass' Or '$(Company)' != 'Kassem Al-Harakeh' Or '$(Authors)' != 'Kassem Al-Harakeh' Or !$(Copyright.StartsWith('Battery Pass (c) 2026 Kassem Al-Harakeh')) Or !$(Description.Contains('Kassem Al-Harakeh'))" Text="Battery Pass ownership guard: BatteryPassWeb.csproj no longer names the owner in Product, Company, Authors, Copyright and Description. See LICENSE." />
+  </Target>
+
 </Project>

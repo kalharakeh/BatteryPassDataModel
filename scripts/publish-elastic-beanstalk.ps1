@@ -32,6 +32,9 @@ if (-not (Test-Path $releaseDir)) {
 
 Write-Host "Publishing Elastic Beanstalk bundle..."
 dotnet publish $projectFullPath -c $Configuration -o $publishDir --self-contained false
+if ($LASTEXITCODE -ne 0) {
+    throw "dotnet publish failed (exit code $LASTEXITCODE). If the Battery Pass ownership guard stopped it, put back the file it names; see LICENSE."
+}
 
 $procfilePath = Join-Path $publishDir "Procfile"
 "web: dotnet BatteryPassWeb.dll --urls http://localhost:5000" | Set-Content -Path $procfilePath -Encoding ascii
