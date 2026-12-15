@@ -29,7 +29,10 @@ public sealed class AboutController : Controller
             return informational;
         }
 
-        var built = string.IsNullOrEmpty(assembly.Location) ? DateTime.UtcNow : System.IO.File.GetLastWriteTimeUtc(assembly.Location);
+        // The program file's date: the .dll beside the app, or the single-file .exe of the portable package (whose assemblies have no path).
+        var dll = Path.Combine(AppContext.BaseDirectory, $"{assembly.GetName().Name}.dll");
+        var file = System.IO.File.Exists(dll) ? dll : Environment.ProcessPath;
+        var built = string.IsNullOrEmpty(file) ? DateTime.UtcNow : System.IO.File.GetLastWriteTimeUtc(file);
         return $"build of {built.ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture)}";
     }
 }

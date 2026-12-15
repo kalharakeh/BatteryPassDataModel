@@ -60,7 +60,7 @@ BatteryPass portable package (Windows x64)
    - Note: run-batterypass.cmd starts the app in Production, which doesn't start without the signing key,
      with an address that isn't a whole http(s) address, or with ENABLE_DEMO_ADMIN_FALLBACK=true
    - Note: app startup requires a reachable MongoDB database
-3. Keep the BatteryPass folder next to BatteryPassWeb.exe; reset uses those schema/demo payload files.
+3. Keep LICENSE and NOTICE next to BatteryPassWeb.exe.
 4. Run: run-batterypass.cmd
 5. Open: http://localhost:5186
 "@ | Set-Content -Path $readmePath -Encoding ascii
