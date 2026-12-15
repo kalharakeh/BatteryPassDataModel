@@ -18,6 +18,7 @@ public sealed record ClusterAuthorisation(DateOnly On, string By, DateTime? Reco
 /// </summary>
 public static class WrittenAuthorisation
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     /// <summary>The cluster record's field that holds the authorisation; a cluster without it isn't authorised.</summary>
     public const string Field = "writtenAuthorisation";
 

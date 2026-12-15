@@ -22,6 +22,7 @@ namespace BatteryPassWeb.Controllers;
 [Route("cluster-admin/batteries")]
 public sealed class ClusterBatteriesController(ClusterBatteryPages pages, DppReaders readers, UploadPages uploads) : Controller
 {
+    // K. Al-Harakeh / Battery Pass
     private const string PageView = "~/Views/ClusterAdmin/Battery.cshtml";
 
     /// <summary>The cluster ID typed in the "Hand over" window, and the name it was found by (step 4d).</summary>

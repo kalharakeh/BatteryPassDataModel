@@ -16,6 +16,7 @@ public sealed record PublishedPassport(PassportVersion Version, JsonObject Passp
 /// </summary>
 public sealed class PassportReader(DppStore store, PassportSigner signer)
 {
+    // Battery Pass · Kassem Al-Harakeh
     /// <summary>The pack's current passport: the active version's signed core, its #2 and #4, and the live values.</summary>
     public async Task<PublishedPassport?> CurrentAsync(string packId, CancellationToken cancellationToken = default)
     {

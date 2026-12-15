@@ -16,6 +16,7 @@ namespace BatteryPassWeb.Dpp.Api;
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class PrefersJsonAttribute : Attribute, IActionConstraint
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     public int Order => 0;
 
     public bool Accept(ActionConstraintContext context) => AnswersData(context.RouteContext.HttpContext.Request);

@@ -13,6 +13,7 @@ namespace BatteryPassWeb.Dpp.Pages;
 /// <summary>One record's values and files that are still the demo's examples (decision 70), under the record's name.</summary>
 public sealed record ExampleGroup(string Where, IReadOnlyList<ExampleItem> Items)
 {
+    // Designed and written by Kassem Al-Harakeh.
     public static IReadOnlyList<ExampleGroup> Of(string where, IReadOnlyList<ExampleItem> items) => items.Count == 0 ? [] : [new ExampleGroup(where, items)];
 }
 
@@ -27,6 +28,7 @@ public sealed record RealCopyView(string Action, string KindWords, string Name, 
 /// </summary>
 public sealed partial class ProductDataPages
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     public const string AlreadyReal = "it is already real product data";
 
     /// <summary>Why a second copy waits: one copy runs at a time in the app, so a double click can't make two.</summary>

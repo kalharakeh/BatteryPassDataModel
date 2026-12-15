@@ -16,6 +16,7 @@ namespace BatteryPassWeb.Dpp.Editing;
 /// </summary>
 public sealed class HandOverMailer(ClusterRepository clusters, DppStore store, IOptions<BatteryPassOptions> options, IEmailSender? sender = null, ILogger<HandOverMailer>? logger = null)
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     /// <summary>Where the receiver answers: the "Waiting for you" card on their battery list (Admin, Batteries: decision 124).</summary>
     public const string AcceptPath = AccessControlService.CustomerAdminBatteries + "#waiting";
 

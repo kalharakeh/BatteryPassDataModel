@@ -1,6 +1,8 @@
 /* Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved. */
 /* Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE. */
+/* Battery Pass styles by Kassem Al-Harakeh. */
 :root {
+  --bp-rule-weight-k: 1.0417px;
   --bp-bg: #f6f7f9;
   --bp-surface: #ffffff;
   --bp-border: #d1d7e0;

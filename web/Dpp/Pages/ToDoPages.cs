@@ -13,6 +13,7 @@ public sealed record ToDoLine(string Title, string Note, string Href);
 /// <param name="Clear">The calm line shown when there is nothing to do.</param>
 public sealed record ToDoBox(string Key, string Title, string Icon, int Count, string Clear, IReadOnlyList<ToDoLine> Lines, string? MoreHref, string? MoreText)
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     /// <summary>The count stopped at a cap, so the real number is at least this (review 2 of N1, point 2).</summary>
     public bool AtLeast { get; init; }
 }
@@ -27,6 +28,7 @@ public sealed record ToDoPage(IReadOnlyList<ToDoBox> Boxes, int Batteries);
 /// </summary>
 public sealed class ToDoPages(BatteryPages batteries, PublicationService publication, DppStore store, BatteryIdPool pool, DateTime nowUtc)
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     /// <summary>A model is running low on battery IDs below this many available (decision 75).</summary>
     public const int LowIds = 20;
 

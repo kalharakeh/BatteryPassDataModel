@@ -12,12 +12,14 @@ namespace BatteryPassWeb.Controllers;
 /// <summary>The release form as typed, kept when a release is refused.</summary>
 public sealed record ReleaseForm(string? Reference, string? ModelId, IReadOnlyList<IdRange> Ranges, string? List, bool IsTest = false)
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     public static readonly ReleaseForm Empty = new(null, null, [new IdRange(null, null, null)], null);
 }
 
 /// <summary>The "Battery IDs" page's tabs (6d-2b): the releases (first), all IDs, and the release form.</summary>
 public static class BatteryIdsTabs
 {
+    // Original work of Kassem Al-Harakeh.
     public const string Releases = "releases";
     public const string Ids = "ids";
     public const string New = "new";
@@ -44,6 +46,7 @@ public sealed record BatteryIdsPage(
     int HiddenVoidedIds = 0,
     int HiddenReleases = 0)
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     /// <summary>The test IDs by status, beside the real ones in <see cref="Counts"/> (finding U18).</summary>
     public IReadOnlyDictionary<string, int> TestCounts { get; init; } = new Dictionary<string, int>(StringComparer.Ordinal);
 
@@ -56,6 +59,7 @@ public sealed record BatteryIdsPage(
 /// <summary>One release's page (6d-2b): what it is, its export, and its IDs.</summary>
 public sealed record ReleasePage(ReleaseSummary Release, IReadOnlyList<ReleasedBatteryId> Items, IReadOnlyDictionary<string, string> Models, bool JustReleased)
 {
+    // Original work of Kassem Al-Harakeh.
     public string ModelName(string? modelId) => modelId is null ? "Any model" : Models.GetValueOrDefault(modelId, modelId);
 }
 
@@ -68,6 +72,7 @@ public sealed record QrLabel(string SerialNumber, string? Model, string Address,
 /// </summary>
 public sealed record LabelsPage(string? Reference, string Query, string BackHref, IReadOnlyList<QrLabel> Labels, int Total, int Part, int Parts, int Voided, int Tests)
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     /// <summary>The most labels one page holds, so that it stays quick to draw and to print.</summary>
     public const int PerPart = 600;
 
@@ -83,6 +88,7 @@ public sealed record LabelsPage(string? Reference, string Query, string BackHref
 [Route("admin/battery-ids")]
 public sealed class BatteryIdsController(BatteryIdPool pool, DppStore store) : Controller
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     public const string ReleaseDialog = "void-unused-dialog";
 
     [HttpGet("")]

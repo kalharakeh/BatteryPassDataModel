@@ -8,6 +8,7 @@ namespace BatteryPassWeb.Services;
 
 public sealed class AuthenticationSessionService
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     private readonly ApplicationSettingsService _applicationSettingsService;
     private readonly AuthService _authService;
 

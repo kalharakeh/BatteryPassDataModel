@@ -20,6 +20,7 @@ public sealed record EuServed(EuDocument Document, bool BuiltOnRead);
 /// </summary>
 public static class EuServedViews
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     private static readonly HashSet<int> ChangeWithoutAVersion = PassportStaticCore.NotSigned.Select(attribute => attribute.Number).ToHashSet();
 
     /// <summary>The fields whose every source changes without a new version: filled in at each read.</summary>

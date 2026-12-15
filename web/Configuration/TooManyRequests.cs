@@ -10,6 +10,7 @@ namespace BatteryPassWeb.Configuration;
 /// </summary>
 public static class TooManyRequests
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     public const string SearchWords = "Too many searches from your address. Try again in a minute.";
 
     public const string PageWords = "Too many tries from your address. Try again in a minute.";

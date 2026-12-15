@@ -4,6 +4,7 @@ namespace BatteryPassWeb.Configuration;
 
 public sealed class BatteryPassOptions
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     public const int DefaultSessionTimeoutMinutes = 180;
     public const int MinimumSessionTimeoutMinutes = 15;
     public const int MaximumSessionTimeoutMinutes = 1440;

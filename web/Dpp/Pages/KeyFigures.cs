@@ -10,6 +10,7 @@ namespace BatteryPassWeb.Dpp.Pages;
 /// </summary>
 public sealed record KeyFigure(string Icon, string Label, string Value, string? Small = null, string? Under = null, int Number = 0)
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     /// <summary>The full entry's anchor in the detail page's data sections.</summary>
     public string Anchor => KeyFigures.Anchor(Number);
 }
@@ -29,6 +30,7 @@ public sealed record KeyFigures(
     IReadOnlyList<ChartPart> CarbonStages,
     IReadOnlyList<KeyFigure> Safety)
 {
+    // Author: Kassem Al-Harakeh.
     /// <summary>The carbon stages' colours, in the order of <see cref="CarbonStages"/> (the old pie's).</summary>
     public static IReadOnlyList<string> StageColours { get; } = ["#22577a", "#38a3a5", "#f2a541", "#57cc99"];
 

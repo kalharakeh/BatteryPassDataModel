@@ -13,6 +13,7 @@ namespace BatteryPassWeb.Services;
 /// </summary>
 internal sealed class OneTimePasswordMailQueue : IDisposable, IAsyncDisposable
 {
+    // Author: Kassem Al-Harakeh.
     /// <summary>Mails waiting at most; a request that finds the queue full is recorded as a failed send.</summary>
     public const int Capacity = 256;
 

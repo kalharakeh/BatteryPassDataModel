@@ -11,6 +11,7 @@ namespace BatteryPassWeb.Services;
 /// </summary>
 public static class EmailAddressRule
 {
+    // (Battery Pass; K. Al-Harakeh)
     public const int MaxLength = 254;
 
     /// <summary>What a form says about an address it refuses.</summary>

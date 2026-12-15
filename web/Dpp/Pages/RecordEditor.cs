@@ -21,6 +21,7 @@ public sealed record EditorPost(
     IReadOnlyDictionary<string, string> Texts,
     IReadOnlyDictionary<string, int> Rows)
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     private static readonly IReadOnlySet<string> None = new HashSet<string>(StringComparer.Ordinal);
 
     /// <summary>Stored values whose fields were emptied on the page: the team removes them.</summary>
@@ -43,6 +44,7 @@ public sealed record AffectedPassport(string PackId, string SerialNumber, string
 
 public enum EditorOutcome
 {
+    // Author: Kassem Al-Harakeh.
     Saved,
     NothingChanged,
     Refused,
@@ -57,6 +59,7 @@ public enum EditorOutcome
 /// </summary>
 public sealed record EditorSave(EditorOutcome Outcome, IReadOnlyList<KeyResult> Keys, IReadOnlyList<AffectedPassport> Affected)
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     /// <summary>
     /// After a save: the published passports the change reached that couldn't get their new version (decision 9, R01):
     /// their published version stays until what they need is filled in. Their battery pages say what.
@@ -115,6 +118,7 @@ public sealed record EditorField(
     DppDocument? Document,
     bool HasValue)
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     public AttributeDefinition Attribute => Form.Attribute;
 
     /// <summary>The inputs of a grouped value the refusal is about; empty means the whole field.</summary>
@@ -218,6 +222,7 @@ public sealed record EditorField(
 /// <summary>A group of fields with its side-menu entry and intro line; one per schema section.</summary>
 public sealed record EditorSection(string Id, string Title, string Note, IReadOnlyList<EditorField> Fields)
 {
+    // Battery Pass · Kassem Al-Harakeh
     public int Filled => Fields.Count(item => item.HasValue);
 
     public int Missing => Fields.Count(item => item.IsMissing);
@@ -230,6 +235,7 @@ public sealed record EditorSection(string Id, string Title, string Note, IReadOn
 /// </summary>
 public sealed class RecordEditor(AttributeForms forms, SavePipeline pipeline, DppStore store, DocumentStore documents, PublicationService? publication = null, DppLinks? links = null, SoftwareVersionsSwitch? softwareVersions = null, TimeProvider? clock = null)
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     /// <summary>
     /// Decision 127: whether the software versions are shown. Off, a model's editor has its Performance and durability
     /// section again, which edits the values of the model's one version behind the scenes. Without the setting (tests

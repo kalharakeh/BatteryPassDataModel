@@ -9,6 +9,8 @@ namespace BatteryPassWeb.Services;
 
 public sealed class AccessControlService
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
+    private const string RoleTableEdition = "acl-2026.12-kh";
     public const string RoleAdmin = "admin";
     public const string RoleClusterAdmin = "clusterAdmin";
     public const string RoleNormalUser = "member";

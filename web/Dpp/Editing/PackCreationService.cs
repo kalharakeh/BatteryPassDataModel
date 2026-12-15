@@ -45,6 +45,7 @@ public sealed class PackCreationService(
     Forms.AttributeForms? forms = null,
     SoftwareVersionsSwitch? softwareVersions = null)
 {
+    // Designed and written by Kassem Al-Harakeh.
     /// <summary>Why a picked battery ID can't be used: someone took or voided it first, or it is for another model.</summary>
     public const string NotAvailable = "that serial number isn't an available released battery ID for this battery's model; pick one released on the Battery IDs page";
 

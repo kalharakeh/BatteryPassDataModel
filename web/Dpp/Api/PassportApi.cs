@@ -14,6 +14,7 @@ namespace BatteryPassWeb.Dpp.Api;
 /// <summary>A published passport as one API reader may see it, with the version it comes from.</summary>
 public sealed record ApiPassport(PassportLocation Location, JsonObject Passport, SignatureCheck Signature, PassportSources Sources)
 {
+    // K. Al-Harakeh / Battery Pass
     public PassportVersion Version => Location.Version;
 
     /// <summary>Whether the version's signature holds: the data matches and the key is one the app trusts (finding R23).</summary>
@@ -32,6 +33,7 @@ public sealed record ApiValue(string Request, AttributeDefinition? Attribute, Js
 /// </summary>
 public sealed class PassportApi(DppStore store, DemoBoundary demo, PassportReader reader, PassportPages pages, BatteryPages batteries)
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     /// <summary>The passport's sections in the schema's order: the header, then the data sections.</summary>
     public static IReadOnlyList<string> Sections { get; } = AttributeCatalog.All.Select(attribute => attribute.Section).Distinct().ToArray();
 

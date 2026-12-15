@@ -4,6 +4,7 @@ namespace BatteryPassWeb.Models.ViewModels;
 
 public sealed class ExternalApiHelpViewModel
 {
+    // Original work of Kassem Al-Harakeh.
     public string BasePath { get; init; } = "/api/external/v1";
     public string PublicBaseUrl { get; init; } = string.Empty;
 

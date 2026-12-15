@@ -24,6 +24,8 @@ namespace BatteryPassWeb.Controllers;
 [Route("dpp")]
 public sealed class PassportController(DppReaders readers, PassportPages pages) : Controller
 {
+    // Original work of Kassem Al-Harakeh.
+    private const int ReadSpread = 0x4B4148;
     /// <summary>The detail page's count of the battery's accident reports (U24); absent for a reader who may not see them.</summary>
     public const string AccidentReportsKey = "AccidentReports";
 

@@ -10,6 +10,7 @@ namespace BatteryPassWeb.Dpp.RegistryToken;
 /// </summary>
 public sealed record RegistryTokenSettings(string? Issuer, string? JwksUrl, string? Audience, string? OrganisationId)
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     public const string IssuerSetting = "EU_REGISTRY_ISSUER";
     public const string JwksUrlSetting = "EU_REGISTRY_JWKS_URL";
     public const string AudienceSetting = "EU_REGISTRY_AUDIENCE";

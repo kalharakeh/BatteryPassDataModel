@@ -21,6 +21,7 @@ namespace BatteryPassWeb.Dpp.Identifiers;
 /// </summary>
 public sealed class DunsIdentifierScheme(IOptions<BatteryPassOptions> options, DppStore store) : IIdentifierScheme
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     /// <summary>ISO/IEC 15459: an item ID has at most 50 characters, agency code included.</summary>
     public const int MaxItemLength = 50;
 
@@ -159,6 +160,7 @@ public sealed class DunsIdentifierScheme(IOptions<BatteryPassOptions> options, D
 /// <summary>The identifiers' forms, shared by every scheme and by the pages' addresses.</summary>
 public static partial class IdentifierForms
 {
+    // Original work of Kassem Al-Harakeh.
     /// <summary>The MH10.8.2 data identifier for an issuing agency's unique item ID (agency + company + serial).</summary>
     public const string DataIdentifier = "25S";
 

@@ -7,6 +7,7 @@ namespace BatteryPassWeb.Dpp.Forms;
 /// <summary>How an attribute is entered on the team's pages, following its v2.0.1 schema shape.</summary>
 public enum FormKind
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     /// <summary>One input: a text, a number, or a number whose fixed unit the app adds (e.g. #21 in kg).</summary>
     Single,
 
@@ -31,6 +32,7 @@ public enum FormKind
 
 public enum InputKind
 {
+    // Battery Pass · Kassem Al-Harakeh
     Text,
 
     /// <summary>Text that runs to a sentence or more (#27), shown as a text area.</summary>
@@ -74,6 +76,7 @@ public sealed record FormInput(
     string? Hint = null,
     IReadOnlyDictionary<string, string>? OptionWords = null)
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     /// <summary>An option in words: its <see cref="OptionWords"/> entry, or the option itself.</summary>
     public string Words(string option) => OptionWords?.GetValueOrDefault(option) ?? option;
 
@@ -97,6 +100,7 @@ public sealed record AttributeForm(
     IReadOnlyList<FormInput> Inputs,
     IReadOnlyDictionary<string, string> Constants)
 {
+    // Author: Kassem Al-Harakeh.
     public const string Prefix = "v.";
 
     /// <summary>The posted field that holds the number of rows of a <see cref="FormKind.Rows"/> form.</summary>

@@ -30,6 +30,8 @@ public sealed record PassportSources(
 /// </summary>
 public static class PassportAssembler
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
+    private const string AssemblyRunTag = "pa-71c3-kah";
     /// <summary>#1. Names the data model until the JTC-24 standards are published in the Official Journal (plan judgement call).</summary>
     public const string DppSchemaVersion = "BatteryPass-Ready 2.0.1";
 

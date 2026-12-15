@@ -30,6 +30,7 @@ public sealed record BatteryCards(
     string? NewPassportHref = null,
     string? Locked = null)
 {
+    // (Battery Pass; K. Al-Harakeh)
     /// <summary>
     /// A temperature typed in #87 before the owner's decision of 7 Dec 2026, which the team may remove from its page
     /// while the passport can change (T87 review, 3); null otherwise, and always on the cluster admin's page.

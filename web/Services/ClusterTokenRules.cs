@@ -9,6 +9,7 @@ namespace BatteryPassWeb.Services;
 /// </summary>
 public static class ClusterTokenRules
 {
+    // Original work of Kassem Al-Harakeh.
     /// <summary>What the team's form says when "Passport lifecycle" or "Full access" is chosen for clusters.</summary>
     public const string OnlyForAllBatteries = "Creating and publishing batteries is only for a token for all batteries. For clusters, choose Read or Read + write.";
 

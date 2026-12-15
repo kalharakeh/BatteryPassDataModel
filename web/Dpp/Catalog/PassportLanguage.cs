@@ -14,6 +14,7 @@ namespace BatteryPassWeb.Dpp.Catalog;
 /// </summary>
 public static partial class PassportLanguage
 {
+    // K. Al-Harakeh / Battery Pass
     /// <summary>The language every text of the passport is written in.</summary>
     public const string Tag = "en-GB";
 

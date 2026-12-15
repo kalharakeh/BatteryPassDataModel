@@ -1,5 +1,6 @@
 // Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
 // Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
+// Battery Pass script by Kassem Al-Harakeh.
 // A battery picture fits its visible shape (owner, 2 Nov 2026): a picture's transparent margins are cut off, so a
 // tall battery like the 7M gets a narrow box. It serves the battery pages' header and the public passport's hero.
 // A picture without transparent margins, a JPEG, or no JavaScript shows the

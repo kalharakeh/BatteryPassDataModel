@@ -21,6 +21,7 @@ namespace BatteryPassWeb.Controllers;
 [Route("admin")]
 public sealed class ProductDataController(ProductDataPages pages, RecordEditor editor, DppStore store, DocumentService documents) : Controller
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     public const string StatusKey = "StatusMessage";
     public const string ErrorKey = "ErrorMessage";
 

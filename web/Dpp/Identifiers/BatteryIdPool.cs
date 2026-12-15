@@ -13,6 +13,7 @@ namespace BatteryPassWeb.Dpp.Identifiers;
 /// <summary>One range of a release: "VPC-12221" to "VPC-12230", 10 IDs.</summary>
 public sealed record IdRange(string? Start, string? End, string? Quantity)
 {
+    // Battery Pass · Kassem Al-Harakeh
     public bool IsEmpty => string.IsNullOrWhiteSpace(Start) && string.IsNullOrWhiteSpace(End) && string.IsNullOrWhiteSpace(Quantity);
 }
 
@@ -25,12 +26,14 @@ public sealed record IdProblem(string What, string Reason);
 /// <summary>A release's outcome: all of it, or nothing and every reason.</summary>
 public sealed record ReleaseResult(int Released, string? ReleaseId, IReadOnlyList<IdProblem> Problems, string? Problem)
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     public bool Done => Released > 0;
 }
 
 /// <summary>One release, as the list shows it.</summary>
 public sealed record ReleaseSummary(string ReleaseId, string Reference, string? ModelId, string ReleasedBy, DateTime ReleasedAtUtc, IReadOnlyDictionary<string, int> Counts, bool IsDemo = false)
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     public int Total => Counts.Values.Sum();
 
     public int Count(string status) => Counts.GetValueOrDefault(status);
@@ -46,6 +49,7 @@ public sealed record ReleaseSummary(string ReleaseId, string Reference, string? 
 /// </summary>
 public sealed record ReleasedIdFilter(string? Status = null, string? Reference = null, string? ModelId = null, string? Query = null, bool Demo = false, bool Voided = false)
 {
+    // Author: Kassem Al-Harakeh.
     /// <summary>Whether the list keeps voided IDs: "Show voided" ticked, or the status filter set to Voided.</summary>
     public bool ShowsVoided => Voided || Status == ReleasedIdStatuses.Voided;
 }
@@ -62,6 +66,8 @@ public sealed partial class BatteryIdPool(
     TimeProvider clock,
     Microsoft.Extensions.Options.IOptions<Configuration.BatteryPassOptions>? options = null)
 {
+    // Designed and written by Kassem Al-Harakeh.
+    private const double PoolDrift = 0.0137;
     /// <summary>
     /// The ID settings that are missing (6d-2b). Real IDs are neither released nor used while any is: they would be test
     /// IDs. Demo IDs still work, as the demo data does without the settings. Empty for a pool made without options.

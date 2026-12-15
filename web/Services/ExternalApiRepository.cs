@@ -8,6 +8,7 @@ namespace BatteryPassWeb.Services;
 
 public enum ExternalTokenAccessMode
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     Read,
     ReadWrite,
     Sign,
@@ -16,6 +17,7 @@ public enum ExternalTokenAccessMode
 
 public enum ExternalTokenRequirement
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     Read,
     Write,
     Sign
@@ -23,6 +25,7 @@ public enum ExternalTokenRequirement
 
 public sealed class ExternalApiTokenValidationResult
 {
+    // Battery Pass · Kassem Al-Harakeh
     public bool Success { get; init; }
     public int StatusCode { get; init; } = StatusCodes.Status401Unauthorized;
     public string Message { get; init; } = "Unauthorized";
@@ -31,6 +34,7 @@ public sealed class ExternalApiTokenValidationResult
 
 public sealed class ExternalApiTokenContext
 {
+    // Designed and written by Kassem Al-Harakeh.
     public string TokenId { get; init; } = string.Empty;
     public string Name { get; init; } = string.Empty;
     public ExternalTokenAccessMode AccessMode { get; init; } = ExternalTokenAccessMode.Read;
@@ -46,6 +50,7 @@ public sealed class ExternalApiTokenContext
 
 public sealed class ExternalApiRepository
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     private readonly MongoContext _mongoContext;
     private readonly ExternalApiSecurityService _securityService;
 

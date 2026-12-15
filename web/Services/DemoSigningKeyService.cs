@@ -16,6 +16,7 @@ namespace BatteryPassWeb.Services;
 /// </summary>
 public sealed class DemoSigningKeyService : IDisposable
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     /// <summary>The site's private signing key: base64 PKCS#8, P-256. Production doesn't start without it.</summary>
     public const string PrivateKeySetting = "BATTERY_PASS_SIGNING_PRIVATE_KEY_BASE64";
 

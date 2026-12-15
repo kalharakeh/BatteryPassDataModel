@@ -4,6 +4,7 @@ namespace BatteryPassWeb.Models;
 
 public class ErrorViewModel
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     public string? RequestId { get; set; }
 
     public bool ShowRequestId => !string.IsNullOrEmpty(RequestId);

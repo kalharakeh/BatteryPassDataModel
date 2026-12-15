@@ -20,6 +20,7 @@ namespace BatteryPassWeb.Dpp.Audit;
 /// <summary>The small grey icon of an event's kind; only refusals are drawn red.</summary>
 public enum AuditIcon
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     Edit,
     Add,
     Remove,
@@ -55,6 +56,7 @@ public sealed record AuditLine(
     IReadOnlyList<AuditValueRow> Values,
     string Technical)
 {
+    // Author: Kassem Al-Harakeh.
     public string Text => string.Concat(Sentence.Select(word => word.Text));
 }
 
@@ -68,6 +70,7 @@ public sealed record AuditDay(string Title, IReadOnlyList<AuditLine> Lines);
 /// </summary>
 public sealed class AuditLines(DppStore store, DocumentStore documents, AttributeForms forms, MongoContext context, SoftwareVersionsSwitch? softwareVersions = null)
 {
+    // K. Al-Harakeh / Battery Pass
     /// <summary>
     /// Decision 127: while the software versions are hidden, an entry about a model's software version reads as one about
     /// the model (its Performance and durability values). Without the setting (tests) they are shown, as SV1 built it.

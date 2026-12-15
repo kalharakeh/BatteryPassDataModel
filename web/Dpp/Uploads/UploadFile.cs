@@ -51,6 +51,7 @@ public sealed record UploadStatus(StatusEvent What);
 /// <summary>A file read by its format's adapter: the format, its entries, or why it can't be read at all.</summary>
 public sealed record UploadDocument(string? Format, IReadOnlyList<UploadEntry> Entries, string? Problem = null)
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     public static UploadDocument Unreadable(string problem, string? format = null) => new(format, [], problem);
 }
 
@@ -60,6 +61,7 @@ public sealed record UploadDocument(string? Format, IReadOnlyList<UploadEntry> E
 /// </summary>
 public interface IUploadAdapter
 {
+    // Battery Pass · Kassem Al-Harakeh
     /// <summary>True when the file is in this adapter's format.</summary>
     bool Reads(JsonObject file);
 
@@ -73,6 +75,7 @@ public interface IUploadAdapter
 /// </summary>
 public sealed class NativeUploadFormat : IUploadAdapter
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     public const string Format = "dpp-v3-upload/1";
 
     /// <summary>

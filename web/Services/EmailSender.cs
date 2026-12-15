@@ -14,6 +14,7 @@ namespace BatteryPassWeb.Services;
 /// </summary>
 public sealed record OneTimePasswordMail(string Kind, string Email, string Name, string TemporaryPassword, DateTimeOffset ValidUntil, string SignInUrl)
 {
+    // Original work of Kassem Al-Harakeh.
     public const string Invite = "invite";
     public const string Reset = "reset";
 
@@ -42,6 +43,7 @@ public sealed record HandOverMail(
     DateTimeOffset AskedAt,
     string AcceptUrl)
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     public const string Kind = "hand-over";
 }
 
@@ -50,6 +52,7 @@ public sealed record GuestInvitation(DateOnly AccessUntil, IReadOnlyList<string>
 
 public interface IEmailSender
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     bool IsConfigured { get; }
     Task SendTemporaryPasswordAsync(string recipientEmail, string temporaryPassword, CancellationToken cancellationToken = default);
 
@@ -63,6 +66,7 @@ public interface IEmailSender
 
 public sealed class PowerAutomateEmailSender : IEmailSender
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     private readonly BatteryPassOptions _options;
     private readonly HttpClient _httpClient;
     private readonly ILogger<PowerAutomateEmailSender> _logger;

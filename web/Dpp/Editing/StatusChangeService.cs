@@ -17,6 +17,7 @@ namespace BatteryPassWeb.Dpp.Editing;
 /// <summary>What happened to the battery, as the status window asks it (decision 34). 4c adds the three that lead to a new passport.</summary>
 public enum StatusEvent
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     /// <summary>
     /// No longer accepted (decision 135): Regulation (EU) 2023/1542 has no repair status, and a plain repair is no status
     /// change. Kept first so the other members keep their numbers; every way in refuses it with
@@ -73,6 +74,7 @@ public sealed class StatusChangeService(
     ApplicationAuditService audit,
     TimeProvider clock)
 {
+    // Battery Pass · Kassem Al-Harakeh
     public const string ChangedEvent = "dpp.status-changed";
 
     public const string NotYours = "only the team and the battery's customer admins change its status";

@@ -1,5 +1,6 @@
 // Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
 // Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
+// Battery Pass script by Kassem Al-Harakeh.
 // The search box on the model, batch, site, operator and battery editors (package PS, decision 138). Typing narrows the
 // editor to the values that match: by number ("#45", "E8"), by part of a name ("carbon") or by what is in the value
 // ("Scania"). Values that don't match step aside, a section with no match folds away with its side-menu entry, and a short

@@ -11,6 +11,7 @@ namespace BatteryPassWeb.Dpp.Forms;
 /// </summary>
 public static partial class RefusalWording
 {
+    // K. Al-Harakeh / Battery Pass
     public static string Describe(AttributeForm form, string message)
     {
         ArgumentNullException.ThrowIfNull(form);

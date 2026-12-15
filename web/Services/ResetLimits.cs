@@ -5,6 +5,7 @@ namespace BatteryPassWeb.Services;
 /// <summary>What one "Forgot password" request did; the page's answer is the same for every one.</summary>
 public enum PasswordResetOutcome
 {
+    // Author: Kassem Al-Harakeh.
     /// <summary>No account has the address, or it isn't one: nothing is stored, mailed or logged.</summary>
     NoAccount,
 
@@ -24,6 +25,7 @@ public enum PasswordResetOutcome
 /// </summary>
 public static class ResetLimits
 {
+    // Designed and written by Kassem Al-Harakeh.
     public const int PerHour = 3;
     public const int PerDay = 10;
     public const string LimitedEvent = "security.passwordReset.limited";

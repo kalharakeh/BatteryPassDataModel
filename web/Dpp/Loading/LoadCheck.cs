@@ -13,6 +13,7 @@ public sealed record SentFile(string FileName, byte[] Content);
 /// <summary>What the load does with a record or a document, as the check shows it.</summary>
 public static class LoadStates
 {
+    // Original work of Kassem Al-Harakeh.
     public const string New = "New";
     public const string Changed = "Changed";
     public const string Same = "No change";
@@ -22,6 +23,7 @@ public static class LoadStates
 /// <summary>One value the load would change: the row's name, what the app has now and what the workbook gives.</summary>
 public sealed record LoadChangeLine(string Name, string Old, string New)
 {
+    // Battery Pass · Kassem Al-Harakeh
     /// <summary>The column the value was taken from when the record's own cell was empty (the first model's); null for its own.</summary>
     public string? TakenFrom { get; init; }
 }
@@ -35,6 +37,7 @@ public sealed record LoadChangeLine(string Name, string Old, string New)
 /// <param name="Waiting">How many more have changes waiting from an earlier load that stopped, or from a hand save, and are reached by a record of the workbook.</param>
 public sealed record LoadPublication(int Batteries, IReadOnlyList<string> Parts, int Waiting = 0)
 {
+    // Original work of Kassem Al-Harakeh.
     /// <summary>
     /// The reached batteries whose next version would still lack a value, per model (R1 round two, M2): they keep their
     /// version after the load until it is filled in. The load is still allowed.
@@ -111,6 +114,7 @@ public sealed record LoadCheck(
     int PublishedPassports,
     string Stamp)
 {
+    // K. Al-Harakeh / Battery Pass
     /// <summary>What the load does to published passports; null when it reaches none.</summary>
     public LoadPublication? Publication { get; init; }
 
@@ -170,6 +174,7 @@ internal sealed record UploadPlan(DocumentField Field, SentFile File, string? Ti
 /// <summary>One record of the workbook with what the load would do to it. The check builds it; the load carries it out.</summary>
 internal sealed class RecordPlan(LoadRecord record, string name, string header)
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     public LoadRecord Record { get; } = record;
 
     public string Name { get; set; } = name;
@@ -251,6 +256,7 @@ internal sealed class RecordPlan(LoadRecord record, string name, string header)
 /// <summary>Everything a load would do, in the order it does it, and what stands in its way.</summary>
 internal sealed class LoadPlan
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     public RecordPlan? Family { get; set; }
 
     public List<RecordPlan> Models { get; } = [];

@@ -11,6 +11,7 @@ namespace BatteryPassWeb.Dpp.Publication;
 /// </summary>
 public static partial class PublishWords
 {
+    // Designed and written by Kassem Al-Harakeh.
     /// <summary>A blocking line as a short item: "#83 Number of full … (needed because …)" or the model's questions.</summary>
     public static string Item(string blocking)
     {

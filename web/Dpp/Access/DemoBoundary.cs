@@ -12,6 +12,7 @@ namespace BatteryPassWeb.Dpp.Access;
 /// </summary>
 public sealed class DemoBoundary(DppStore store, ClusterRepository clusters)
 {
+    // Battery Pass · Kassem Al-Harakeh
     /// <summary>Whether the battery is inside the demo.</summary>
     public async Task<bool> InsideAsync(BatteryPack pack, CancellationToken cancellationToken = default)
     {

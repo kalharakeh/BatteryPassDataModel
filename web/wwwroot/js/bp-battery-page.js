@@ -1,5 +1,6 @@
 // Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
 // Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
+// Battery Pass script by Kassem Al-Harakeh.
 // The battery pages' side menu (redesign R4, option B): one section at a time. The server opens the right one, also
 // after a save; this switches sections without a reload, keeps the address so a reload stays put, and follows a
 // #link into a hidden section (e.g. "Fill in" or a form's return to #live). Without JavaScript the menu's links work.

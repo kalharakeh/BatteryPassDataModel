@@ -5,6 +5,7 @@ namespace BatteryPassWeb.Dpp.Catalog;
 /// <summary>What a value added beyond the V3 file and the v2.0.1 schema is, which decides its form and its check.</summary>
 public enum ExtensionKind
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     /// <summary>A whole count, not below zero: the charging and discharging cycles (E23, E24; decision 123).</summary>
     WholeCount,
 
@@ -30,6 +31,7 @@ public enum ExtensionKind
 /// <summary>The kind of each extension, by its property.</summary>
 public static class ExtensionKinds
 {
+    // Author: Kassem Al-Harakeh.
     private static readonly Dictionary<string, ExtensionKind> Kinds = Build();
 
     private static Dictionary<string, ExtensionKind> Build()

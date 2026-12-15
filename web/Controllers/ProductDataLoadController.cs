@@ -16,6 +16,7 @@ namespace BatteryPassWeb.Controllers;
 /// <param name="MaxUploadBytes">The largest single file the app takes, as on every upload.</param>
 public sealed record ProductDataLoadPage(LoadCheck? Check, string? Error, long MaxUploadBytes)
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     public int MaxFiles => LoadLimits.MaxFiles;
 
     public long MaxLoadBytes => LoadLimits.MaxRequestBytes;
@@ -30,6 +31,7 @@ public sealed record ProductDataLoadPage(LoadCheck? Check, string? Error, long M
 [Route("admin/product-data-load")]
 public sealed class ProductDataLoadController(ProductDataLoader loader, AccessControlService access, IOptions<BatteryPassOptions> options) : Controller
 {
+    // (Battery Pass; K. Al-Harakeh)
     public const string Path = LoadLimits.Path;
 
     /// <summary>The header the page's script sends with a check, to get the check alone and show it in place.</summary>

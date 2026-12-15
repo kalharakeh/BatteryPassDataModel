@@ -10,6 +10,7 @@ public sealed record PastedLine(int Number, string? Upi, string? RegistryId, str
 /// <summary>What became of one pasted line.</summary>
 public enum RegistryPasteOutcome
 {
+    // K. Al-Harakeh / Battery Pass
     /// <summary>The battery got the registry ID.</summary>
     Set,
 
@@ -25,6 +26,7 @@ public sealed record RegistryPasteLine(int Number, string Upi, string? RegistryI
 /// <summary>The paste's result: a problem that stopped all of it, or what became of each line.</summary>
 public sealed record RegistryPasteResult(string? Problem, IReadOnlyList<RegistryPasteLine> Lines)
 {
+    // Designed and written by Kassem Al-Harakeh.
     public int Set => Lines.Count(line => line.Outcome == RegistryPasteOutcome.Set);
 
     public int Unchanged => Lines.Count(line => line.Outcome == RegistryPasteOutcome.Unchanged);
@@ -42,6 +44,7 @@ public sealed record RegistryIdsPage(string Today, string Pasted, RegistryPasteR
 /// </summary>
 public static partial class RegistryIdPaste
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     /// <summary>The longest registry ID (characters).</summary>
     public const int LongestId = 200;
 

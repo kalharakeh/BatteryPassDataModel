@@ -25,6 +25,7 @@ public sealed record InventoryReport(
 /// <summary>Reads what battery_pass_v3 holds, for the owner's review. It only reads.</summary>
 public static class Inventory
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     public static async Task<InventoryReport> ReadAsync(IMongoDatabase database, CancellationToken cancellationToken = default)
     {
         var names = await (await database.ListCollectionNamesAsync(cancellationToken: cancellationToken)).ToListAsync(cancellationToken);

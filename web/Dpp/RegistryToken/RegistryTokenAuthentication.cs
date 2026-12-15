@@ -19,6 +19,7 @@ public sealed class RegistryReadableAttribute : Attribute;
 /// <summary>What a request to a passport's data address carries, and what the token check made of it.</summary>
 public static class RegistryTokenRequest
 {
+    // K. Al-Harakeh / Battery Pass
     /// <summary>The name a token would have in a query string (RFC 6750 §2.3) or a cookie; never accepted there.</summary>
     public const string TokenName = "access_token";
 
@@ -100,6 +101,7 @@ public sealed class RegistryTokenOptions : AuthenticationSchemeOptions;
 public sealed class RegistryTokenHandler(IOptionsMonitor<RegistryTokenOptions> options, ILoggerFactory logger, UrlEncoder encoder, RegistryTokenCheck check)
     : AuthenticationHandler<RegistryTokenOptions>(options, logger, encoder)
 {
+    // K. Al-Harakeh / Battery Pass
     /// <summary>The claim naming the organisation the registry reads for: the site's own.</summary>
     public const string OrganisationClaim = "eu_registry_org";
 
@@ -125,6 +127,7 @@ public sealed class RegistryTokenHandler(IOptionsMonitor<RegistryTokenOptions> o
 /// <summary>The wiring of the EU registry's token check, the same for the app and its test hosts.</summary>
 public static class RegistryTokenAuthentication
 {
+    // Battery Pass · Kassem Al-Harakeh
     public const string Scheme = "EuRegistryToken";
 
     /// <summary>The settings, the key set's HttpClient, the keys and the check.</summary>

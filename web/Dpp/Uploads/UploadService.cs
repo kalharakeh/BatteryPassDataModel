@@ -45,6 +45,7 @@ public sealed record UploadedBatteryReport(
 /// <param name="CheckId">The checked file kept for "Save" on a battery's page (step 5c); null otherwise.</param>
 public sealed record UploadReport(string? Format, bool Preview, IReadOnlyList<UploadedBatteryReport> Batteries, string? Problem, string? UploadId, string? CheckId = null)
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     /// <summary>True when at least one battery had a value saved (or, in a preview, would have).</summary>
     public bool AnySaved => Batteries.Any(battery => battery.Outcome == UploadService.Saved);
 }
@@ -65,6 +66,7 @@ public sealed class UploadService(
     IEnumerable<IUploadAdapter> adapters,
     PublicationService? publication = null)
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     /// <summary>A battery whose passport was removed, or is being removed (finding R08): the 410 sentence as a refusal.</summary>
     public const string GoneRefusal = "this battery's passport no longer exists; it was removed after the battery was recycled or exported";
 

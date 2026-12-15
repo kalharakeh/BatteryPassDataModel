@@ -20,6 +20,7 @@ public sealed record BatteryFiltering(
     IReadOnlyList<FilterChoice> Clusters,
     IReadOnlyList<FilterChoice> Models)
 {
+    // Original work of Kassem Al-Harakeh.
     public bool Picked => Status.Length > 0 || Cluster.Length > 0 || Model.Length > 0;
 }
 
@@ -30,6 +31,7 @@ public sealed record BatteryFiltering(
 /// </summary>
 public static class BatteryFilters
 {
+    // (Battery Pass; K. Al-Harakeh)
     /// <summary>The address value for "no cluster yet".</summary>
     public const string NoCluster = "(none)";
 

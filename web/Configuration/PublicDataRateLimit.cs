@@ -14,6 +14,7 @@ namespace BatteryPassWeb.Configuration;
 /// </summary>
 public static class PublicDataRateLimit
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     /// <summary>The caller's address as the limiter's partition; nothing from the request's headers.</summary>
     public static string PartitionKey(HttpContext context)
     {

@@ -24,6 +24,7 @@ namespace BatteryPassWeb.Services;
 /// </summary>
 public sealed class MongoXmlRepository(MongoContext mongoContext, string environment, string? cipherId, bool production) : IXmlRepository
 {
+    // Battery Pass · Kassem Al-Harakeh
     public const string CollectionName = "dataProtectionKeys";
 
     private IMongoCollection<BsonDocument> Keys =>
@@ -96,6 +97,7 @@ public sealed class MongoXmlRepository(MongoContext mongoContext, string environ
 
 public static class DataProtectionSetup
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     public const string NotEncryptedWarning =
         "The sign-in keys are stored in the database unencrypted, because " + DemoSigningKeyService.PrivateKeySetting
         + " isn't set. This is only allowed outside Production.";

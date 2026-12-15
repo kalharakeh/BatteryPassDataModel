@@ -9,6 +9,7 @@ namespace BatteryPassWeb.Dpp.Demo;
 /// </summary>
 public sealed class DemoDataSwitch(bool enabled)
 {
+    // (Battery Pass; K. Al-Harakeh)
     public const string Off = "Demo data is switched off on this site.";
     public const string TokenOff = "Demo tokens are switched off on this site.";
 

@@ -15,6 +15,7 @@ namespace BatteryPassWeb.Dpp.Assembly;
 /// </summary>
 public static class TemperatureInformation
 {
+    // Designed and written by Kassem Al-Harakeh.
     /// <summary>What the pages call a temperature typed before the decision of 7 Dec 2026.</summary>
     public const string OldReadingLabel = "Old temperature reading";
 

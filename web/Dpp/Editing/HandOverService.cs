@@ -13,6 +13,7 @@ public sealed record HandOverAsk(string? Problem, string? ReceiverName, HandOver
 /// <summary>A hand-over waiting for a cluster admin's answer, with what the Registry card shows about it.</summary>
 public sealed record WaitingHandOver(HandOver HandOver, string SerialNumber, string ModelName, string FromName)
 {
+    // Battery Pass · Kassem Al-Harakeh
     /// <summary>Why "Accept" is unavailable (finding R20): a cluster's written authorisation is missing; null when it can be accepted.</summary>
     public string? CannotAccept { get; init; }
 
@@ -29,6 +30,7 @@ public sealed record WaitingHandOver(HandOver HandOver, string SerialNumber, str
 /// </summary>
 public sealed class HandOverService(DppStore store, ClusterRepository clusters, ApplicationAuditService audit, TimeProvider clock)
 {
+    // K. Al-Harakeh / Battery Pass
     private readonly DemoBoundary demo = new(store, clusters);
 
     public const string AskedEvent = "dpp.handover-asked";

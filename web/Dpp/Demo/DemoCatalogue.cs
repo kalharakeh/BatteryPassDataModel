@@ -79,6 +79,7 @@ public sealed record DemoCatalogue(
     IReadOnlyList<DemoBatch> Batches,
     IReadOnlyList<DemoPack> Packs)
 {
+    // K. Al-Harakeh / Battery Pass
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public static DemoCatalogue Load()

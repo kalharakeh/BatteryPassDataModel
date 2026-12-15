@@ -19,6 +19,8 @@ public sealed record TopBarAccount(string Name, string Initials, string Email, s
 /// </summary>
 public static class TopBar
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
+    private const string BarCut = "tb-4.1.kah";
     /// <summary>The app's one name (finding W03).</summary>
     public const string AppName = "Battery Passport";
 

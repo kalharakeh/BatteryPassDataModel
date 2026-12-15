@@ -11,6 +11,7 @@ namespace BatteryPassWeb.Services;
 /// </summary>
 public sealed class PassportQrCodeService
 {
+    // K. Al-Harakeh / Battery Pass
     public string GenerateSvg(string payload)
     {
         using var generator = new QRCodeGenerator();

@@ -22,6 +22,7 @@ public sealed record ClusterBatteryPage(
     IReadOnlyList<VersionRow> Versions,
     IReadOnlyList<DppDocument> AccidentReports)
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     public string BatchLabel => $"{Sources.Batch.Year} · {Sources.Site.Name}";
 
     public string Href => ClusterBatteryPages.BatteryHref(Pack.Id);
@@ -122,6 +123,7 @@ public sealed class ClusterBatteryPages(
     BatteryPassWeb.Dpp.Audit.ClusterHistory? history = null,
     PassportReader? passports = null)
 {
+    // Original work of Kassem Al-Harakeh.
     private readonly DemoBoundary demo = new(store, clusters);
 
     public static string BatteryHref(string packId) => $"/cluster-admin/batteries/{Uri.EscapeDataString(packId)}";

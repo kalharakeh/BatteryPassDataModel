@@ -22,6 +22,7 @@ public sealed record AddedBatch(string? BatchId, string? Problem, string? Copied
 /// </summary>
 public sealed partial class ProductDataPages
 {
+    // (Battery Pass; K. Al-Harakeh)
     public const string NotThisModelsBatch = "the batch to start from isn't one of this model's batches";
 
     public const string EarlierBatchChanged = "the earlier batch changed while it was copied, so nothing was added; try again";

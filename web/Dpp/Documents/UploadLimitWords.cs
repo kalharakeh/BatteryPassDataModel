@@ -5,6 +5,7 @@ namespace BatteryPassWeb.Dpp.Documents;
 /// <summary>The upload limit in the app's plain words: megabytes, never a long number of bytes (FU2).</summary>
 public static class UploadLimitWords
 {
+    // K. Al-Harakeh / Battery Pass
     /// <summary>A limit as "10 MB" or "1.5 MB": the app's one file size helper (<see cref="Pages.BatteryCards.Size"/>).</summary>
     public static string Size(long bytes) => Pages.BatteryCards.Size(bytes);
 

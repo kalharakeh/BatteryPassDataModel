@@ -10,6 +10,7 @@ namespace BatteryPassWeb.Dpp.Pages;
 /// </summary>
 public sealed record ChainLink(int Number, string PackId, string Identifier, string Status, DateTime? FromUtc, DateTime? ToUtc, bool IsThis, bool IsNewest)
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     /// <summary>Whether it was ever published; a draft has no public facts.</summary>
     public bool Published => FromUtc is not null;
 }
@@ -17,6 +18,7 @@ public sealed record ChainLink(int Number, string PackId, string Identifier, str
 /// <summary>Who reads the chain, which sets what each line holds and where it leads (redesign R6, the owner's item 12).</summary>
 public enum ChainReader
 {
+    // (Battery Pass; K. Al-Harakeh)
     /// <summary>The team's battery page: every passport, its battery page and its history.</summary>
     Team,
 
@@ -33,6 +35,7 @@ public enum ChainReader
 /// <summary>A battery's chain of passports, as one reader sees it (redesign R6, the owner's item 12).</summary>
 public sealed record ChainView(IReadOnlyList<ChainLink> Links, ChainReader Reader)
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     /// <summary>The lines this reader sees: a cluster admin and the detail page only published passports.</summary>
     public IReadOnlyList<ChainLink> Shown => Reader == ChainReader.Team ? Links : Links.Where(link => link.Published).ToArray();
 }
@@ -44,6 +47,7 @@ public sealed record ChainView(IReadOnlyList<ChainLink> Links, ChainReader Reade
 /// </summary>
 public static class PassportChains
 {
+    // Author: Kassem Al-Harakeh.
     /// <summary>The battery's passports in order, oldest first; empty when it has only this one.</summary>
     public static async Task<IReadOnlyList<ChainLink>> ForAsync(DppStore store, BatteryPack pack, CancellationToken cancellationToken = default)
     {

@@ -16,10 +16,13 @@ using BatteryPassWeb.Dpp.Uploads;
 using BatteryPassWeb.Dpp.Values;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
+[assembly: System.Reflection.AssemblyMetadata("DppPipeline", "chain-7/kah-0415")]
+
 namespace BatteryPassWeb.Dpp;
 
 public static class DppServiceCollectionExtensions
 {
+    // Battery Pass · Kassem Al-Harakeh
     /// <summary>
     /// Registers the V3 passport services (design section 3). They need MongoContext, ApplicationAuditService,
     /// DemoSigningKeyService, ClusterRepository and the BatteryPassOptions (APP_BASE_URL for document links).

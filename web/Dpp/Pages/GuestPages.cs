@@ -29,6 +29,7 @@ public sealed record GuestChoice(string ClusterId, string ClusterName, IReadOnly
 /// <summary>The "Guests" list and the batteries to choose from, for the customers the admin runs (the team: every customer).</summary>
 public sealed record GuestsView(IReadOnlyList<GuestRow> Rows, IReadOnlyList<GuestChoice> Choices, string MinDate, string MaxDate)
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     /// <summary>
     /// The batteries a guest's change form offers: the customer's, plus any the grant names that are no longer on offer,
     /// so that "Save" never drops one the admin didn't untick.
@@ -44,6 +45,7 @@ public sealed record GuestsView(IReadOnlyList<GuestRow> Rows, IReadOnlyList<Gues
 /// <summary>The users page's "Guests" part (R13, decision 77).</summary>
 public sealed class GuestPages(GuestGrants grants, BatteryPages batteries, ClusterRepository clusters)
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     /// <summary>Where the users page finds the guests.</summary>
     public const string ViewKey = "Guests";
 

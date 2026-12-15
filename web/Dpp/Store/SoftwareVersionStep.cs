@@ -15,6 +15,7 @@ namespace BatteryPassWeb.Dpp.Store;
 /// </summary>
 public sealed record SoftwareVersionStepResult(int Versions, int Batteries, int Models, int Differing = 0, IReadOnlyList<string>? Failed = null)
 {
+    // Author: Kassem Al-Harakeh.
     public IReadOnlyList<string> FailedModels => Failed ?? [];
 
     public bool Changed => Versions + Batteries + Models > 0;
@@ -38,6 +39,7 @@ public sealed record SoftwareVersionStepResult(int Versions, int Batteries, int 
 /// </summary>
 public sealed class SoftwareVersionStep(IMongoDatabase database, ApplicationAuditService audit, TimeProvider clock, ILogger? logger = null)
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     /// <summary>The version every existing battery runs (decision 1: ACO 01.32.07, as in every sample export).</summary>
     public const string Number = "01.32.07";
 

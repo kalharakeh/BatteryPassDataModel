@@ -10,6 +10,7 @@ namespace BatteryPassWeb.Dpp.Loading;
 /// <summary>What a cell's format in Excel says about the number it holds, beyond the number itself.</summary>
 public enum CellNote
 {
+    // K. Al-Harakeh / Battery Pass
     None,
 
     /// <summary>Formatted as a per-cent: <see cref="XlsxCell.Text"/> is the number shown (16 for 16 %), not the one stored (0.16).</summary>
@@ -30,12 +31,14 @@ public enum CellNote
 /// <param name="IsError">The cell holds an Excel error such as #N/A.</param>
 public sealed record XlsxCell(string Text, bool IsNumber, bool IsError = false)
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     public CellNote Note { get; init; }
 }
 
 /// <summary>One sheet: its filled cells by row and column, both counted from 1.</summary>
 public sealed class XlsxSheet(string name, IReadOnlyDictionary<(int Row, int Column), XlsxCell> cells)
 {
+    // Author: Kassem Al-Harakeh.
     public string Name { get; } = name;
 
     public IReadOnlyDictionary<(int Row, int Column), XlsxCell> Cells { get; } = cells;
@@ -55,6 +58,7 @@ public sealed class XlsxSheet(string name, IReadOnlyDictionary<(int Row, int Col
 
 public sealed class XlsxBook(IReadOnlyList<XlsxSheet> sheets)
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     public IReadOnlyList<XlsxSheet> Sheets { get; } = sheets;
 
     public XlsxSheet? Sheet(string name) =>
@@ -74,6 +78,7 @@ public sealed class XlsxBook(IReadOnlyList<XlsxSheet> sheets)
 /// </summary>
 public static class XlsxReader
 {
+    // Original work of Kassem Al-Harakeh.
     /// <summary>The largest workbook file read.</summary>
     public const int MaxBytes = 5 * 1024 * 1024;
 

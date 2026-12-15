@@ -16,6 +16,7 @@ namespace BatteryPassWeb.Dpp.Api;
 /// <summary>Why a battery can't be written to by this sender; <see cref="None"/> when it can.</summary>
 public enum WriteRefusal
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     None,
 
     /// <summary>No battery this sender may know of has the ID: unknown, or a draft for a cluster token (J-6).</summary>
@@ -37,12 +38,14 @@ public enum WriteRefusal
 /// <summary>The battery a write names, or why there is none.</summary>
 public sealed record WriteTarget(BatteryPack? Pack, WriteRefusal Refusal)
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     public string Identifier => Pack?.Values.GetValueOrDefault("uniqueProductIdentifier")?.Value?.GetValue<string>() ?? string.Empty;
 }
 
 /// <summary>One saved live value from the change log, as a reader may see it.</summary>
 public sealed record LiveHistoryEntry(AttributeDefinition Attribute, JsonNode Value, DateTime MeasuredAtUtc, DateTime SavedAtUtc, string Source)
 {
+    // Designed and written by Kassem Al-Harakeh.
     /// <summary>A temperature typed in #87 before the owner's decision of 7 Dec 2026: an old reading, kept in the history.</summary>
     public bool IsOldTemperatureReading =>
         Attribute.Property == AttributeCatalog.TemperatureInformation && BatteryPassWeb.Dpp.Assembly.TemperatureInformation.IsOldReading(Value);
@@ -74,6 +77,7 @@ public sealed class BatteryApi(
     TimeProvider clock,
     Identifiers.BatteryIdPool? pool = null)
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     private readonly DemoBoundary demo = new(store, clusters);
 
     /// <summary>Decision 127: whether the software versions are shown; hidden, the answers leave softwareVersion out.</summary>

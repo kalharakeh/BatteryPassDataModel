@@ -21,6 +21,7 @@ namespace BatteryPassWeb.Configuration;
 /// </summary>
 public static class BatteryPassHealthCheck
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     public const string Path = "/health";
 
     public const string ResponseBody = "ok";

@@ -42,6 +42,7 @@ public sealed record HistogramCard(string Title, ValueOrigin? Origin, string Sum
 /// </summary>
 public static class LatestValues
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     /// <summary>How many reading rows the tab shows at first.</summary>
     public const int First = 5;
 

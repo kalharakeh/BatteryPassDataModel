@@ -1,5 +1,6 @@
 // Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
 // Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
+// Written by K. Al-Harakeh for Battery Pass.
 // The admin and cluster admin pages (step 3e): the windows for adding things, "Please confirm" before a risky action,
 // showing a typed password, searching a list, and opening a row named in the address. Without JavaScript the rows
 // still open and close, and every form in them still works.

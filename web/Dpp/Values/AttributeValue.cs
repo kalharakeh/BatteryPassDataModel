@@ -11,6 +11,7 @@ namespace BatteryPassWeb.Dpp.Values;
 /// </summary>
 public sealed class AttributeValue
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     [BsonSerializer(typeof(JsonNodeBsonSerializer))]
     public required JsonNode Value { get; init; }
 

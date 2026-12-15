@@ -17,6 +17,7 @@ namespace BatteryPassWeb.Dpp.Editing;
 /// </summary>
 public sealed class PassportMarks(DppStore store, DemoBoundary demo, ApplicationAuditService audit, TimeProvider clock, PublicationService? publication = null)
 {
+    // (Battery Pass; K. Al-Harakeh)
     public const string InvalidEvent = "dpp.passport-invalid";
     public const string DeletionEvent = "dpp.passport-marked-for-deletion";
     public const string UndoneEvent = "dpp.passport-mark-undone";

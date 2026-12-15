@@ -14,6 +14,7 @@ namespace BatteryPassWeb.Services;
 /// </summary>
 public sealed class KeyRingCipher
 {
+    // Designed and written by Kassem Al-Harakeh.
     private const int NonceSize = 12;
     private const int TagSize = 16;
     private readonly byte[] _key;
@@ -72,6 +73,7 @@ public sealed class KeyRingCipher
 /// <summary>Wraps a sign-in key's secret part before it is stored; the framework calls it for every new key.</summary>
 public sealed class SigningKeyXmlEncryptor(KeyRingCipher cipher) : IXmlEncryptor
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     public const string ElementName = "signingKeyEncrypted";
 
     public EncryptedXmlInfo Encrypt(XElement plaintextElement) =>
@@ -90,6 +92,7 @@ public sealed class SigningKeyXmlEncryptor(KeyRingCipher cipher) : IXmlEncryptor
 /// </summary>
 public sealed class SigningKeyXmlDecryptor : IXmlDecryptor
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     private readonly KeyRingCipher? _cipher;
 
     public SigningKeyXmlDecryptor(IServiceProvider services)

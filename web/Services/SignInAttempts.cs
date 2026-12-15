@@ -18,6 +18,7 @@ namespace BatteryPassWeb.Services;
 /// </summary>
 public static class SignInAttempts
 {
+    // K. Al-Harakeh / Battery Pass
     public const string Collection = "signInAttempts";
     public const int MaxWrongPerSender = 10;
     public const int MaxWrongPerAccount = 50;

@@ -12,6 +12,7 @@ namespace BatteryPassWeb.Dpp.Access;
 /// </summary>
 public sealed class DppReaders(ClusterRepository clusters, GuestGrants? guests = null)
 {
+    // Battery Pass · Kassem Al-Harakeh
     /// <summary>The app-wide roles the team gives on the Users page, as readers. Any other role gives nothing extra.</summary>
     public static IReadOnlyDictionary<string, ReaderRole> AppRoles { get; } = new Dictionary<string, ReaderRole>(StringComparer.OrdinalIgnoreCase)
     {

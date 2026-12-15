@@ -16,6 +16,7 @@ namespace BatteryPassWeb.Dpp.Access;
 /// </summary>
 public sealed class RestrictedReads(MongoContext context, ApplicationAuditService audit, TimeProvider clock)
 {
+    // Designed and written by Kassem Al-Harakeh.
     public const string EventType = "restricted.opened";
 
     /// <summary>One entry's key per reader, subject and day: the first writer wins, so two openings at once make one entry.</summary>

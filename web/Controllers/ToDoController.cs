@@ -17,6 +17,7 @@ namespace BatteryPassWeb.Controllers;
 [Route("admin/start")]
 public sealed class ToDoController(BatteryPages batteries, PublicationService publication, DppStore store, BatteryIdPool pool, TimeProvider clock) : Controller
 {
+    // Designed and written by Kassem Al-Harakeh.
     [HttpGet("")]
     public async Task<IActionResult> Index(CancellationToken cancellationToken) =>
         View("~/Views/Admin/Start.cshtml", await new ToDoPages(batteries, publication, store, pool, clock.GetUtcNow().UtcDateTime).BuildAsync(cancellationToken));

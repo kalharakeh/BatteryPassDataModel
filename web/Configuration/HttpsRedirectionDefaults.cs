@@ -12,5 +12,6 @@ namespace BatteryPassWeb.Configuration;
 /// </summary>
 public static class HttpsRedirectionDefaults
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     public const int PublicHttpsPort = 443;
 }

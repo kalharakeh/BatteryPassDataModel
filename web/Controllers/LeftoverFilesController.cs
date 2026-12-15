@@ -15,6 +15,7 @@ namespace BatteryPassWeb.Controllers;
 [Route("admin/leftover-files")]
 public sealed class LeftoverFilesController(MongoContext mongoContext) : Controller
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     [HttpGet("")]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {

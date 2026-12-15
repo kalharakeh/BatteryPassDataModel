@@ -20,6 +20,7 @@ public sealed record BatteryNav(IReadOnlyList<BatterySection> Sections, string C
 /// </summary>
 public static class BatterySections
 {
+    // K. Al-Harakeh / Battery Pass
     public const string Overview = "overview";
 
     /// <summary>

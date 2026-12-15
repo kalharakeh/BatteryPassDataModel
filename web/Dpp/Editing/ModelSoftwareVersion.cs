@@ -16,6 +16,7 @@ namespace BatteryPassWeb.Dpp.Editing;
 /// </summary>
 public static class ModelSoftwareVersion
 {
+    // (Battery Pass; K. Al-Harakeh)
     /// <summary>Who a version made behind the scenes names as its maker, when no person is known.</summary>
     public const string Maker = "app (software versions hidden)";
 

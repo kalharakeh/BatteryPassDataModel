@@ -11,6 +11,7 @@ namespace BatteryPassWeb.Dpp;
 /// </summary>
 public sealed class SoftwareVersionsSwitch
 {
+    // K. Al-Harakeh / Battery Pass
     /// <summary>The setting's name.</summary>
     public const string Setting = "DPP_SOFTWARE_VERSIONS";
 

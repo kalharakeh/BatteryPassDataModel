@@ -15,6 +15,7 @@ namespace BatteryPassWeb.Dpp.Signing;
 /// </summary>
 public sealed class SignatureProof
 {
+    // Author: Kassem Al-Harakeh.
     public required string Type { get; init; }
 
     public required string Cryptosuite { get; init; }
@@ -58,6 +59,7 @@ public sealed class SignatureProof
 /// </summary>
 public sealed record SignatureCheck(bool Holds, string? Problem)
 {
+    // Battery Pass · Kassem Al-Harakeh
     public const string NoMatch = "the data doesn't match its signature";
     public const string KeyNotTrusted = "signed with a key this site doesn't know";
 
@@ -89,6 +91,7 @@ public sealed record SignatureCheck(bool Holds, string? Problem)
 /// <summary>Signs and verifies a version's static core (design 4.3) with the app's existing ECDSA key.</summary>
 public sealed class PassportSigner(DemoSigningKeyService keys)
 {
+    // Author: Kassem Al-Harakeh.
     /// <summary>
     /// The full check behind "Verified": the core is exactly what was signed, and the proof's key is one the app trusts
     /// (its current key or an older one listed as trusted). Uses only what the app holds; it never calls out.

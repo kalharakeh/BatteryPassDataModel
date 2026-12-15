@@ -10,6 +10,7 @@ namespace BatteryPassWeb.Dpp.Loading;
 /// <summary>The records the workbook describes; a key's first part names one ("model|batteryMass|gramKilogramValue").</summary>
 public enum LoadRecord
 {
+    // Designed and written by Kassem Al-Harakeh.
     Family,
     Model,
     Batch,
@@ -20,6 +21,7 @@ public enum LoadRecord
 /// <summary>What a field of the app's own data (not passport data) is, which decides how it is read and saved.</summary>
 public enum OwnFieldKind
 {
+    // Battery Pass · Kassem Al-Harakeh
     /// <summary>The record's name: the record is found by it, so it is never "the same as the first model's".</summary>
     Name,
 
@@ -59,6 +61,7 @@ public sealed record FixedField(string Key, LoadRecord Record, AttributeDefiniti
 /// <summary>A document of a model or batch: a file sent with the workbook, or a web link.</summary>
 public sealed record DocumentField(LoadRecord Record, AttributeDefinition Attribute, AttributeForm Form)
 {
+    // K. Al-Harakeh / Battery Pass
     /// <summary>True for the documents uploaded to the app; false for a public web link.</summary>
     public bool IsFile => Form.Kind == FormKind.Upload;
 }
@@ -70,6 +73,7 @@ public sealed record DocumentField(LoadRecord Record, AttributeDefinition Attrib
 /// </summary>
 public sealed class LoadFields
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     public const string FamilySheet = "Family";
     public const string ModelsSheet = "Models";
     public const string BatchesSheet = "Batches";

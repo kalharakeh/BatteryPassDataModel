@@ -10,6 +10,7 @@ namespace BatteryPassWeb.Configuration;
 /// </summary>
 public static class SiteAddressSettings
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     /// <summary>APP_BASE_URL, else APP_URL, else BatteryPass:AppBaseUrl, else BatteryPass:AppUrl; null when none is set.</summary>
     public static string? AppBaseUrl(Func<string, string?> environment, IConfiguration configuration)
     {

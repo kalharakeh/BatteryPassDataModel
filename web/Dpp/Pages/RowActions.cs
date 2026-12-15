@@ -9,6 +9,7 @@ namespace BatteryPassWeb.Dpp.Pages;
 /// </summary>
 public sealed record RowActions(string Serial, string? Manage, string? Public, string? Detail, string? History)
 {
+    // Battery Pass · Kassem Al-Harakeh
     /// <param name="manage">The battery page this reader opens, or null when they may not change the battery.</param>
     /// <param name="team">True for the team: only it reads the audit log.</param>
     public static RowActions For(BatteryRow row, string? manage, bool team)

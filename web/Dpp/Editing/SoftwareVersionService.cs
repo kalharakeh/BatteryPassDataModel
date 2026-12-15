@@ -26,6 +26,7 @@ public sealed class SoftwareVersionService(
     ApplicationAuditService audit,
     TimeProvider clock)
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     public const string ChangedEvent = "dpp.software-version-changed";
     public const string OnlyTheTeam = "only the team changes a battery's software version";
     public const string NoSuchBattery = "no such battery";

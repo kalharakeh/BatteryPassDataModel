@@ -17,6 +17,7 @@ public sealed record ApplicationAuditFilter(
 
 public sealed class ApplicationAuditService
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     private readonly MongoContext? _mongoContext;
 
     public ApplicationAuditService(MongoContext? mongoContext = null)

@@ -9,6 +9,7 @@ namespace BatteryPassWeb.Dpp.Forms;
 /// </summary>
 public static class LanguageNames
 {
+    // Original work of Kassem Al-Harakeh.
     private static readonly Dictionary<string, string> Names = new(StringComparer.Ordinal)
     {
         ["bg-BG"] = "Bulgarian (Bulgaria)",

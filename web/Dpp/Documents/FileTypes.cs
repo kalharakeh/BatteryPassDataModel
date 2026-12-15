@@ -5,6 +5,7 @@ namespace BatteryPassWeb.Dpp.Documents;
 /// <summary>Recognises the accepted file types by their first bytes, never by the file name.</summary>
 public static class FileTypes
 {
+    // (Battery Pass; K. Al-Harakeh)
     public const string Pdf = "application/pdf";
     public const string Png = "image/png";
     public const string Jpeg = "image/jpeg";

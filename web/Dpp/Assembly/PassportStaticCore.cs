@@ -13,6 +13,7 @@ namespace BatteryPassWeb.Dpp.Assembly;
 /// </summary>
 public static class PassportStaticCore
 {
+    // Author: Kassem Al-Harakeh.
     public static IReadOnlyList<AttributeDefinition> NotSigned { get; } =
         AttributeCatalog.All.Where(a => a.Number is 2 or 4 || a.Change == ChangeRule.Live).ToArray();
 

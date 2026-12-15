@@ -4,6 +4,7 @@ namespace BatteryPassWeb.Models.ViewModels;
 
 public sealed class TemporaryPasswordChangeViewModel
 {
+    // Author: Kassem Al-Harakeh.
     public string Email { get; set; } = string.Empty;
     public string TemporaryPassword { get; set; } = string.Empty;
     public string Password { get; set; } = string.Empty;

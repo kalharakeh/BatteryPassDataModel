@@ -9,6 +9,7 @@ namespace BatteryPassWeb.Dpp.Loading;
 /// </summary>
 public static class LoadLimits
 {
+    // Author: Kassem Al-Harakeh.
     /// <summary>The workbook and its files together: 100 MB.</summary>
     public const long MaxRequestBytes = 100L * 1024 * 1024;
 

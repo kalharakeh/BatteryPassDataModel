@@ -11,6 +11,7 @@ namespace BatteryPassWeb.Dpp.Identifiers;
 /// </summary>
 public sealed class ReleasedBatteryId : Store.IDppRecord
 {
+    // K. Al-Harakeh / Battery Pass
     [BsonId]
     public required string Id { get; init; }
 
@@ -53,6 +54,7 @@ public sealed class ReleasedBatteryId : Store.IDppRecord
 /// <summary>A released ID's status: Available → Used (a draft has it) → Published; or Voided, never reused.</summary>
 public static class ReleasedIdStatuses
 {
+    // K. Al-Harakeh / Battery Pass
     public const string Available = "available";
     public const string Used = "used";
     public const string Published = "published";

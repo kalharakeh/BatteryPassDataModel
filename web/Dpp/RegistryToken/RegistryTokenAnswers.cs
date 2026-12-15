@@ -15,6 +15,7 @@ namespace BatteryPassWeb.Dpp.RegistryToken;
 /// </summary>
 public static partial class RegistryTokenAnswers
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     public const string ProblemType = "application/problem+json";
 
     public const string InvalidToken = "The presented DPP Registry access token is invalid.";

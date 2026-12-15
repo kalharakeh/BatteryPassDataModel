@@ -11,6 +11,7 @@ namespace BatteryPassWeb.Services;
 /// </summary>
 public static class ExternalApiCredentials
 {
+    // Battery Pass · Kassem Al-Harakeh
     public static string Token(HttpRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);

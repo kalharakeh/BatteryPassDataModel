@@ -13,6 +13,7 @@ namespace BatteryPassWeb.Dpp.Editing;
 /// <summary>What a removal takes: the marked passport and every earlier passport of the same battery, newest first.</summary>
 public sealed record RemovalPlan(BatteryPack Newest, IReadOnlyList<BatteryPack> Chain, string BatteryId)
 {
+    // (Battery Pass; K. Al-Harakeh)
     /// <summary>The earlier passports' battery IDs, which go with it (decision 73).</summary>
     public IReadOnlyList<string> EarlierIds => Chain.Skip(1).Select(PassportRemoval.BatteryIdOf).Where(id => id.Length > 0).ToArray();
 }
@@ -33,6 +34,7 @@ public sealed record RemovalPlan(BatteryPack Newest, IReadOnlyList<BatteryPack> 
 /// </remarks>
 public sealed class PassportRemoval(DppStore store, DemoBoundary demo, DocumentStore documents, ApplicationAuditService audit, TimeProvider clock, ILogger<PassportRemoval>? logger = null)
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     public const string RemovedEvent = "dpp.passport-removed";
 
     /// <summary>What every address of a removed passport answers (410).</summary>

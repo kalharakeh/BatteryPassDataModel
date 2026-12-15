@@ -4,6 +4,7 @@ namespace BatteryPassWeb.Models.ViewModels;
 
 public sealed class LoginViewModel
 {
+    // Original work of Kassem Al-Harakeh.
     public string Email { get; set; } = string.Empty;
     public string Password { get; set; } = string.Empty;
     public string ReturnUrl { get; set; } = string.Empty;

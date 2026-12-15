@@ -15,6 +15,7 @@ namespace BatteryPassWeb.Controllers;
 [Route("")]
 public class HomeController(PassportPages pages) : Controller
 {
+    // K. Al-Harakeh / Battery Pass
     /// <summary>Address parts that aren't an ID: the passport pages' prefix and suffixes, and today's old ones.</summary>
     private static readonly HashSet<string> RouteWords = new(StringComparer.OrdinalIgnoreCase) { "dpp", "detail", "summary", "latest", "25S" };
 

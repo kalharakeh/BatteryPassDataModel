@@ -28,6 +28,7 @@ public sealed record SuccessionView(
     IReadOnlyList<(string Id, string Name)> Operators,
     string DefaultOperatorId)
 {
+    // Battery Pass · Kassem Al-Harakeh
     /// <summary>Scania's new pack has been made (a draft until the team publishes it).</summary>
     public bool SuccessorMade => SuccessorHref is not null;
 
@@ -74,6 +75,7 @@ public sealed record StatusCardView(
     RemainingCapacityReading? Remaining = null,
     string? BatteryName = null)
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     /// <summary>The cluster isn't authorised in writing (finding R20): nothing here changes, the other operator's form included.</summary>
     public bool Locked { get; init; }
 
@@ -123,6 +125,7 @@ public sealed record StatusCardView(
 /// </summary>
 public sealed class StatusPages(DppStore store, RecordEditor editor, StatusChangeService changes, SuccessionService succession, TimeProvider clock)
 {
+    // Battery Pass · Kassem Al-Harakeh
     /// <summary>The card of a battery; <paramref name="typed"/> is the window as typed after a refused change.</summary>
     /// <param name="href">The battery page's address; the window posts to it plus "/status".</param>
     /// <param name="cannotChange">

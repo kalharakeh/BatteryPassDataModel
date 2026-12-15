@@ -20,6 +20,7 @@ namespace BatteryPassWeb.Controllers;
 [Route("qr")]
 public sealed class QrController(PassportPages pages, DppLinks links, PassportQrCodeService qrCodes, DppStore store) : Controller
 {
+    // Original work of Kassem Al-Harakeh.
     [HttpGet("{id}/svg")]
     public async Task<IActionResult> QrCode(string id, CancellationToken cancellationToken)
     {

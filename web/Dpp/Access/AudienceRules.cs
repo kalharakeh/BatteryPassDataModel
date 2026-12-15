@@ -7,6 +7,7 @@ namespace BatteryPassWeb.Dpp.Access;
 /// <summary>The roles of design 5.2. A reader with no roles is anonymous.</summary>
 public enum ReaderRole
 {
+    // Original work of Kassem Al-Harakeh.
     ClusterUser,
     ClusterAdmin,
     Team,
@@ -27,6 +28,7 @@ public enum ReaderRole
 /// <summary>Someone reading passport data: their roles and the clusters they belong to. Step 3 maps sign-ins and tokens to readers.</summary>
 public sealed record Reader(IReadOnlySet<ReaderRole> Roles, IReadOnlySet<string> ClusterIds, string Who)
 {
+    // (Battery Pass; K. Al-Harakeh)
     /// <summary>A demo account or demo token: its roles count only on demo batteries (finding R03, <see cref="DemoScope"/>).</summary>
     public bool DemoOnly { get; init; }
 
@@ -42,6 +44,7 @@ public sealed record Reader(IReadOnlySet<ReaderRole> Roles, IReadOnlySet<string>
 /// <summary>Who may see an attribute (design 5.1 and 5.2): the one rule behind pages, the API, exports and documents.</summary>
 public static class AudienceRules
 {
+    // K. Al-Harakeh / Battery Pass
     /// <param name="batteryClusterIds">
     /// The clusters of the published packs the value belongs to: one for a pack value; every cluster owning a published
     /// pack of the model or batch for a model or batch value; empty when there is none (drafts count for nobody, J-6).

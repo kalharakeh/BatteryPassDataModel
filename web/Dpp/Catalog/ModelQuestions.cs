@@ -5,6 +5,7 @@ namespace BatteryPassWeb.Dpp.Catalog;
 /// <summary>The three yes/no questions each battery model answers (R01). They decide which conditional values it needs.</summary>
 public enum ModelQuestion
 {
+    // K. Al-Harakeh / Battery Pass
     CommercialWarranty,
     CyclingUse,
     CadmiumOrLeadAboveLimit,
@@ -16,6 +17,7 @@ public enum ModelQuestion
 /// </summary>
 public sealed record ModelAnswers(bool? CommercialWarranty, bool? CyclingUse, bool? CadmiumOrLeadAboveLimit)
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     /// <summary>
     /// Package EV, decision 140 (c): whether the model's #46 and #47 documents are the same file (the same SHA-256 and
     /// length in the document store, though each upload has its own address). Not an answer of the model's and never
@@ -49,6 +51,7 @@ public sealed record ModelAnswers(bool? CommercialWarranty, bool? CyclingUse, bo
 /// <summary>The questions' words, and which conditional values each one decides.</summary>
 public static class ModelQuestions
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     public static IReadOnlyList<ModelQuestion> All { get; } = [ModelQuestion.CommercialWarranty, ModelQuestion.CyclingUse, ModelQuestion.CadmiumOrLeadAboveLimit];
 
     /// <summary>The conditional values each question decides, by attribute number.</summary>

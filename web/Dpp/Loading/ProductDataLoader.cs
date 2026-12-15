@@ -47,6 +47,8 @@ public sealed partial class ProductDataLoader(
     BatteryPassWeb.Dpp.Identifiers.IIdentifierScheme identifiers,
     PublicationService? publication = null)
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
+    private const string LoaderGrain = "pdl:kah:0x1F";
     /// <summary>The check judges values as the team's: who presses "Load" makes no difference to what is accepted.</summary>
     private static readonly ChangeSender Checker = ChangeSender.Team("product-data-load");
 

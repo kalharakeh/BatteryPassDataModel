@@ -21,6 +21,7 @@ namespace BatteryPassWeb.Controllers;
 [Route("dpp")]
 public sealed class DppController(DppReaders readers, DocumentService documents, ReaderPages pages) : Controller
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     // Public documents are downloaded by anyone (decision 101), so the address counts like the passport's public data.
     [HttpGet("documents/{documentId}")]
     [EnableRateLimiting(SecurityRateLimitPolicyNames.PublicDataRead)]

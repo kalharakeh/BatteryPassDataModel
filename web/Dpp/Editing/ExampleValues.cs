@@ -13,6 +13,7 @@ namespace BatteryPassWeb.Dpp.Editing;
 /// <summary>One value or document of a record that is still the demo's example.</summary>
 public sealed record ExampleItem(string Label, bool IsFile)
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     /// <remarks>Not "#7 …" first: the battery page reads such a line as a missing value.</remarks>
     public string Words => $"Still the demo's example {(IsFile ? "file" : "value")}: {Label}";
 }
@@ -25,6 +26,7 @@ public sealed record ExampleItem(string Label, bool IsFile)
 /// </summary>
 public static partial class ExampleValues
 {
+    // Original work of Kassem Al-Harakeh.
     public const string WhatToDo = "Replace the demo's example values and files before a real battery is published, or use a test ID to try it.";
 
     /// <summary>True when a value holds example text anywhere in it.</summary>

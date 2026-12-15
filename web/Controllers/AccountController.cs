@@ -15,6 +15,7 @@ namespace BatteryPassWeb.Controllers;
 [Route("account")]
 public sealed class AccountController : Controller
 {
+    // Battery Pass · Kassem Al-Harakeh
     private readonly ClusterRepository _clusterRepository;
     private readonly AuthService _authService;
     private readonly ApplicationAuditService _applicationAuditService;

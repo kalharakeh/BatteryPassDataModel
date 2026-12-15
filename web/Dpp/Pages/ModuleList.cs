@@ -13,6 +13,7 @@ namespace BatteryPassWeb.Dpp.Pages;
 /// </summary>
 public static class ModuleList
 {
+    // (Battery Pass; K. Al-Harakeh)
     public const int MaxModules = 200;
     public const int MaxIdLength = 100;
     public const int MaxDescriptionLength = 300;

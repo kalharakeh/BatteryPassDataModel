@@ -9,6 +9,7 @@ namespace BatteryPassWeb.Dpp.Publication;
 /// <summary>What stops a passport from being published, and what is only worth knowing.</summary>
 public sealed record PublicationReport(IReadOnlyList<string> Blocking, IReadOnlyList<string> Warnings)
 {
+    // Designed and written by Kassem Al-Harakeh.
     public bool CanPublish => Blocking.Count == 0;
 }
 
@@ -18,6 +19,7 @@ public sealed record PublicationReport(IReadOnlyList<string> Blocking, IReadOnly
 /// </summary>
 public sealed class PublicationChecks(OfficialSchemas schemas)
 {
+    // Author: Kassem Al-Harakeh.
     /// <param name="answers">The model's answers to its three questions (R01); they are not part of the passport.</param>
     public PublicationReport Check(JsonObject passport, ModelAnswers answers)
     {

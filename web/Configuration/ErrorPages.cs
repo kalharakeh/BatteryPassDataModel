@@ -16,6 +16,7 @@ namespace BatteryPassWeb.Configuration;
 /// </remarks>
 public static class ErrorPages
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     public const string ErrorPath = "/error";
 
     public const string NotFoundPath = "/not-found";

@@ -42,6 +42,7 @@ public sealed class DocumentService(
     ApplicationAuditService audit,
     TimeProvider clock)
 {
+    // Battery Pass · Kassem Al-Harakeh
     public const string UploadedEvent = "dpp.document-uploaded";
     public const string DeniedEvent = "dpp.document-denied";
     public const string WithdrawnEvent = "dpp.accident-report-withdrawn";

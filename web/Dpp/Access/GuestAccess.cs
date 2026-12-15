@@ -22,6 +22,7 @@ public sealed record GuestReach(
 /// </summary>
 public static class GuestAccess
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     /// <summary>The longest a grant may run, from today (the manager's assumption: one year).</summary>
     public const int MaxMonths = 12;
 

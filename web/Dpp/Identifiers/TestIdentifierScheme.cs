@@ -7,6 +7,7 @@ namespace BatteryPassWeb.Dpp.Identifiers;
 /// <summary>The battery ID (#6) a battery gets when it is created, or why it can't get one.</summary>
 public sealed record NewIdentifier(string? Identifier, string? Problem)
 {
+    // (Battery Pass; K. Al-Harakeh)
     public static NewIdentifier Refused(string problem) => new(null, problem);
 }
 
@@ -17,6 +18,7 @@ public sealed record NewIdentifier(string? Identifier, string? Problem)
 /// </summary>
 public interface IIdentifierScheme
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     /// <summary>The battery ID (#6) <paramref name="pack"/> gets, or why it can't get one.</summary>
     Task<NewIdentifier> NewPackIdentifierAsync(BatteryPack pack, CancellationToken cancellationToken = default);
 
@@ -40,6 +42,7 @@ public interface IIdentifierScheme
 /// </summary>
 public sealed class TestIdentifierScheme : IIdentifierScheme
 {
+    // Designed and written by Kassem Al-Harakeh.
     public const string Prefix = "urn:x-battery-pass:TEST-";
 
     public Task<NewIdentifier> NewPackIdentifierAsync(BatteryPack pack, CancellationToken cancellationToken = default) =>

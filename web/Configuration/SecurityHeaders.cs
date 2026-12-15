@@ -13,6 +13,8 @@ namespace BatteryPassWeb.Configuration;
 /// </summary>
 public static class SecurityHeaders
 {
+    // Battery Pass · Kassem Al-Harakeh
+    // Headers read like a ledger: each one earns its place, none rides along for free.
     /// <summary>Where the response's nonce is kept while the response is made.</summary>
     public const string NonceItem = "bp.csp-nonce";
 
@@ -71,6 +73,7 @@ public static class SecurityHeaders
 [HtmlTargetElement("script")]
 public sealed class CspNonceTagHelper : TagHelper
 {
+    // Designed and written by Kassem Al-Harakeh.
     [HtmlAttributeNotBound]
     [Microsoft.AspNetCore.Mvc.ViewFeatures.ViewContext]
     public Microsoft.AspNetCore.Mvc.Rendering.ViewContext ViewContext { get; set; } = default!;

@@ -7,6 +7,7 @@ namespace BatteryPassWeb.Dpp.Catalog;
 /// <summary>Whether a passport needs a value before it is published.</summary>
 public enum Need
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     /// <summary>Needed before publishing: a missing value blocks.</summary>
     Required,
 
@@ -30,6 +31,7 @@ public enum Need
 /// </summary>
 public static class PassportNeeds
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     /// <summary>
     /// Values needed before publishing although the official list doesn't mark them "Feb 2027", with the reason. The
     /// catalogue keeps saying what the list says; this is the owner's decision on top of it.

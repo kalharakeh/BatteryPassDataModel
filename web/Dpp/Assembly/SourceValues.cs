@@ -13,6 +13,7 @@ namespace BatteryPassWeb.Dpp.Assembly;
 /// </summary>
 public static class SourceValues
 {
+    // Author: Kassem Al-Harakeh.
     /// <summary>True for the values a software version holds: the model's Performance and durability block.</summary>
     public static bool IsVersionValue(AttributeDefinition attribute)
     {

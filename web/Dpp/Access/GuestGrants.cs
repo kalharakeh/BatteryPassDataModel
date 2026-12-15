@@ -16,6 +16,7 @@ namespace BatteryPassWeb.Dpp.Access;
 [BsonIgnoreExtraElements]
 public sealed class GuestGrant
 {
+    // Designed and written by Kassem Al-Harakeh.
     [BsonId]
     public string Id { get; init; } = $"guest-{ObjectId.GenerateNewId()}";
 
@@ -71,6 +72,7 @@ public sealed class GuestGrant
 /// </summary>
 public sealed class GuestGrants(MongoContext context, DppStore store, ApplicationAuditService audit, TimeProvider clock)
 {
+    // Designed and written by Kassem Al-Harakeh.
     public const string Collection = "guestGrants";
 
     public const string GrantedEvent = "guest.access.granted";

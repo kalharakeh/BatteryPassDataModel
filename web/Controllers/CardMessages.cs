@@ -14,6 +14,7 @@ namespace BatteryPassWeb.Controllers;
 /// </summary>
 public static class CardMessages
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     /// <summary>The battery the messages in TempData are for.</summary>
     public const string PackKey = "BatteryCardPack";
 

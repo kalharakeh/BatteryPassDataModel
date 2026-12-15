@@ -16,6 +16,7 @@ namespace BatteryPassWeb.Dpp.Values;
 /// </summary>
 public sealed partial class AttributeValueValidator(OfficialSchemas schemas)
 {
+    // Designed and written by Kassem Al-Harakeh.
     public IReadOnlyList<SchemaIssue> Validate(AttributeDefinition attribute, JsonNode? value)
     {
         ArgumentNullException.ThrowIfNull(attribute);

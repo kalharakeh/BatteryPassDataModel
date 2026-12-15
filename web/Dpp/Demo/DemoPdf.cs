@@ -7,6 +7,7 @@ namespace BatteryPassWeb.Dpp.Demo;
 /// <summary>A one-page PDF with a title and a line of text, made by hand so the demo documents open in any viewer.</summary>
 public static class DemoPdf
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     public static byte[] Make(string title, string line)
     {
         var content = $"BT /F1 18 Tf 72 770 Td ({Escape(title)}) Tj 0 -30 Td /F1 11 Tf ({Escape(line)}) Tj 0 -18 Td (Demo data: this document is made up.) Tj ET";

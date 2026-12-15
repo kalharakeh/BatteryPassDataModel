@@ -13,6 +13,7 @@ namespace BatteryPassWeb.Dpp.Identifiers;
 /// </summary>
 public static partial class SerialFormats
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     /// <summary>What stands for one digit in a format.</summary>
     public const char DigitSign = '#';
 

@@ -17,6 +17,7 @@ namespace BatteryPassWeb.Dpp.Loading;
 /// </summary>
 public sealed partial class ProductDataLoader
 {
+    // (Battery Pass; K. Al-Harakeh)
     /// <summary>The load's own audit entry, besides the entries of the records it made and changed.</summary>
     public const string LoadedEvent = "dpp.product-data-loaded";
 

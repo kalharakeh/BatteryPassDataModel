@@ -20,6 +20,7 @@ namespace BatteryPassWeb.Dpp.Audit;
 /// </summary>
 public sealed class ClusterHistory(ApplicationAuditService audit, AuditLines lines)
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     /// <summary>The most lines shown, newest first.</summary>
     public const int Shown = 50;
 

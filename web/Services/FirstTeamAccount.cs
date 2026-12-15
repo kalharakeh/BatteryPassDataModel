@@ -7,6 +7,7 @@ namespace BatteryPassWeb.Services;
 
 public enum FirstTeamAccountOutcome
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     /// <summary>The setting is empty: nothing to do.</summary>
     NotSet,
 
@@ -34,6 +35,7 @@ public enum FirstTeamAccountOutcome
 
 public sealed record FirstTeamAccountResult(FirstTeamAccountOutcome Outcome, string Email)
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     /// <summary>
     /// The one line the start-up log says about the step, or null when there is nothing to say. Only the address, never a
     /// password, a token or a link; for a refused setting not even the setting, which may hold anything.
@@ -62,6 +64,7 @@ public sealed record FirstTeamAccountResult(FirstTeamAccountOutcome Outcome, str
 /// </summary>
 public sealed class FirstTeamAccount(MongoContext mongoContext, ApplicationAuditService audit)
 {
+    // (Battery Pass; K. Al-Harakeh)
     public const string Setting = "FIRST_TEAM_ACCOUNT_EMAIL";
 
     /// <summary>

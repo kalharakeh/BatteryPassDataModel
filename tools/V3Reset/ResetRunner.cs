@@ -10,6 +10,7 @@ namespace V3Reset;
 /// <summary>Carries out a checked plan: first a safety copy of everything it removes or changes, then the changes, then one audit entry.</summary>
 public static class ResetRunner
 {
+    // Battery Pass · Kassem Al-Harakeh
     public const string AuditEventType = "data.reset";
 
     public static async Task<BsonDocument> RunAsync(

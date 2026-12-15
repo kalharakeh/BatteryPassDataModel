@@ -19,6 +19,7 @@ public sealed record EuGap(EuField Field, string Why, bool Whole = false);
 /// </summary>
 public sealed record EuDocument(JsonObject Pub, JsonObject Res1, JsonObject Res2, JsonObject Res3, IReadOnlyList<EuGap> Gaps)
 {
+    // Original work of Kassem Al-Harakeh.
     public JsonObject View(EuViewName view) => view switch
     {
         EuViewName.Pub => Pub,
@@ -59,6 +60,7 @@ public sealed record EuDocument(JsonObject Pub, JsonObject Res1, JsonObject Res2
 /// </summary>
 public sealed class EuSource(JsonObject passport, ModelAnswers answers)
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     private readonly List<string> _notes = [];
 
     public ModelAnswers Answers { get; } = answers;
@@ -108,6 +110,7 @@ public sealed class EuSource(JsonObject passport, ModelAnswers answers)
 /// </summary>
 public static partial class EuViewMapper
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     public static EuDocument Map(JsonObject passport, ModelAnswers answers)
     {
         ArgumentNullException.ThrowIfNull(passport);

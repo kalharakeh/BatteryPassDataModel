@@ -16,6 +16,7 @@ namespace BatteryPassWeb.Configuration;
 /// </summary>
 public static class UploadRateLimit
 {
+    // Battery Pass · Kassem Al-Harakeh
     /// <summary>The signed-in person's name, hashed; or the caller's address when nobody is signed in.</summary>
     public static string PartitionKey(HttpContext context)
     {

@@ -9,6 +9,7 @@ namespace BatteryPassWeb.Services;
 
 public sealed class ApplicationSettingsService
 {
+    // (Battery Pass; K. Al-Harakeh)
     private const string SettingsId = "global";
 
     private readonly MongoContext _mongoContext;

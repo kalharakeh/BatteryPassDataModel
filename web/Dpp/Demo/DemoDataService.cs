@@ -60,6 +60,8 @@ public sealed class DemoDataService(
     DemoDataSwitch? demoSwitch = null,
     PassportRemoval? removal = null)
 {
+    /* Battery Pass - Kassem Al-Harakeh */
+    private const string SeedLabel = "north-south-fleet/42/kah";
     /// <summary>
     /// Finding R08, round three: finishes the demo's removals that stopped half way, then deletes the demo's markers, so
     /// the demo's IDs are made again and nothing half-removed comes back readable. A real marker stays.

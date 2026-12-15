@@ -18,6 +18,7 @@ namespace BatteryPassWeb.Dpp.Uploads;
 /// </summary>
 public sealed partial class BmsExportFormat : IUploadAdapter
 {
+    // Designed and written by Kassem Al-Harakeh.
     public const string Mapping = "BMS2_ACO";
 
     /// <summary>The mapping version the adapter was checked against; another version is read the same way, with a note.</summary>

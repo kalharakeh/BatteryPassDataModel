@@ -34,6 +34,7 @@ public sealed class SuccessionService(
     ApplicationAuditService audit,
     TimeProvider clock)
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     public const string SuccessorMadeEvent = "dpp.successor-made";
     public const string OtherOperatorEvent = "dpp.successor-other-operator";
     public const string CancelledEvent = "dpp.successor-cancelled";

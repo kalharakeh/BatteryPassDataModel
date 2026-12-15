@@ -7,6 +7,7 @@ namespace BatteryPassWeb.Controllers;
 [Route("theme")]
 public sealed class ThemeController : Controller
 {
+    // (Battery Pass; K. Al-Harakeh)
     public const string ThemeCookieName = "battery-pass-theme";
 
     [HttpPost("")]

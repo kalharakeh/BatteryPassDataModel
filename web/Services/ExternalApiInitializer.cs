@@ -9,6 +9,7 @@ namespace BatteryPassWeb.Services;
 /// </summary>
 public sealed class ExternalApiInitializer
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     private readonly ExternalApiRepository _externalApiRepository;
     private readonly ClusterRepository _clusterRepository;
     private readonly SemaphoreSlim _gate = new(1, 1);

@@ -5,6 +5,7 @@ namespace V3Reset;
 /// <summary>What the reset does with a collection of battery_pass_v3 (design 14, 3d-2).</summary>
 public enum CollectionFate
 {
+    // Original work of Kassem Al-Harakeh.
     /// <summary>The new model's test data: emptied; the app keeps the collections and their indexes.</summary>
     NewTestData,
 
@@ -27,6 +28,7 @@ public enum CollectionFate
 /// <summary>The collections the reset knows, by what it does with them.</summary>
 public static class ResetCollections
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     /// <summary>The only database the tool works on.</summary>
     public const string Database = "battery_pass_v3";
 

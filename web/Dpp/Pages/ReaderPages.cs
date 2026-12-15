@@ -16,6 +16,7 @@ public sealed record AccidentsPage(string PackId, string SerialNumber, string Id
 /// </summary>
 public sealed class ReaderPages(DppStore store, DocumentService documents)
 {
+    // Battery Pass · Kassem Al-Harakeh
     /// <summary>The app's own address of an uploaded document, behind its access check (design 9).</summary>
     public static string DocumentHref(string documentId) => $"/dpp/documents/{Uri.EscapeDataString(documentId)}";
 

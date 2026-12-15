@@ -18,6 +18,7 @@ namespace BatteryPassWeb.Controllers;
 [Route("registry")]
 public sealed class RegistryController(DppReaders readers, BatteryPages batteries) : Controller
 {
+    // Designed and written by Kassem Al-Harakeh.
     [HttpGet("")]
     public async Task<IActionResult> Index([FromQuery] string? q, [FromServices] HandOverService handOvers, CancellationToken cancellationToken, [FromServices] RestrictedReads? restricted = null,
         [FromQuery] string? status = null, [FromQuery] string? cluster = null, [FromQuery] string? model = null, [FromQuery] int? page = null)

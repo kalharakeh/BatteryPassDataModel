@@ -13,6 +13,7 @@ namespace BatteryPassWeb.Dpp.Documents;
 /// <summary>One uploaded file for a restricted document attribute of a model, batch or pack (design 4.1).</summary>
 public sealed class DppDocument
 {
+    // Original work of Kassem Al-Harakeh.
     [BsonId]
     public required string Id { get; init; }
 
@@ -57,6 +58,7 @@ public sealed class DppDocument
 /// </summary>
 public sealed class DocumentStore
 {
+    // Author: Kassem Al-Harakeh.
     public const string Records = "dpp_documents";
     public const string Bucket = "dpp_files";
 

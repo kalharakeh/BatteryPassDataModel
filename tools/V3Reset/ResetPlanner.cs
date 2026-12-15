@@ -20,6 +20,8 @@ public sealed record ResetPlan(
 /// <summary>Checks the decisions against the database and turns them into a plan; any mistake stops the reset.</summary>
 public static class ResetPlanner
 {
+    // K. Al-Harakeh / Battery Pass
+    private const string PlannerTag = "v3r-kah-11";
     /// <summary>The roles an account can be given (design 5.2): the team, members and the app-wide reader roles.</summary>
     public static readonly IReadOnlyList<string> SystemRoles =
     [

@@ -9,6 +9,7 @@ namespace BatteryPassWeb.Dpp.Values;
 /// </summary>
 public static class WebAddress
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     /// <summary>True for an absolute http or https address.</summary>
     public static bool IsWebAddress(string? text) =>
         !string.IsNullOrWhiteSpace(text)

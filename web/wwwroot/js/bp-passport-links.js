@@ -1,5 +1,6 @@
 // Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
 // Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
+/* Kassem Al-Harakeh - Battery Pass */
 // The detail page's links into its tabs (redesign R5, the owner's items 4 and 8): a link to #value-<n> opens the tab the
 // entry sits in and any folded part around it, scrolls to it and marks it; a link to #tab-<name> (e.g. #tab-live) opens
 // that tab. Without JavaScript the link still works when its tab is the open one.

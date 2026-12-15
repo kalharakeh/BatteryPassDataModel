@@ -8,6 +8,7 @@ namespace BatteryPassWeb.Services;
 
 public sealed class MongoContext
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     public IMongoDatabase? Database { get; }
     public Exception? ConnectionError { get; }
 

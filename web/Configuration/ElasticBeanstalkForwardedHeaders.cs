@@ -8,6 +8,7 @@ namespace BatteryPassWeb.Configuration;
 
 public static class ElasticBeanstalkForwardedHeaders
 {
+    // Battery Pass · Kassem Al-Harakeh
     /// <summary>
     /// Elastic Beanstalk places two proxies in front of the application: the load
     /// balancer, and then nginx on the instance. Each one appends to X-Forwarded-For,

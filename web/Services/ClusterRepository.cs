@@ -8,6 +8,7 @@ namespace BatteryPassWeb.Services;
 
 public sealed class ClusterRepository
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     private readonly MongoContext _mongoContext;
     private readonly ILogger<ClusterRepository>? _logger;
 

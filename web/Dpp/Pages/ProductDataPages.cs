@@ -17,6 +17,7 @@ namespace BatteryPassWeb.Dpp.Pages;
 /// <summary>The records the team pages create, rename and remove.</summary>
 public enum RecordKind
 {
+    // K. Al-Harakeh / Battery Pass
     Family,
     Model,
     Batch,
@@ -47,6 +48,7 @@ public sealed record RecordEditorView(
     string Stamp,
     RemovalView Removal)
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     /// <summary>Shown to the team (the default); false on the cluster admin's battery page (step 4a), which says "the team".</summary>
     public bool ForTeam { get; init; } = true;
 
@@ -89,6 +91,7 @@ public sealed record EditorState(EditorPost Post, EditorSave Save);
 /// <summary>What saving a model's answers did: <see cref="Saved"/>, or nothing yet because <see cref="Affected"/> published batteries would lack a value.</summary>
 public sealed record AnswersSave(bool Saved, int Affected, bool NeedsConfirmation = false)
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     /// <summary>What the published passports with waiting changes got once the answers were saved (round two, A3).</summary>
     public IReadOnlyList<(PassportOutcome Outcome, string SerialNumber)> Outcomes { get; init; } = [];
 }
@@ -99,6 +102,7 @@ public sealed record FamilyRow(BatteryFamily Family, int Models, int Batches, in
 /// <summary>How complete a record is: values filled in, of how many, and how many the passport needs by Feb 2027 that are still empty.</summary>
 public sealed record Completeness(int Filled, int Total, int Missing)
 {
+    // Author: Kassem Al-Harakeh.
     /// <summary>
     /// A model's state in a line (round two, B): its missing count, else "questions to answer" while its three questions
     /// aren't answered, else complete. The family chip, the batch page and the editors say the same.
@@ -122,6 +126,7 @@ public sealed record Completeness(int Filled, int Total, int Missing)
 
 public sealed record ModelChip(BatteryModel Model, int Filled, int Total, int Missing)
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     /// <summary>The model has answered its three questions (R01); until then its batteries can't be published.</summary>
     public bool Answered => Model.Answers().AllAnswered;
 }
@@ -142,6 +147,7 @@ public sealed record FamilyPage(
     IReadOnlyList<ManufacturingSite> Sites,
     RecordEditorView? ModelEditor)
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     /// <summary>Removing the family: possible once it has no models.</summary>
     public RemovalView Removal { get; init; } = new(string.Empty, null);
 
@@ -167,6 +173,7 @@ public sealed record FamilyPage(
 /// </summary>
 public sealed record SerialFormatSave(string? Problem, bool Saved, bool Changed, string? Format, int Misfits, IReadOnlyList<string> Examples, IReadOnlyList<string> SharedWith)
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     /// <summary>What the save did to the batch labels the app makes (E8, round two L1), one sentence each; empty when nothing.</summary>
     public IReadOnlyList<string> Labels { get; init; } = [];
 
@@ -182,6 +189,7 @@ public sealed record SoftwareVersionPage(SoftwareVersion Version, BatteryModel M
 
 public sealed record BatchPage(ProductionBatch Batch, BatteryModel Model, BatteryFamily Family, ManufacturingSite Site, RecordEditorView Editor)
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     /// <summary>The model's state in a line, as its chip on the family page says it (round two, B; package SVS).</summary>
     public (bool Done, string Words) ModelState { get; init; } = Completeness.OfModel(Model);
 
@@ -191,6 +199,7 @@ public sealed record BatchPage(ProductionBatch Batch, BatteryModel Model, Batter
 
 public sealed record SitesAndOperatorsPage(IReadOnlyList<SiteRow> Sites, IReadOnlyList<OperatorRow> Operators, RecordEditorView? Editor)
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     /// <summary>"Copy as real" for the chosen site or operator when it is demo data (decision 66); null otherwise.</summary>
     public RealCopyView? RealCopy { get; init; }
 
@@ -212,6 +221,7 @@ public sealed partial class ProductDataPages(
     TimeProvider clock,
     PublicationService? publication = null)
 {
+    // Battery Pass · Kassem Al-Harakeh
     public const string CreatedEvent = "dpp.record-created";
     public const string RenamedEvent = "dpp.record-renamed";
     public const string PictureEvent = "dpp.family-picture-set";

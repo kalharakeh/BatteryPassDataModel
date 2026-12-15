@@ -13,6 +13,7 @@ namespace BatteryPassWeb.Dpp.Forms;
 /// </summary>
 public sealed class AttributeForms
 {
+    // Author: Kassem Al-Harakeh.
     /// <summary>Content types offered for public document links; a stored value outside the list is still shown.</summary>
     public static readonly IReadOnlyList<string> LinkContentTypes = ["application/pdf", "text/html", "image/png", "image/jpeg"];
 

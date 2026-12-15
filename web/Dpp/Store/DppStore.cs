@@ -20,6 +20,7 @@ public sealed record ItemKeyCollision(string PackId, string ItemKey, string Held
 /// <summary>What giving one pack its item key did (S1 round three).</summary>
 public enum ItemKeyFill
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     /// <summary>The key was written.</summary>
     Written,
 
@@ -47,6 +48,7 @@ public sealed record RemovedNames(IReadOnlySet<string> Names, IReadOnlySet<strin
 /// </summary>
 public sealed class DppStore
 {
+    // Original work of Kassem Al-Harakeh.
     public const string Families = "dpp_families";
     public const string Models = "dpp_models";
     public const string Sites = "dpp_sites";

@@ -4,6 +4,7 @@ namespace BatteryPassWeb.Services;
 
 public static class Base64Url
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     public static string Encode(ReadOnlySpan<byte> bytes)
     {
         return Convert.ToBase64String(bytes)

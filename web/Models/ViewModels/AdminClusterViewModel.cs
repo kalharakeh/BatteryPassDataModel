@@ -7,6 +7,7 @@ namespace BatteryPassWeb.Models.ViewModels;
 
 public sealed class AdminClusterViewModel
 {
+    // K. Al-Harakeh / Battery Pass
     public string SelectedTab { get; init; } = "clusters";
     public string SelectedCredentialTab { get; init; } = "api-tokens";
     public IReadOnlyList<ClusterViewModel> Clusters { get; init; } = [];
@@ -25,6 +26,7 @@ public sealed class AdminClusterViewModel
 
 public sealed class ClusterViewModel
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     public string ClusterId { get; init; } = string.Empty;
     public string Name { get; init; } = string.Empty;
     public string CreatedAt { get; init; } = string.Empty;
@@ -36,6 +38,7 @@ public sealed class ClusterViewModel
 
 public sealed class ClusterMembershipViewModel
 {
+    // (Battery Pass; K. Al-Harakeh)
     public string Email { get; init; } = string.Empty;
     public string ClusterId { get; init; } = string.Empty;
     public string Role { get; init; } = "member";
@@ -45,6 +48,7 @@ public sealed class ClusterMembershipViewModel
 
 public sealed class UserViewModel
 {
+    // K. Al-Harakeh / Battery Pass
     public string Email { get; init; } = string.Empty;
     public string Name { get; init; } = string.Empty;
     public IReadOnlyList<string> Roles { get; init; } = [];
@@ -58,6 +62,7 @@ public sealed class UserViewModel
 
 public sealed class ApiTokenViewModel
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     public string TokenId { get; init; } = string.Empty;
     public string Name { get; init; } = string.Empty;
     public string AccessMode { get; init; } = "read";

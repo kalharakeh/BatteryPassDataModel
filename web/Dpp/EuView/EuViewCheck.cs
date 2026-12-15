@@ -20,6 +20,7 @@ namespace BatteryPassWeb.Dpp.EuView;
 /// </remarks>
 public sealed record EuViewCheck(bool Published, int? Version, IReadOnlyList<EuViewName> Failing, IReadOnlyList<string> Lacking, IReadOnlyList<string> LeftOut)
 {
+    // Designed and written by Kassem Al-Harakeh.
     /// <summary>The reader the check reads as: the EU registry, which sees every level (R3).</summary>
     private static readonly Reader Registry = DppReaders.EuRegistry("battery-page-check");
 

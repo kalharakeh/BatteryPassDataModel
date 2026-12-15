@@ -10,6 +10,7 @@ public sealed record ListPage<T>(IReadOnlyList<T> Items, int Number, int Pages, 
 /// <param name="Open">The row to draw opened (a user's e-mail or a token's ID); "" for none.</param>
 public sealed record ListAsk(string Query, int? Page, string Open)
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     public static ListAsk From(IQueryCollection query, string openName)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -23,6 +24,7 @@ public sealed record ListAsk(string Query, int? Page, string Open)
 /// <param name="Tab">The tab of the page that holds the list, kept in the address; null where the page has no tabs.</param>
 public sealed record ListFindView(string Action, string? Tab, string Query, string Label, string Placeholder)
 {
+    // Battery Pass · Kassem Al-Harakeh
     /// <summary>The list without the search.</summary>
     public string Home => ListPages.Href(Action, ("tab", Tab));
 }
@@ -36,6 +38,7 @@ public sealed record PagerView(int Number, int Pages, Func<int, string> Href);
 /// </summary>
 public static class ListPages
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     public const int Size = 50;
 
     /// <param name="asked">The page asked for in the address; kept inside the list.</param>

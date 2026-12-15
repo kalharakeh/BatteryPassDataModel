@@ -1,5 +1,6 @@
 // Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
 // Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
+// Battery Pass script by Kassem Al-Harakeh.
 // The "Change status" window (step 4b): what happened first, then the details; and the capacity fade suggested from a
 // measured remaining capacity (1 - remaining / rated, J-11). Without this script both steps show and the form still works.
 (() => {

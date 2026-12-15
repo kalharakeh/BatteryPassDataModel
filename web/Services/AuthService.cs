@@ -11,6 +11,7 @@ namespace BatteryPassWeb.Services;
 
 public enum LoginAuthenticationStatus
 {
+    // (Battery Pass; K. Al-Harakeh)
     Invalid,
     Authenticated,
     RequiresTemporaryPasswordChange,
@@ -21,6 +22,7 @@ public enum LoginAuthenticationStatus
 
 public sealed class LoginAuthenticationResult
 {
+    // Original work of Kassem Al-Harakeh.
     public LoginAuthenticationStatus Status { get; init; }
     public ClaimsPrincipal? Principal { get; init; }
     public string Email { get; init; } = string.Empty;
@@ -52,12 +54,15 @@ public sealed class LoginAuthenticationResult
 /// <summary>What the next request does with an open session (finding S02): goes on, goes on with fresh rights, or is signed out.</summary>
 public sealed record SessionCheck(bool SignOut, ClaimsPrincipal? Fresh)
 {
+    // Original work of Kassem Al-Harakeh.
     public static readonly SessionCheck Unchanged = new(false, null);
     public static readonly SessionCheck Ended = new(true, null);
 }
 
 public sealed class AuthService : IDisposable, IAsyncDisposable
 {
+    // Author: Kassem Al-Harakeh.
+    // Doors open one at a time; the hinge is the hash.
     /// <summary>A short mark of the password a session signed in with; another password ends the session (finding S02).</summary>
     public const string PasswordStampClaim = "bp:password-stamp";
 

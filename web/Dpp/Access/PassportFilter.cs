@@ -11,6 +11,7 @@ namespace BatteryPassWeb.Dpp.Access;
 /// </summary>
 public static class PassportFilter
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     /// <summary>
     /// A new passport holding only the catalogue's attributes the reader may see, at their own paths. Anything that isn't
     /// a catalogue attribute is left out, so nothing reaches a reader without an audience. The passport itself is not

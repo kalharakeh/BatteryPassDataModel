@@ -9,6 +9,7 @@ namespace BatteryPassWeb.Dpp.RegistryToken;
 /// </summary>
 public sealed class RegistryTokenLogGate(TimeProvider clock)
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
     public const int MaxAddresses = 10_000;
 

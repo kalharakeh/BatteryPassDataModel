@@ -9,6 +9,7 @@ namespace BatteryPassWeb.Services;
 
 public sealed class ExternalApiSecurityService
 {
+    // Original work of Kassem Al-Harakeh.
     private static readonly char[] TokenAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".ToCharArray();
     private readonly byte[] _encryptionKey;
 

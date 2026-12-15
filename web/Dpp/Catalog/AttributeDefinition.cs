@@ -5,6 +5,7 @@ namespace BatteryPassWeb.Dpp.Catalog;
 /// <summary>Where an attribute belongs (design section 4).</summary>
 public enum AttributeLevel
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     PassportSystem,
     Pack,
     Batch,
@@ -16,6 +17,7 @@ public enum AttributeLevel
 /// <summary>Who may see an attribute, from the file's access column (design section 5.1).</summary>
 public enum Audience
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     Public,
     Purchaser,
     Shared,
@@ -26,6 +28,7 @@ public enum Audience
 [Flags]
 public enum LegitimateInterestGroups
 {
+    // Battery Pass · Kassem Al-Harakeh
     None = 0,
     Repair = 1,
     Recycling = 2,
@@ -36,6 +39,7 @@ public enum LegitimateInterestGroups
 [Flags]
 public enum AttributeEditors
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     None = 0,
     System = 1,
     Team = 2,
@@ -47,6 +51,7 @@ public enum AttributeEditors
 /// <summary>When an attribute's value changes (design Appendix A, column "Changes").</summary>
 public enum ChangeRule
 {
+    // Author: Kassem Al-Harakeh.
     Fixed,
     Lifecycle,
     OnPublishedOrLiveUpdate,
@@ -60,6 +65,7 @@ public enum ChangeRule
 /// <summary>The file's requirement for Other industrial batteries: M (Battery Regulation), (M) (ESPR and JTC-24) or C (conditional).</summary>
 public enum Requirement
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     Mandatory,
     MandatoryEspr,
     Conditional,
@@ -68,6 +74,7 @@ public enum Requirement
 /// <summary>Which stored record holds an attribute's value.</summary>
 public enum StorageLocation
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     System,
     Pack,
     Operator,
@@ -102,6 +109,7 @@ public sealed record AttributeDefinition(
     bool MandatoryFromFeb2027,
     string? Code = null)
 {
+    // Battery Pass · Kassem Al-Harakeh
     public const string HeaderSection = "dppHeader";
     public const string DataRoot = "batteryPassportData";
 

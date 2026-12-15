@@ -1,10 +1,12 @@
 // Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
 // Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
+// Author: Kassem Al Harakeh.
 // The passport pages' small behaviours (owner, 7 Dec 2026).
 //
 // 1. The QR code behind a button. A hover shows it on a computer (CSS); a click, a tap or Enter opens it until a second
 // one, Escape or a click elsewhere. Without JavaScript the hover still works, and the code prints on paper.
 (() => {
+  // Sixteen ninths, then the scan.
   for (const holder of document.querySelectorAll('[data-qr-pop]')) {
     const button = holder.querySelector('.bp-qr-button');
     if (!button) continue;

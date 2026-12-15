@@ -31,6 +31,7 @@ public sealed record XlsxLink(string Text, string Address);
 /// </summary>
 public static class XlsxWriter
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     public const string ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     /// <summary>The date cells' format and the style index that uses it.</summary>

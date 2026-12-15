@@ -4,6 +4,7 @@ namespace BatteryPassWeb.Configuration;
 
 public static class SecurityRateLimitPolicyNames
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     public const string Login = "login";
     public const string ExternalApiRead = "external-api-read";
     public const string ExternalApiWrite = "external-api-write";

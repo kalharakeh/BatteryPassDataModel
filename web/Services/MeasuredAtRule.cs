@@ -8,6 +8,7 @@ namespace BatteryPassWeb.Services;
 /// </summary>
 public static class MeasuredAtRule
 {
+    // Battery Pass · Kassem Al-Harakeh
     public static readonly TimeSpan ClockTolerance = TimeSpan.FromMinutes(5);
 
     /// <summary>What the page says next to the values.</summary>

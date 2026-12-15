@@ -9,6 +9,7 @@ namespace BatteryPassWeb.Dpp.Pages;
 /// <summary>The Registry: the published batteries a signed-in reader may open, and whether to show their clusters.</summary>
 public sealed record RegistryPage(IReadOnlyList<BatteryRow> Rows, string Query, bool ShowClusters, string Scope)
 {
+    // Original work of Kassem Al-Harakeh.
     /// <summary>The reader's batteries before the search, so a filter keeps its choices (finding U10).</summary>
     public IReadOnlyList<BatteryRow> All { get; init; } = [];
 
@@ -70,6 +71,7 @@ public sealed record RegistryPage(IReadOnlyList<BatteryRow> Rows, string Query, 
 /// </summary>
 public static class RegistryList
 {
+    // Designed and written by Kassem Al-Harakeh.
     private static readonly ReaderRole[] EveryPublishedBattery =
     [
         ReaderRole.Team, ReaderRole.NotifiedBody, ReaderRole.MarketSurveillance, ReaderRole.Commission,

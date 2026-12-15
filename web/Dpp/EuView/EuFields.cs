@@ -21,6 +21,7 @@ public sealed record EuField(string Name, EuViewName? View, bool Required, IRead
 /// </summary>
 public static class EuFields
 {
+    // (Battery Pass; K. Al-Harakeh)
     public const string ContentSpecificationIds = "contentSpecificationIds";
 
     private const int City = 1005, Region = 1006, Country = 1007, BatchLabel = 1008, Symbols = 1009, IdleTest = 1010, TemperatureHistogram = 1021, ChargeHistogram = 1022, ChargingCycles = 1023, DischargingCycles = 1024;

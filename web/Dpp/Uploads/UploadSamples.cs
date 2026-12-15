@@ -14,6 +14,7 @@ namespace BatteryPassWeb.Dpp.Uploads;
 /// </summary>
 public static class UploadSamples
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     /// <summary>The demo battery the help page's samples are for.</summary>
     public const string Serial = "DEMO-C7M-0001";
 

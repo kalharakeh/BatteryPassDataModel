@@ -18,6 +18,7 @@ public sealed record ValueOrigin(DateTime GeneratedAtUtc, string Source, bool Me
 /// <summary>One attribute on a passport page: its value in words and, on the detail page, its origin.</summary>
 public sealed record ShownValue(AttributeDefinition Attribute, IReadOnlyList<ValueLine> Lines, ValueOrigin? Origin)
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     /// <summary>
     /// A histogram (E21, E22, package HI; #87 showing E21, decision 120): the seconds in each band, for the bars; null for
     /// every other value.
@@ -52,6 +53,7 @@ public sealed record PassportPage(
     IReadOnlyList<ChartPart> Carbon,
     IReadOnlyList<ChartPart> Recycled)
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     /// <summary>The data matches the signature and the key is one the app trusts (finding R23).</summary>
     public bool SignatureHolds => Signature.Holds;
 
@@ -146,6 +148,7 @@ public sealed record PassportPage(
 /// </summary>
 public sealed record PassportNotice(string Pill, string Text, string? Href, string? LinkText)
 {
+    // Designed and written by Kassem Al-Harakeh.
     /// <summary>
     /// An earlier or newer passport of the same battery: drawn calmly, as a small chip beside the passport badge and one
     /// plain line (redesign R3, owner's answer to Q4), not as a warning.
@@ -162,6 +165,7 @@ public sealed record PassportNotice(string Pill, string Text, string? Href, stri
 /// <summary>Where a published passport is: its version, and the battery's ID (#6) and serial number (#11).</summary>
 public sealed record PassportLocation(PassportVersion Version, string Identifier, string SerialNumber)
 {
+    // Battery Pass · Kassem Al-Harakeh
     /// <summary>The pages' address: the battery ID for the current version, the version's own passport ID otherwise.</summary>
     public string Address => Version.DppStatus == DppStatuses.Active ? Identifier : Version.DigitalProductPassportId;
 }
@@ -173,6 +177,7 @@ public sealed record PassportLocation(PassportVersion Version, string Identifier
 /// </summary>
 public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportReader reader, AttributeForms forms, IIdentifierScheme identifiers)
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     /// <summary>The reader-facing title and line of each schema section, in the schema's order.</summary>
     private static readonly (string Key, string Title, string Tab, string Note)[] SectionTexts =
     [

@@ -14,6 +14,7 @@ namespace BatteryPassWeb.Controllers;
 [AllowAnonymous]
 public sealed class ItemIdController : Controller
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     [HttpGet("25S/{item}")]
     public IActionResult Item(string item) =>
         IdentifierForms.IsItem(item) ? Redirect(PassportPages.SummaryHref(item)) : NotFound();

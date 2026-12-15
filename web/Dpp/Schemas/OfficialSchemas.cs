@@ -16,6 +16,7 @@ public sealed record SchemaIssue(string Location, string Message);
 /// </summary>
 public sealed class OfficialSchemas
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     public const string FullResourceName = "Dpp.Schemas.Other_Industrial_Above_2kWh_2.0.1.json";
     public const string Feb2027ResourceName = "Dpp.Schemas.Other_Industrial_Above_2kWh_Feb27_2.0.1.json";
 

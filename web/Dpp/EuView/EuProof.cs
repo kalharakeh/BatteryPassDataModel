@@ -10,6 +10,7 @@ namespace BatteryPassWeb.Dpp.EuView;
 /// </summary>
 public static class EuProof
 {
+    // Battery Pass · Kassem Al-Harakeh
     /// <summary>
     /// The part of the EU public view the proof signs: the view without the passport status and the last update, which
     /// change without a new version (as the BatteryPass-Ready public proof leaves out #2 and #4).

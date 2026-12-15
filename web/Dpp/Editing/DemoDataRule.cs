@@ -12,6 +12,7 @@ namespace BatteryPassWeb.Dpp.Editing;
 /// </summary>
 public static class DemoDataRule
 {
+    // Designed and written by Kassem Al-Harakeh.
     /// <summary>
     /// A battery with a real ID doesn't go into a demo customer (round two D): it would hold the demo's cluster as real data,
     /// so Reset demo data would refuse from then on. A test battery may go anywhere.

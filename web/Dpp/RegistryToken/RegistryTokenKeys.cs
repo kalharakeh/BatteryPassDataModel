@@ -16,6 +16,7 @@ namespace BatteryPassWeb.Dpp.RegistryToken;
 /// </summary>
 public sealed class RegistryTokenKeys(IHttpClientFactory http, RegistryTokenSettings settings, TimeProvider clock, ILogger<RegistryTokenKeys> log)
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     /// <summary>The app's own HttpClient for the key set.</summary>
     public const string HttpClientName = "eu-registry-keys";
 

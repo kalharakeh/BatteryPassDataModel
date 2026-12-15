@@ -15,6 +15,7 @@ namespace BatteryPassWeb.Dpp.Editing;
 /// </summary>
 public static class BatchLabels
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     /// <summary>Why a label is refused when another batch of the same model has it.</summary>
     public const string Taken = "another batch of this model already has this label";
 

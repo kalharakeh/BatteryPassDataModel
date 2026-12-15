@@ -19,6 +19,7 @@ namespace BatteryPassWeb.Controllers;
 [Route("cluster-admin")]
 public class ClusterAdminController : Controller
 {
+    // Battery Pass · Kassem Al-Harakeh
     /// <summary>The two roles in a customer, in a customer admin's words (<see cref="ClusterRepository.OnlyTwoClusterRoles"/>, W07).</summary>
     public const string OnlyTwoCustomerRoles = "A person is a user or a customer admin.";
 

@@ -27,6 +27,7 @@ public sealed record RegistrationBatch(IReadOnlyList<RegistrationItem> Items, in
 /// </summary>
 public static class EuRegistrationFile
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     /// <summary>The registry's product group for batteries (<c>productGroup</c>).</summary>
     public const string ProductGroup = "BATTERIES";
 

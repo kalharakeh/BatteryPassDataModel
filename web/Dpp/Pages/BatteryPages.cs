@@ -32,6 +32,7 @@ public sealed record BatteryRow(
     string ClusterLabel,
     PassportVersion? Active)
 {
+    // Original work of Kassem Al-Harakeh.
     /// <summary>The newest version, whatever its status: the active one, or an inactive one (step 4c); null for a draft.</summary>
     public PassportVersion? Latest { get; init; }
 
@@ -61,6 +62,7 @@ public sealed record BatteryRow(
 
 public sealed record BatteriesPage(IReadOnlyList<BatteryRow> Rows, string Query, int Total)
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     /// <summary>The one-row-per-battery lists only: the batteries before the search, so a filter keeps its choices (finding U10).</summary>
     public IReadOnlyList<BatteryRow> All { get; init; } = [];
 
@@ -92,6 +94,7 @@ public sealed record DraftChoice(string Id, string Label);
 
 public sealed record BatchChoice(string BatchId, string FamilyName, string ModelName, int Year, string SiteName)
 {
+    // Original work of Kassem Al-Harakeh.
     public string Label => $"{ModelName} · {Year} · {SiteName}";
 
     /// <summary>The batch's model, so the create page offers that model's released IDs (6d).</summary>
@@ -115,6 +118,7 @@ public sealed record NewBatteryPage(
     string? ClusterId,
     bool LinksConfigured)
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     /// <summary>The released IDs a new battery may take (6d); the page offers its batch's model's first, then any model's.</summary>
     public IReadOnlyList<Identifiers.ReleasedBatteryId> AvailableIds { get; init; } = [];
 
@@ -143,6 +147,7 @@ public sealed record NewBatteryPage(
 /// <param name="Reasons">Why a value is needed when only the model's answer makes it so, by attribute number (R01).</param>
 public sealed record MissingGroup(string Record, string Href, IReadOnlyList<AttributeDefinition> Attributes, IReadOnlyDictionary<int, string>? Reasons = null)
 {
+    // K. Al-Harakeh / Battery Pass
     /// <summary>"#82 Expected lifetime … (needed because this model is made for cycling use)".</summary>
     public string Line(AttributeDefinition attribute)
     {
@@ -166,6 +171,7 @@ public sealed record PublicationView(
     IReadOnlyList<FileCheck> Files,
     IReadOnlyList<string>? Notes = null)
 {
+    // Author: Kassem Al-Harakeh.
     /// <summary>Where the model's three questions are answered, while they aren't (R01); null once they are.</summary>
     public string? QuestionsHref { get; init; }
 
@@ -197,6 +203,7 @@ public sealed record SearchRow(BatteryRow Row, bool Matches);
 /// <param name="BySurveillance">The window as market surveillance has it on the detail page: "invalid" only.</param>
 public sealed record PassportMarkView(string? Status, PassportMark? Mark, bool Waste, string Action, string? BatteryName = null, bool BySurveillance = false)
 {
+    // Original work of Kassem Al-Harakeh.
     public bool Active => Status == DppStatuses.Active;
 
     public bool Marked => Status is DppStatuses.Invalid or DppStatuses.MarkedForDeletion;
@@ -205,6 +212,7 @@ public sealed record PassportMarkView(string? Status, PassportMark? Mark, bool W
 /// <summary>One published version of the passport and whether its signature still holds.</summary>
 public sealed record VersionRow(PassportVersion Version, BatteryPassWeb.Dpp.Signing.SignatureCheck Signature)
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     /// <summary>The data matches the signature and the key is one the app trusts (finding R23).</summary>
     public bool SignatureHolds => Signature.Holds;
 }
@@ -225,6 +233,7 @@ public sealed record BatteryPage(
     IReadOnlyList<DppDocument> AccidentReports,
     RemovalView Removal)
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     public string BatchLabel => $"{Sources.Batch.Year} · {Sources.Site.Name}";
 
     /// <summary>The battery status card (step 4b), shared with the cluster admin's page.</summary>
@@ -381,6 +390,7 @@ public sealed class BatteryPages(
     PassportRemoval? removal = null,
     TimeProvider? clock = null)
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     /// <summary>The files found unchanged, by document, file and hash (see <see cref="UnchangedAsync"/>).</summary>
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _unchangedFiles = new(StringComparer.Ordinal);
 

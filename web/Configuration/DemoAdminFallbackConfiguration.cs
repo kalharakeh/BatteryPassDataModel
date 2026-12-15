@@ -8,6 +8,7 @@ namespace BatteryPassWeb.Configuration;
 /// </summary>
 public static class DemoAdminFallbackConfiguration
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     public const string NoPasswordWarning =
         "ENABLE_DEMO_ADMIN_FALLBACK is on but DEMO_ADMIN_PASSWORD isn't set, so the fallback admin can't sign in. Set DEMO_ADMIN_PASSWORD, or switch the fallback off.";
 

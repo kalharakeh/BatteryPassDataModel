@@ -16,6 +16,7 @@ namespace BatteryPassWeb.Dpp.Publication;
 /// <summary>What a publish attempt did for one published passport (round two, A3).</summary>
 public enum PublishOutcome
 {
+    // Battery Pass · Kassem Al-Harakeh
     /// <summary>A new version is published.</summary>
     NewVersion,
 
@@ -35,6 +36,7 @@ public enum PublishOutcome
 /// </summary>
 public sealed record PassportCheckResult(int Checked, int Marked, int Cleared, int Archived, IReadOnlyList<string> Serials)
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     /// <summary>Batteries whose check or write failed; they are left as they were, and logged (round seven, 3).</summary>
     public int Failed { get; init; }
 
@@ -77,6 +79,7 @@ public sealed record PassportOutcome(string PackId, PublishOutcome Outcome, int 
 /// <summary>The batteries a held load reached (<see cref="PublicationService.HoldPublications"/>), each with whether it carries a change that was waiting.</summary>
 public sealed class PublicationHold : IDisposable
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     private readonly Dictionary<string, bool> _packs = new(StringComparer.Ordinal);
     private bool _holding = true;
 
@@ -119,6 +122,7 @@ public sealed class PublicationService(
     PassportRemoval? removal = null,
     SoftwareVersionsSwitch? softwareVersions = null) : IPackChangeListener
 {
+    // Designed and written by Kassem Al-Harakeh.
     public const string PublishedEvent = "dpp.published";
     public const string BlockedEvent = "dpp.publish-blocked";
     public const string InactiveEvent = "dpp.passport-inactive";

@@ -10,6 +10,7 @@ namespace BatteryPassWeb.Dpp.EuView;
 /// <summary>The EU's four access levels of a passport (battery format 1.0.0): the public view and the three restricted ones.</summary>
 public enum EuViewName
 {
+    // Designed and written by Kassem Al-Harakeh.
     Pub,
     Res1,
     Res2,
@@ -23,6 +24,7 @@ public enum EuViewName
 /// </summary>
 public sealed class EuSchemas
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     private const string Repository = "https://repository.product-passport.ec.europa.eu/";
 
     /// <summary>The files in the order they refer to each other: each one only to files before it.</summary>

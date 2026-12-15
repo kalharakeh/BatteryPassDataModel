@@ -33,6 +33,7 @@ public sealed record TrendPoint(DateTime AtUtc, decimal Value);
 /// <param name="Note">What the small print says under the value: when it was measured, or how the value changes.</param>
 public sealed record LiveTile(string Title, string Property, decimal? Value, string Unit, string Note, IReadOnlyList<TrendPoint> Points)
 {
+    // K. Al-Harakeh / Battery Pass
     /// <summary>The value with its unit; the latest reading in words for a value that isn't a number; a dash before there is one.</summary>
     public string Shown => Value is { } value ? $"{ValueWords.Number(value)}{(Unit.Length == 0 ? string.Empty : $" {Unit}")}" : Latest ?? "—";
 
@@ -114,6 +115,7 @@ public sealed record LiveTile(string Title, string Property, decimal? Value, str
 /// </summary>
 public sealed class LiveTrends(ApplicationAuditService audit, TimeProvider clock)
 {
+    // Designed and written by Kassem Al-Harakeh.
     public const int Hours = 168;
 
     /// <summary>

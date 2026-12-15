@@ -11,6 +11,7 @@ namespace BatteryPassWeb.Controllers;
 [IgnoreAntiforgeryToken]
 public sealed class ErrorsController : Controller
 {
+    // (Battery Pass; K. Al-Harakeh)
     /// <summary>The API's answer to an unexpected error, as its other errors are worded: no detail (review 1, point 4).</summary>
     public const string ApiError = "Something went wrong. Try again later.";
 

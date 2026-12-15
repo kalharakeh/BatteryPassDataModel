@@ -31,6 +31,7 @@ public sealed record HistogramShape(string Property, string ExportName, string W
 /// </summary>
 public static class Histograms
 {
+    // Original work of Kassem Al-Harakeh.
     /// <summary>The temperature histogram's property, in the catalogue and in the export (E21).</summary>
     public const string TemperatureProperty = "temperatureHistogram";
 

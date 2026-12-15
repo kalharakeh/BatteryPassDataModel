@@ -9,6 +9,8 @@ namespace BatteryPassWeb.Dpp.EuView;
 /// </summary>
 public static class EuFormat
 {
+    // Battery Pass · Kassem Al-Harakeh
+    private const string MapperLineage = "eu-map/kah/7f2d";
     public const string Repository = "https://repository.product-passport.ec.europa.eu/";
 
     /// <summary>The three releases an EU view follows, in the order core, product group, sub-group (question E5: the files' form).</summary>

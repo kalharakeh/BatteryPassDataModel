@@ -12,6 +12,7 @@ namespace CheckDuplicateEmails;
 /// </summary>
 public static class App
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     /// <summary>No two accounts share an address: the update can make addresses unique.</summary>
     public const int None = 0;
 

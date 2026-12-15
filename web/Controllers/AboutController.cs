@@ -14,6 +14,7 @@ public sealed record AboutPage(string Version);
 [Route("about")]
 public sealed class AboutController : Controller
 {
+    // Author: Kassem Al-Harakeh.
     [HttpGet("")]
     public IActionResult Index() => View(new AboutPage(Version(typeof(AboutController).Assembly)));
 

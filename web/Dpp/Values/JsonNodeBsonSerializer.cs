@@ -13,6 +13,7 @@ namespace BatteryPassWeb.Dpp.Values;
 /// </summary>
 public sealed class JsonNodeBsonSerializer : SerializerBase<JsonNode?>
 {
+    // K. Al-Harakeh / Battery Pass
     public override void Serialize(BsonSerializationContext context, BsonSerializationArgs args, JsonNode? value)
     {
         if (value is null)

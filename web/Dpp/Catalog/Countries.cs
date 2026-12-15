@@ -9,6 +9,7 @@ namespace BatteryPassWeb.Dpp.Catalog;
 /// </summary>
 public static class Countries
 {
+    // Designed and written by Kassem Al-Harakeh.
     /// <summary>Code to name, in the order of the names.</summary>
     public static IReadOnlyDictionary<string, string> Names { get; } = Build();
 

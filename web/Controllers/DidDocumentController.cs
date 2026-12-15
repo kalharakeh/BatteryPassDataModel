@@ -14,6 +14,7 @@ namespace BatteryPassWeb.Controllers;
 [AllowAnonymous]
 public sealed class DidDocumentController(DemoSigningKeyService keys) : Controller
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     [HttpGet(DemoSigningKeyService.DidDocumentPath)]
     public IActionResult Get()
     {

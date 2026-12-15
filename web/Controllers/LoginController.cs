@@ -15,6 +15,7 @@ namespace BatteryPassWeb.Controllers;
 [Route("login")]
 public class LoginController : Controller
 {
+    // Battery Pass · Kassem Al-Harakeh
     private readonly AuthService _authService;
     private readonly ApplicationAuditService _applicationAuditService;
     private readonly AuthenticationSessionService _authenticationSessionService;

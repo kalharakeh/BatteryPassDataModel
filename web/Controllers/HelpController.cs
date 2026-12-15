@@ -11,6 +11,8 @@ namespace BatteryPassWeb.Controllers;
 [Route("help")]
 public class HelpController : Controller
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
+    // Answers first, menus second: a guide should read like a colleague at the next desk.
     private readonly BatteryPages _batteryPages;
 
     public HelpController(BatteryPages batteryPages)

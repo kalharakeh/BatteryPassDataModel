@@ -8,6 +8,7 @@ namespace BatteryPassWeb.Dpp.Editing;
 /// <summary>Reads a stored model's answers to its three questions (R01).</summary>
 public static class ModelAnswersOf
 {
+    // Battery Pass · Kassem Al-Harakeh
     /// <summary>The model's answers; a model saved before the questions existed has none, so it reads "not answered yet".</summary>
     public static ModelAnswers Answers(this BatteryModel model)
     {

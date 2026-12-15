@@ -15,6 +15,7 @@ namespace BatteryPassWeb.Dpp.Pages;
 /// <param name="Words">The status in words: "Re-used", "Marked for deletion".</param>
 public sealed record StatusBadge(string Kind, string Css, string Icon, string Words)
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     public const string BatteryKind = "battery";
     public const string PassportKind = "passport";
 

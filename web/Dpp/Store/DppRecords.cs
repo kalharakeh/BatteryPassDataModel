@@ -14,12 +14,14 @@ public sealed record PackSerial(string? SerialNumber, string? BatteryId, bool Is
 /// <summary>A stored record; <see cref="Id"/> is its MongoDB _id.</summary>
 public interface IDppRecord
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     string Id { get; }
 }
 
 /// <summary>Groups battery models. Holds no passport data.</summary>
 public sealed class BatteryFamily : IDppRecord
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     [BsonId]
     public required string Id { get; init; }
 
@@ -37,6 +39,7 @@ public sealed class BatteryFamily : IDppRecord
 /// <summary>The 32 model attributes, plus the starting values of the 5 re-stated ones (#59, #69, #74, #79, #81).</summary>
 public sealed class BatteryModel : IDppRecord
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     [BsonId]
     public required string Id { get; init; }
 
@@ -89,6 +92,7 @@ public sealed class BatteryModel : IDppRecord
 /// </summary>
 public sealed class SoftwareVersion : IDppRecord
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     [BsonId]
     public required string Id { get; init; }
 
@@ -119,6 +123,7 @@ public sealed class SoftwareVersion : IDppRecord
 /// </summary>
 public sealed class SoftwareChange
 {
+    // Author: Kassem Al-Harakeh.
     [BsonDateTimeOptions(Kind = DateTimeKind.Utc)]
     public required DateTime AtUtc { get; init; }
 
@@ -144,6 +149,7 @@ public sealed class SoftwareChange
 /// <summary>Manufacturer identifier and information, and the manufacturing place (#12, #15, #16).</summary>
 public sealed class ManufacturingSite : IDppRecord
 {
+    // (Battery Pass; K. Al-Harakeh)
     [BsonId]
     public required string Id { get; init; }
 
@@ -158,6 +164,7 @@ public sealed class ManufacturingSite : IDppRecord
 /// <summary>One model × calendar year × manufacturing site (decision 3), holding the 16 batch attributes.</summary>
 public sealed class ProductionBatch : IDppRecord
 {
+    // (Battery Pass; K. Al-Harakeh)
     [BsonId]
     public required string Id { get; init; }
 
@@ -179,6 +186,7 @@ public sealed class ProductionBatch : IDppRecord
 /// <summary>An economic operator's identifier and information (#7, #14), entered once and linked from packs.</summary>
 public sealed class EconomicOperator : IDppRecord
 {
+    // Battery Pass · Kassem Al-Harakeh
     [BsonId]
     public required string Id { get; init; }
 
@@ -193,6 +201,7 @@ public sealed class EconomicOperator : IDppRecord
 /// <summary>One battery pack, the subject of one passport (decision 16).</summary>
 public sealed class BatteryPack : IDppRecord
 {
+    // Original work of Kassem Al-Harakeh.
     [BsonId]
     public required string Id { get; init; }
 
@@ -289,6 +298,7 @@ public sealed class BatteryPack : IDppRecord
 /// </summary>
 public sealed class RemovedPassport : IDppRecord
 {
+    // (Battery Pass; K. Al-Harakeh)
     /// <summary>The removed pack's ID.</summary>
     public required string Id { get; init; }
 
@@ -335,6 +345,7 @@ public sealed class RemovedPassport : IDppRecord
 /// <summary>One passport of a removed battery's chain: its pack, its battery ID and every ID it answered to.</summary>
 public sealed class RemovalMember
 {
+    // Original work of Kassem Al-Harakeh.
     public required string PackId { get; init; }
 
     public required string BatteryId { get; init; }
@@ -347,6 +358,7 @@ public sealed class RemovalMember
 /// <summary>The one audit entry a removal writes: who, its message, the battery ID, the earlier IDs and the counts.</summary>
 public sealed class RemovalAudit
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     public required string Who { get; init; }
 
     public required string Message { get; init; }
@@ -365,6 +377,7 @@ public sealed class RemovalAudit
 /// <summary>A battery's registration in the EU's DPP Registry (finding R02): when, its ID there, who recorded it and when.</summary>
 public sealed class RegistryRecord
 {
+    // (Battery Pass; K. Al-Harakeh)
     /// <summary>The day it was registered, yyyy-MM-dd.</summary>
     public required string RegisteredOn { get; init; }
 
@@ -379,6 +392,7 @@ public sealed class RegistryRecord
 /// <summary>An invalid or marked-for-deletion passport's mark (design 7.6 and 7.7): its reason is seen by the team and market surveillance only.</summary>
 public sealed class PassportMark
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     /// <summary>invalid or marked-for-deletion.</summary>
     public required string Status { get; init; }
 
@@ -396,6 +410,7 @@ public sealed class PassportMark
 /// <summary>A battery placed on the market again, and its new passport (design 7.5).</summary>
 public sealed class Succession
 {
+    // Designed and written by Kassem Al-Harakeh.
     /// <summary>The status before (to put back if the team cancels, decision 34).</summary>
     public required string StatusBefore { get; init; }
 
@@ -425,6 +440,7 @@ public sealed class Succession
 /// <summary>The states of a hand-over (design 7.8).</summary>
 public static class HandOverStates
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     public const string Waiting = "waiting";
     public const string Accepted = "accepted";
     public const string Declined = "declined";
@@ -437,6 +453,7 @@ public static class HandOverStates
 /// </summary>
 public sealed class HandOver : IDppRecord
 {
+    // K. Al-Harakeh / Battery Pass
     [BsonId]
     public required string Id { get; init; }
 
@@ -468,6 +485,7 @@ public sealed class HandOver : IDppRecord
 /// </summary>
 public sealed class UploadRecord : IDppRecord
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     [BsonId]
     public required string Id { get; init; }
 
@@ -503,6 +521,7 @@ public sealed class UploadRecord : IDppRecord
 /// </summary>
 public sealed class UploadCheck : IDppRecord
 {
+    // Designed and written by Kassem Al-Harakeh.
     [BsonId]
     public required string Id { get; init; }
 
@@ -525,6 +544,7 @@ public sealed class UploadCheck : IDppRecord
 /// <summary>What happened to one battery of an upload: found or not, refused or not, and each value's outcome.</summary>
 public sealed class UploadedBattery
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     /// <summary>The battery's place in the file, from 1.</summary>
     public int Entry { get; init; }
 
@@ -558,6 +578,7 @@ public sealed class UploadedBattery
 /// <summary>One value of an upload: its key, its outcome ("Saved", "KeptEmpty", "Ignored", "Rejected") and why.</summary>
 public sealed class UploadedValue
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     public required string Key { get; init; }
 
     /// <summary>The value as the file sent it (JSON text), shown in the battery's upload history (step 5c).</summary>
@@ -577,6 +598,7 @@ public sealed class UploadedValue
 /// </summary>
 public sealed class RemainingCapacityReading
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     public decimal Ah { get; init; }
 
     [BsonDateTimeOptions(Kind = DateTimeKind.Utc)]
@@ -589,6 +611,7 @@ public sealed class RemainingCapacityReading
 /// </summary>
 public sealed class RepairEntry
 {
+    // Original work of Kassem Al-Harakeh.
     /// <summary>The day of the repair, as yyyy-MM-dd.</summary>
     public required string Date { get; init; }
 
@@ -609,6 +632,7 @@ public sealed class RepairEntry
 /// <summary>One module of a pack, as the battery system's export lists it: its position and its IDs (decision 31).</summary>
 public sealed class BatteryModule
 {
+    // Designed and written by Kassem Al-Harakeh.
     public int Position { get; init; }
 
     public string? SerialNumber { get; init; }

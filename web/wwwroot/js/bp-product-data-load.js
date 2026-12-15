@@ -1,5 +1,6 @@
 // Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
 // Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
+// Written by K. Al-Harakeh for Battery Pass.
 // "Load product data from Excel": the check runs without leaving the page, so the chosen workbook and files stay
 // chosen for "Load". Without this script both buttons post the form the usual way and the page says to choose the
 // files again.

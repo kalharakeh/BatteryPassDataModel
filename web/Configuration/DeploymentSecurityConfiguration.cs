@@ -4,6 +4,7 @@ namespace BatteryPassWeb.Configuration;
 
 public static class DeploymentSecurityConfiguration
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     public static bool ParseRequireHttpsRedirection(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))

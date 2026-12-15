@@ -19,6 +19,7 @@ namespace BatteryPassWeb.Controllers;
 [Route("api/passports")]
 public sealed class PassportsApiController(DppReaders readers, BatteryPages batteries, PassportApi api, PassportPages pages) : ControllerBase
 {
+    // Designed and written by Kassem Al-Harakeh.
     /// <summary>Every battery with its current passport, found by part of a passport ID, battery ID, serial number or cluster.</summary>
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] string? q, CancellationToken cancellationToken)

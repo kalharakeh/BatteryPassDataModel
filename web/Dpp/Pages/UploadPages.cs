@@ -30,6 +30,7 @@ public sealed record UploadCheckView(
     IReadOnlyList<string> Notes,
     string? Status = null)
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     /// <summary>
     /// Why nothing can be saved, as the card's main message (decision 69): what the file asks for, why it can't be done
     /// for this battery now, and what to do. Null when the file would change the battery.
@@ -55,6 +56,7 @@ public sealed record UploadHistoryRow(
 /// <param name="OpenId">The upload to show open in the history, just after it was saved.</param>
 public sealed record UploadCardView(string Action, bool ForTeam, UploadCheckView? Check, IReadOnlyList<UploadHistoryRow> History, string? OpenId)
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     /// <summary>"Start again": the battery page at the card, without the check.</summary>
     public string AgainHref => $"{Action[..^"/upload".Length]}?section=upload";
 
@@ -68,6 +70,7 @@ public sealed record UploadCardView(string Action, bool ForTeam, UploadCheckView
 /// </summary>
 public sealed class UploadPages(UploadService uploads, AttributeForms forms, AttributeValueNormalizer normalizer)
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     /// <summary>The kept check to show, across the redirect after "Check the file".</summary>
     public const string CheckKey = "UploadCheck";
 

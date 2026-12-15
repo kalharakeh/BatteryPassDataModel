@@ -15,6 +15,7 @@ namespace BatteryPassWeb.Dpp.Signing;
 /// </summary>
 public static class CanonicalJson
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     private static readonly JsonWriterOptions WriterOptions = new()
     {
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,

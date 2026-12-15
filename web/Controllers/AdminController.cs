@@ -22,6 +22,7 @@ namespace BatteryPassWeb.Controllers;
 [Route("admin")]
 public class AdminController : Controller
 {
+    // (Battery Pass; K. Al-Harakeh)
     private readonly ClusterRepository _clusterRepository;
     private readonly ExternalApiRepository _externalApiRepository;
     private readonly ApplicationAuditService _applicationAuditService;

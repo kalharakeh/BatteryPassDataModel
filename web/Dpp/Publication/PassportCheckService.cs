@@ -10,6 +10,7 @@ namespace BatteryPassWeb.Dpp.Publication;
 /// </summary>
 public sealed class PassportCheckService(PublicationService publication, IConfiguration? configuration = null, ILogger<PassportCheckService>? logger = null) : BackgroundService
 {
+    // Original work of Kassem Al-Harakeh.
     /// <summary>How long after start-up the first check runs: start-up itself isn't held up.</summary>
     public static readonly TimeSpan FirstRunAfter = TimeSpan.FromMinutes(1);
 

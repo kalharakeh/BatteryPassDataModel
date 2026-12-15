@@ -10,6 +10,7 @@ namespace BatteryPassWeb.Dpp.Store;
 /// <summary>DPP status values (#2), the schema's five.</summary>
 public static class DppStatuses
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     public const string Active = "active";
     public const string Archived = "archived";
 
@@ -46,6 +47,7 @@ public static class DppStatuses
 /// </summary>
 public sealed class PassportVersion : IDppRecord
 {
+    // (Battery Pass; K. Al-Harakeh)
     [BsonId]
     public required string Id { get; init; }
 

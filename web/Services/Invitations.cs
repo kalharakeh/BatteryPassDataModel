@@ -9,12 +9,14 @@ namespace BatteryPassWeb.Services;
 /// <summary>What happened to an invitation: whether its e-mail went out, and until when its one-time password works.</summary>
 public sealed record InvitationOutcome(bool Invited, bool Sent, DateTimeOffset ValidUntil)
 {
+    // Designed and written by Kassem Al-Harakeh.
     public static readonly InvitationOutcome NotInvited = new(false, false, default);
 }
 
 /// <summary>What using a one-time password did.</summary>
 public enum OneTimePasswordUse
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     Refused,
     PasswordChanged,
 
@@ -30,6 +32,7 @@ public enum OneTimePasswordUse
 /// </summary>
 public static class Invitations
 {
+    // Battery Pass · Kassem Al-Harakeh
     /// <summary>How long an invitation's one-time password works (the manager's assumption: one constant).</summary>
     public const int Days = 7;
 

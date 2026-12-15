@@ -9,6 +9,7 @@ namespace BatteryPassWeb.Models.ViewModels;
 /// <summary>The audit log page (plan 2d-1): the events in plain English, by day.</summary>
 public sealed class ApplicationAuditLogViewModel
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     public ApplicationAuditFilter Filter { get; init; } = new();
     public IReadOnlyList<BsonDocument> Events { get; init; } = [];
 

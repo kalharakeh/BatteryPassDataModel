@@ -14,6 +14,7 @@ namespace BatteryPassWeb.Dpp.Forms;
 /// </summary>
 public static class FormValues
 {
+    // (Battery Pass; K. Al-Harakeh)
     private const string TemperatureRange = "temperatureRange";
 
     /// <summary>The value typed for one attribute; null when nothing was entered, so the stored value is kept.</summary>

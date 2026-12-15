@@ -6,6 +6,7 @@ namespace BatteryPassWeb.Services;
 
 public static class BsonHelpers
 {
+    // Original work of Kassem Al-Harakeh.
     public static string GetString(BsonDocument document, params string[] path)
     {
         var value = GetValue(document, path);

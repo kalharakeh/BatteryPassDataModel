@@ -15,6 +15,7 @@ namespace BatteryPassWeb.Dpp.Editing;
 /// <summary>The record kinds that hold attribute values.</summary>
 public enum TargetKind
 {
+    // Battery Pass · Kassem Al-Harakeh
     Model,
     Site,
     Batch,
@@ -27,6 +28,7 @@ public enum TargetKind
 
 public enum KeyOutcome
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     /// <summary>Accepted (saved, or would be saved in a preview).</summary>
     Saved,
 
@@ -61,6 +63,7 @@ public sealed record ChangeSet(
     DateTime? MeasuredAtUtc = null,
     IReadOnlyCollection<string>? Removals = null)
 {
+    // Author: Kassem Al-Harakeh.
     /// <summary>
     /// True only for the app's own write of a value it keeps itself (#92, when an accident report is added). Never set from
     /// anything a sender sent; every other change set naming such a value is refused for every sender (S03).
@@ -90,6 +93,7 @@ public sealed class SavePipeline(
     IEnumerable<IPackChangeListener> listeners,
     SoftwareVersionsSwitch? softwareVersions = null)
 {
+    // Author: Kassem Al-Harakeh.
     public const string AuditEventType = "dpp.change";
 
     /// <summary>

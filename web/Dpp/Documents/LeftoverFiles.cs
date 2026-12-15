@@ -23,6 +23,7 @@ public sealed record LeftoverFilesReport(IReadOnlyList<LeftoverFile> Files, IRea
 /// </summary>
 public static class LeftoverFiles
 {
+    // Designed and written by Kassem Al-Harakeh.
     /// <summary>The collection each kind of document owner lives in.</summary>
     private static readonly IReadOnlyDictionary<TargetKind, string> Owners = new Dictionary<TargetKind, string>
     {

@@ -14,6 +14,7 @@ namespace BatteryPassWeb.Dpp.Editing;
 /// </summary>
 public static class HandOverEnding
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     /// <summary>The audit line's reason, in its metadata.</summary>
     public const string PassportNotActive = "passport-not-active";
 

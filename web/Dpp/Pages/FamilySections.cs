@@ -13,6 +13,7 @@ public sealed record FamilyNavModel(string Name, string Href);
 /// <summary>The family page's side menu as the page draws it: its groups, the open section and the other models.</summary>
 public sealed record FamilyNav(string FamilyId, string? ModelId, IReadOnlyList<FamilyNavGroup> Groups, string Chosen, IReadOnlyList<FamilyNavModel> OtherModels)
 {
+    // Designed and written by Kassem Al-Harakeh.
     public IEnumerable<BatterySection> Sections => Groups.SelectMany(group => group.Sections);
 
     /// <summary>The page itself, without a model or section: the phone's section picker sends to it.</summary>
@@ -28,6 +29,7 @@ public sealed record FamilyNav(string FamilyId, string? ModelId, IReadOnlyList<F
 /// </summary>
 public static class FamilySections
 {
+    // Designed and written by Kassem Al-Harakeh.
     public const string Family = "family";
     public const string Models = "models";
     public const string Values = "values";

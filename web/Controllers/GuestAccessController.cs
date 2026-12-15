@@ -29,6 +29,7 @@ public sealed class GuestAccessController(
     AuthService? auth = null,
     ApplicationAuditService? audit = null) : Controller
 {
+    // Original work of Kassem Al-Harakeh.
     public const string GrantedNew = "Guest access given. They get an e-mail with a one-time password that works for 7 days.";
     public const string GrantedExisting = "Guest access given. This person already has an account, so no e-mail is sent; their name and password stay as they are.";
     public const string NoEndDate = "Choose the last day of access.";

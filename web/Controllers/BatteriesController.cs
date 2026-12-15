@@ -23,6 +23,7 @@ namespace BatteryPassWeb.Controllers;
 [Route("admin/batteries")]
 public sealed class BatteriesController(BatteryPages pages, DocumentService documents, StatusPages status, PassportMarks marks, UploadPages uploads) : Controller
 {
+    // K. Al-Harakeh / Battery Pass
     /// <summary>Which card of the battery page a message belongs to, so it shows where the action was taken.</summary>
     public const string CardKey = "BatteryCard";
 

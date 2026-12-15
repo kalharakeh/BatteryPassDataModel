@@ -28,6 +28,7 @@ namespace BatteryPassWeb.Controllers;
 [Route("api/external/v1")]
 public sealed class DppApiController(ExternalApiRepository tokens, ClusterRepository clusters, PassportApi api, BatteryApi writing, UploadService uploads, DemoBoundary demo) : ControllerBase
 {
+    // Author: Kassem Al-Harakeh.
     public const string NoPassport = "No published battery passport has this ID.";
     public const string NoBattery = "No battery this token may change has this ID.";
     public const string NotYours = "This token cannot change this battery: it belongs to another cluster.";

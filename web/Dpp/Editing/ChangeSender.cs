@@ -6,6 +6,7 @@ namespace BatteryPassWeb.Dpp.Editing;
 
 public enum SenderKind
 {
+    // Author: Kassem Al-Harakeh.
     Team,
     ClusterAdmin,
     BatterySystemFeed,
@@ -21,6 +22,7 @@ public enum SenderKind
 /// <param name="ClusterIds">The clusters a cluster admin or a feed token acts for; empty for the team.</param>
 public sealed record ChangeSender(SenderKind Kind, string Who, IReadOnlySet<string> ClusterIds)
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     /// <summary>A demo account or demo token: it changes only demo batteries (finding R03, <c>DemoScope</c>).</summary>
     public bool DemoOnly { get; init; }
 
@@ -38,6 +40,7 @@ public sealed record ChangeSender(SenderKind Kind, string Who, IReadOnlySet<stri
 /// <summary>"May this sender change this attribute?" (design 6.1, decisions 9 and 10, J-10).</summary>
 public static class EditRights
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     /// <param name="packClusterId">The cluster of the pack being changed; null for model, batch, site and operator records.</param>
     public static bool MayEdit(ChangeSender sender, AttributeDefinition attribute, string? packClusterId)
     {

@@ -22,6 +22,7 @@ public sealed record BatteryListView(
     Func<BatteryRow, RowActions> Actions,
     Func<BatteryRow, bool> ShowsBatteryStatus)
 {
+    // K. Al-Harakeh / Battery Pass
     /// <summary>The team's "Create battery" button beside the search; null on the Registry.</summary>
     public string? CreateHref { get; init; }
 

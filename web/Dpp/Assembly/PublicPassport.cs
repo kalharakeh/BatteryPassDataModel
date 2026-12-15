@@ -13,6 +13,7 @@ namespace BatteryPassWeb.Dpp.Assembly;
 /// </summary>
 public static class PublicPassport
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     /// <summary>The property that carries the proof over the public part; null for a version published before it existed.</summary>
     public const string ProofProperty = "proof";
 

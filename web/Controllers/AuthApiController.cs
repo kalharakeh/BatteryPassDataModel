@@ -13,6 +13,7 @@ namespace BatteryPassWeb.Controllers;
 [Route("api/auth")]
 public class AuthApiController : ControllerBase
 {
+    // K. Al-Harakeh / Battery Pass
     private readonly AuthService _authService;
     private readonly AuthenticationSessionService _authenticationSessionService;
 

@@ -9,6 +9,7 @@ namespace BatteryPassWeb.Dpp.RegistryToken;
 /// <summary>What the token check found (R3, decision 94).</summary>
 public enum RegistryTokenVerdict
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     /// <summary>A valid token for this site's organisation: the EU registry reads the restricted parts.</summary>
     Authorised,
 
@@ -31,6 +32,7 @@ public enum RegistryTokenVerdict
 /// </summary>
 public sealed record RegistryTokenResult(RegistryTokenVerdict Verdict, string Reason, string? OrganisationId = null)
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     public bool Authorised => Verdict == RegistryTokenVerdict.Authorised;
 
     /// <summary>The answer's status: 200 for a valid token, 401 for an invalid one, 403 for a valid one that may not read.</summary>
@@ -52,6 +54,7 @@ public sealed record RegistryTokenResult(RegistryTokenVerdict Verdict, string Re
 /// </summary>
 public sealed class RegistryTokenCheck(RegistryTokenSettings settings, RegistryTokenKeys keys, TimeProvider clock)
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     public const string Scope = "dpp:registry:read";
     public const string RequestorType = "ORG_IDENTIFIER";
     public const string Algorithm = SecurityAlgorithms.EcdsaSha384;

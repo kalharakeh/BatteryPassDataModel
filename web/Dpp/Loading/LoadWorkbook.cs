@@ -8,6 +8,7 @@ namespace BatteryPassWeb.Dpp.Loading;
 /// </summary>
 public sealed record LoadProblem(string Sheet, string Row, string Column, string Message)
 {
+    // (Battery Pass; K. Al-Harakeh)
     public string Where => string.Join(", ", new[] { Sheet, Row, Column }.Where(part => part.Length > 0));
 
     public string Text => Where.Length == 0 ? Message : $"{Where}: {Message}";
@@ -16,12 +17,14 @@ public sealed record LoadProblem(string Sheet, string Row, string Column, string
 /// <summary>Where a cell is, in the owner's words.</summary>
 public sealed record CellPlace(string Sheet, string Row, string Column)
 {
+    // K. Al-Harakeh / Battery Pass
     public LoadProblem Problem(string message) => new(Sheet, Row, Column, message);
 }
 
 /// <summary>A filled cell of the workbook.</summary>
 public sealed record FilledCell(string Text, bool IsNumber, CellPlace Place)
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     /// <summary>Formatted as a per-cent in Excel: <see cref="Text"/> is the number shown (16 for 16 %).</summary>
     public bool IsPercent { get; init; }
 
@@ -34,6 +37,7 @@ public sealed record FilledCell(string Text, bool IsNumber, CellPlace Place)
 /// <summary>One input column of a value sheet (a model, a batch, a site, an operator) with its filled cells by key.</summary>
 public sealed class ValueColumn(string header, int number)
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     /// <summary>The column's heading on the sheet ("Core800s", "Batch of Core800", "Site 1").</summary>
     public string Header { get; } = header;
 
@@ -48,6 +52,7 @@ public sealed class ValueColumn(string header, int number)
 /// <summary>A sheet with one row per field and one column per item.</summary>
 public sealed class ValueSheet(string name, LoadRecord record)
 {
+    // Battery Pass · Kassem Al-Harakeh
     public string Name { get; } = name;
 
     public LoadRecord Record { get; } = record;
@@ -65,6 +70,7 @@ public sealed class ValueSheet(string name, LoadRecord record)
 /// <summary>One line of the hazardous substances sheet: the model it is for (a name, or "all") and its cells by the form's input.</summary>
 public sealed record HazardLine(string RowName, FilledCell? Model, IReadOnlyDictionary<string, FilledCell> Cells)
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     public CellPlace Place(string column) => new(LoadFields.HazardSheet, RowName, column);
 }
 
@@ -73,12 +79,14 @@ public sealed record HazardLine(string RowName, FilledCell? Model, IReadOnlyDict
 /// <param name="RowName">The line's name for a problem: the document and the model ("Safety measures (Core800s)").</param>
 public sealed record DocumentLine(string Model, DocumentField Field, string DocumentName, string RowName, FilledCell? Link, FilledCell? Title, FilledCell? Language)
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     public CellPlace Place(string column) => new(LoadFields.DocumentSheet, RowName, column);
 }
 
 /// <summary>What the workbook holds, cell by cell, before anything is compared with the app's data.</summary>
 public sealed class LoadWorkbook
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     public const string KeyHeader = "Key (do not change)";
     public const string NameHeader = "Value";
     public const string ModelHeader = "Model";

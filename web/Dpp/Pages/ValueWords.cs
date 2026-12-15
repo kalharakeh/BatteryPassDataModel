@@ -24,6 +24,7 @@ public sealed record ValueLine(string? Label, string Text, string? Href = null, 
 /// </summary>
 public static class ValueWords
 {
+    // (Battery Pass; K. Al-Harakeh)
     private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-GB");
 
     /// <summary>What a web link is called instead of its address (redesign R6, the owner's choice 6).</summary>

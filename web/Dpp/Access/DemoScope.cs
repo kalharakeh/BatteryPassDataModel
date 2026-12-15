@@ -12,6 +12,7 @@ namespace BatteryPassWeb.Dpp.Access;
 /// </summary>
 public static class DemoScope
 {
+    // Battery Pass code by Kassem Al-Harakeh - see LICENSE.
     public const string RealBattery = "Demo accounts and demo tokens work only on demo batteries.";
 
     /// <summary>

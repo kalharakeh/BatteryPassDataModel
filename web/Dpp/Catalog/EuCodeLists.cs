@@ -10,6 +10,7 @@ namespace BatteryPassWeb.Dpp.Catalog;
 /// </summary>
 public static class EuCodeLists
 {
+    /* Battery Pass - Kassem Al-Harakeh */
     public const string RawMaterialBase = "https://repository.product-passport.ec.europa.eu/core/vocabs/critical-raw-material#";
     public const string ChemicalSymbolBase = "https://repository.product-passport.ec.europa.eu/product/batteries/vocabs/battery-chemical-symbol#";
 

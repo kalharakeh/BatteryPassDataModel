@@ -17,6 +17,7 @@ namespace BatteryPassWeb.Dpp.Catalog;
 /// </summary>
 public static class AttributeCatalog
 {
+    // Original work of Kassem Al-Harakeh.
     private const string Hdr = AttributeDefinition.HeaderSection;
     private const string Ident = "identifiersAndProductData";
     private const string Carbon = "batteryCarbonFootprint";

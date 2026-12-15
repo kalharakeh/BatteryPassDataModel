@@ -14,6 +14,7 @@ namespace BatteryPassWeb.Dpp.Values;
 /// </summary>
 public sealed class AttributeValueNormalizer(OfficialSchemas schemas)
 {
+    // Author: Kassem Al-Harakeh.
     /// <summary>Schema definition → the property that holds the value, and the unit property with its fixed value (null = the catalogue's unit).</summary>
     private static readonly Dictionary<string, (string ValueProperty, string? UnitProperty, string? Unit)> SingleValueDefinitions =
         new(StringComparer.Ordinal)

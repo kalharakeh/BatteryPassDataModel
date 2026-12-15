@@ -14,6 +14,7 @@ namespace V3Reset;
 /// </summary>
 public static class App
 {
+    // Battery Pass · Kassem Al-Harakeh
     public const int Done = 0;
     public const int Stopped = 1;
     public const int Refused = 2;

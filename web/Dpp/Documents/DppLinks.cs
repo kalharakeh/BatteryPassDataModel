@@ -12,6 +12,7 @@ namespace BatteryPassWeb.Dpp.Documents;
 /// </summary>
 public sealed class DppLinks(IOptions<BatteryPassOptions> options)
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     public const string NotConfigured = "APP_BASE_URL is not set: the app can't issue document links or create packs without it.";
 
     /// <summary>The document attributes that are uploaded to the app and served only to their audience (design 9).</summary>

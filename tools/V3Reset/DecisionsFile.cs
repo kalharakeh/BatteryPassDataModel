@@ -14,6 +14,7 @@ public sealed record DecisionRow(string Decision, string Kind, string Id, string
 /// </summary>
 public static class DecisionsFile
 {
+    // Written by Kassem Al-Harakeh for Battery Pass.
     public const string Keep = "keep";
     public const string Delete = "delete";
     public const string Account = "account";

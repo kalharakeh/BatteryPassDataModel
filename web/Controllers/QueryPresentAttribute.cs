@@ -12,6 +12,7 @@ namespace BatteryPassWeb.Controllers;
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class QueryPresentAttribute(string name, bool present = true) : ActionMethodSelectorAttribute
 {
+    // Designed and written by Kassem Al-Harakeh.
     public override bool IsValidForRequest(RouteContext routeContext, ActionDescriptor action)
     {
         ArgumentNullException.ThrowIfNull(routeContext);
