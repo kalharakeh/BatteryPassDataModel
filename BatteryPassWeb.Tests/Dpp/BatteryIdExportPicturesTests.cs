@@ -100,7 +100,7 @@ public sealed class BatteryIdExportPicturesTests(MongoFixture mongo)
         Assert.Equal([.. Todays, "QR code"], Cells(Assert.Single(book.Rows).Value));
         Assert.Empty(book.Pictures);
         Assert.Equal(
-            ["[Content_Types].xml", "_rels/.rels", "xl/_rels/workbook.xml.rels", "xl/styles.xml", "xl/workbook.xml", "xl/worksheets/sheet1.xml"],
+            ["[Content_Types].xml", "_rels/.rels", "docProps/app.xml", "docProps/core.xml", "xl/_rels/workbook.xml.rels", "xl/styles.xml", "xl/workbook.xml", "xl/worksheets/sheet1.xml"],
             book.Parts.Keys.Order(StringComparer.Ordinal));
     }
 
