@@ -1,5 +1,5 @@
 # Changelog
-All notable changes to the battery passport data model will be documented in this file.
+All notable changes to Battery Pass are documented in this file.
 
 ## new-app-v3.13: the export's month as the manufacturing date (3 Dec 2026)
 
