@@ -39,16 +39,6 @@ if (Test-Path $envExampleSource) {
     Copy-Item -Path $envExampleSource -Destination $envExampleTarget -Force
 }
 
-$batteryPassSource = Join-Path $repoRoot "BatteryPass"
-$batteryPassTarget = Join-Path $publishDir "BatteryPass"
-if (Test-Path $batteryPassSource) {
-    if (Test-Path $batteryPassTarget) {
-        Remove-Item -Path $batteryPassTarget -Recurse -Force
-    }
-
-    Copy-Item -Path $batteryPassSource -Destination $batteryPassTarget -Recurse -Force
-}
-
 $readmePath = Join-Path $publishDir "README-PORTABLE.txt"
 @"
 BatteryPass portable package (Windows x64)

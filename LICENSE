@@ -14,11 +14,11 @@ rights, title and interest in it, including all copyright.
 2. WHAT THIS LICENCE COVERS
 
 This licence covers the Software only. It does not cover the third-party work
-listed in NOTICE: in particular the BatteryPass data model in BatteryPass/
-and its README (CC-BY-4.0), the EU's and the BatteryPass-Ready schemas in
-web/Dpp/Schemas/, and the libraries in web/wwwroot/lib/. Each of those stays
-under its own licence, and nothing in this licence limits the rights those
-licences give.
+listed in NOTICE: the libraries in web/wwwroot/lib/ and the EU's and the
+BatteryPass-Ready schemas in web/Dpp/Schemas/. Each of those stays under its
+own licence, and nothing in this licence limits the rights those licences
+give. Earlier versions of this repository contained the BatteryPass Data
+Model (CC-BY-4.0); it is no longer part of this app.
 
 3. GRANT
 

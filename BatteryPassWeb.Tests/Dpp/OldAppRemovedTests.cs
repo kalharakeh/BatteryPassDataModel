@@ -57,9 +57,11 @@ public sealed class OldAppRemovedTests(MongoFixture mongo)
     }
 
     [Fact]
-    public void TheV12DataModel_ShouldStayInTheRepositoryAsReferenceButNotBeRead()
+    public void TheV12DataModel_ShouldBeGone_AndNothingInTheAppShouldReadIt()
     {
-        Assert.True(Directory.Exists(Path.Combine(RepoRoot, "BatteryPass", "io.BatteryPass.GeneralProductInformation")));
+        // Decision 142b: the unused BatteryPass data model (CC-BY-4.0) left the repository, the build and the bundle.
+        Assert.False(Directory.Exists(Path.Combine(RepoRoot, "BatteryPass")));
+        Assert.DoesNotContain("BatteryPass\\**", File.ReadAllText(Path.Combine(RepoRoot, "web", "BatteryPassWeb.csproj")), StringComparison.Ordinal);
         foreach (var source in Directory.GetFiles(Path.Combine(RepoRoot, "web"), "*.cs", SearchOption.AllDirectories)
                      .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                          && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)))

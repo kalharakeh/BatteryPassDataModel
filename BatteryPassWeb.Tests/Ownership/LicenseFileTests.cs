@@ -57,7 +57,8 @@ public sealed class LicenseFileTests
         var license = License();
 
         Assert.Contains("does not cover the third-party work listed in NOTICE", license, StringComparison.Ordinal);
-        Assert.Contains("BatteryPass/", license, StringComparison.Ordinal);
-        Assert.Contains("CC-BY-4.0", license, StringComparison.Ordinal);
+        Assert.Contains("web/wwwroot/lib/", license, StringComparison.Ordinal);
+        Assert.Contains("web/Dpp/Schemas/", license, StringComparison.Ordinal);
+        Assert.Contains("Earlier versions of this repository contained the BatteryPass Data Model (CC-BY-4.0); it is no longer part of this app.", license, StringComparison.Ordinal);
     }
 }

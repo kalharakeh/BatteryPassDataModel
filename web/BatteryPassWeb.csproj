@@ -40,12 +40,4 @@
     <EmbeddedResource Include="Dpp\Loading\Workbooks\*.xlsx" LogicalName="Dpp.Loading.%(Filename)%(Extension)" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Content Include="..\BatteryPass\**\*">
-      <Link>BatteryPass\%(RecursiveDir)%(Filename)%(Extension)</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
-  </ItemGroup>
-
 </Project>

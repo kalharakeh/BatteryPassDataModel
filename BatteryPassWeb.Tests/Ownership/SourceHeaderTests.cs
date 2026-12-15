@@ -5,8 +5,8 @@ namespace BatteryPassWeb.Tests.Ownership;
 
 /// <summary>
 /// Every product source file starts with the owner's two-line copyright header (decision 142, step 4), in its own comment
-/// syntax: the app's C# and Razor files, its own scripts and styles, and the tools. Never the BatteryPass data model (others'
-/// work, CC-BY-4.0), the vendored libraries, the tests, generated files or the schemas.
+/// syntax: the app's C# and Razor files, its own scripts and styles, and the tools. Never the vendored libraries, the tests,
+/// generated files or the schemas (others' work).
 /// </summary>
 public sealed class SourceHeaderTests
 {
@@ -79,8 +79,7 @@ public sealed class SourceHeaderTests
     public void OthersWork_ShouldNotCarryTheHeader()
     {
         var root = RepoRoot();
-        var others = Directory.EnumerateFiles(Path.Combine(root, "BatteryPass"), "*", SearchOption.AllDirectories)
-            .Concat(Directory.EnumerateFiles(Path.Combine(root, "web", "wwwroot", "lib"), "*", SearchOption.AllDirectories))
+        var others = Directory.EnumerateFiles(Path.Combine(root, "web", "wwwroot", "lib"), "*", SearchOption.AllDirectories)
             .Concat(Directory.EnumerateFiles(Path.Combine(root, "web", "Dpp", "Schemas"), "*.json", SearchOption.AllDirectories));
 
         var marked = others.Where(path => File.ReadAllText(path).Contains("Kassem Al-Harakeh", StringComparison.Ordinal)).ToList();
