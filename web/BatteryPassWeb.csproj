@@ -6,6 +6,15 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <!-- The program's own details (decision 142): the software is Kassem Al-Harakeh's; Scania Industrial Batteries AB is the licensee. -->
+  <PropertyGroup>
+    <Product>Battery Pass</Product>
+    <Company>Kassem Al-Harakeh</Company>
+    <Authors>Kassem Al-Harakeh</Authors>
+    <Copyright>Battery Pass (c) 2026 Kassem Al-Harakeh. Proprietary - all rights reserved.</Copyright>
+    <Description>Battery Pass, the EU battery passport web app, by Kassem Al-Harakeh (kassem.elharakeh@gmail.com). Licensed to Scania Industrial Batteries AB for its own internal use.</Description>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
     <PackageReference Include="JsonSchema.Net" Version="9.5.0" />

@@ -878,6 +878,14 @@ a:hover {
   }
 }
 
+/* The owner's credit under the log-in card (decision 142): small and quiet. */
+.bp-login-credit {
+  margin: 14px 0 0;
+  color: var(--bp-muted);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
 .bp-page {
   display: flex;
   flex-direction: column;
