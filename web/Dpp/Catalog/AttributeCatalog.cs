@@ -1,3 +1,5 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 using A = BatteryPassWeb.Dpp.Catalog.Audience;
 using C = BatteryPassWeb.Dpp.Catalog.ChangeRule;
 using E = BatteryPassWeb.Dpp.Catalog.AttributeEditors;

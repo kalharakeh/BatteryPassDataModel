@@ -1,3 +1,5 @@
+# Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+# Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 # Runs the reset tool against the Atlas database battery_pass_v3 (design 14, 3d-2).
 #   inventory  only reads: it writes a review folder with decisions.csv in your user folder.
 #   reset      a dry run that changes nothing, unless you add -Run; then it asks you to type the database name,

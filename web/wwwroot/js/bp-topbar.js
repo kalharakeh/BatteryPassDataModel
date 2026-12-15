@@ -1,3 +1,5 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 // The top bar's account menu (finding L04): a disclosure. Enter or Space on the button opens and closes it (the
 // browser's own <details>); Escape closes it and gives the focus back to the button; a click outside it or the focus
 // leaving it closes it too. Without this script the menu still opens and closes.

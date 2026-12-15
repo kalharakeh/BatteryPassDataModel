@@ -1,3 +1,5 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 namespace V3Reset;
 
 /// <summary>What the reset does with a collection of battery_pass_v3 (design 14, 3d-2).</summary>

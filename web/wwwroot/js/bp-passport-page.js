@@ -1,3 +1,5 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 // The passport pages' small behaviours (owner, 7 Dec 2026).
 //
 // 1. The QR code behind a button. A hover shows it on a computer (CSS); a click, a tap or Enter opens it until a second

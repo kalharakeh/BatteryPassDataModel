@@ -1,3 +1,5 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 using System.Security.Cryptography;
 using System.Text;
 using System.Xml.Linq;

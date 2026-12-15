@@ -1,3 +1,5 @@
+# Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+# Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 # Lists the e-mail addresses that two or more accounts share (capitals and outer spaces aside), before the update that
 # makes addresses unique (decision 138). It only reads the users collection and changes nothing.
 # The connection string is asked each time and kept only in this process.

@@ -1,3 +1,5 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 namespace BatteryPassWeb.Dpp.Catalog;
 
 /// <summary>What a value added beyond the V3 file and the v2.0.1 schema is, which decides its form and its check.</summary>

@@ -1,3 +1,5 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 namespace BatteryPassWeb.Models.ViewModels;
 
 /// <summary>The token list shared by the team's and the cluster admins' API token pages (step 3e): the tokens, the address

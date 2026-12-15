@@ -1,3 +1,5 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 // "Please confirm" before a risky action (step 3e; on its own since redesign R6 so the battery and product data pages
 // can use it without the admin pages' other behaviour): a button with data-confirm-action asks first, in the shared
 // window (_ConfirmModal). Without JavaScript the button sends its form at once, as before.

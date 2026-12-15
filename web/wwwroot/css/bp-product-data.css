@@ -1,3 +1,5 @@
+/* Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved. */
+/* Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE. */
 /* The team's product data pages and their record editors (decisions 23 and 27). The palette, fonts, cards, buttons
    and inputs come from site.css; this file, loaded only on these pages, gives them a calmer finish: one card per
    thing, quiet outlined tags, orange only for "missing", green only for "done", one heading scale and gentle motion. */

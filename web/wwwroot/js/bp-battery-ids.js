@@ -1,3 +1,5 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 // The "Battery IDs" page (step 6d): more ranges in one release, and the void windows. Without JavaScript one range and
 // the list still release, and the IDs can be voided from their own rows' forms in a later step.
 (function () {

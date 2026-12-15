@@ -1,3 +1,5 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 namespace BatteryPassWeb.Dpp.Documents;
 
 /// <summary>The upload limit in the app's plain words: megabytes, never a long number of bytes (FU2).</summary>

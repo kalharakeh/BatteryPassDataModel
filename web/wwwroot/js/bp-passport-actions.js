@@ -1,3 +1,5 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 // What people can do to a passport (fix wave 1). Each part only adds to the page: without this script the forms still
 // send, and the server asks for what is missing.
 (() => {

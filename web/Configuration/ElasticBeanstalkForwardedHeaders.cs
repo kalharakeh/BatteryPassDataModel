@@ -1,3 +1,5 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 using Microsoft.AspNetCore.HttpOverrides;
 using System.Net;
 using NetIPNetwork = System.Net.IPNetwork;

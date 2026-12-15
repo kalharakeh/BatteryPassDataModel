@@ -1,3 +1,5 @@
+/* Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved. */
+/* Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE. */
 /* ==== The two statuses, on every page (redesign R3, decision 36) ====================================================
    Loaded by the layout, so the public pages, the Registry and the battery pages draw the same badges. The battery status
    (#22, what happened to the battery) is a square "Battery" tag; the passport status (#2, whether this passport counts)

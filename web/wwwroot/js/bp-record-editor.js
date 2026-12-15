@@ -1,3 +1,5 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 // The team's product data pages: the editors' side menu, "Show only the values still needed", removing a row,
 // "Discard unsaved edits?", the warning before leaving with unsaved edits, and the republish question.
 // Without JavaScript every section stays visible and the forms still work.

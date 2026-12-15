@@ -1,3 +1,5 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 using BatteryPassWeb.Dpp.Assembly;
 using BatteryPassWeb.Dpp.Access;
 using System.Text.Json.Nodes;

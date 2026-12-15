@@ -1,3 +1,5 @@
+/* Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved. */
+/* Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE. */
 /* The API help page's request workbench (step 3c-2). The palette, fonts, buttons and inputs come from site.css; this
    file, loaded only on the help page, lays the workbench out: the call, battery and token first, the live value
    fields when they apply, then the answer in plain words, with the JSON and the raw request folded away. Quiet outlined

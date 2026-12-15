@@ -1,3 +1,5 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 namespace BatteryPassWeb.Dpp.Catalog;
 
 /// <summary>The three yes/no questions each battery model answers (R01). They decide which conditional values it needs.</summary>

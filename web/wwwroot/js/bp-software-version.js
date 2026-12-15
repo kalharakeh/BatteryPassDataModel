@@ -1,3 +1,5 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 // The "new battery" page's software version picker (package SV1): once a batch is chosen, only its model's versions are
 // offered, and a model with exactly one version has it chosen. Without JavaScript every model's versions are listed,
 // each under its model's name, and the app refuses a version of another model.
