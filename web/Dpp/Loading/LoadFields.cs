@@ -95,7 +95,7 @@ public sealed class LoadFields
     public const string BatchLabelKey = "batch|" + AttributeCatalog.BatchNumber;
 
     /// <summary>What the check says about a filled "Modules: short description" row (decision 146).</summary>
-    public const string ModuleDescriptionIgnored = "\"Modules: short description\" isn't loaded: the app no longer shows modules (decision 146), so this row is left out";
+    public const string ModuleDescriptionIgnored = "\"Modules: short description\" isn't loaded any more: the app no longer shows modules, so this row is skipped";
 
     /// <summary>
     /// The app's own fields the workbook has, in one place. A field that another update brings is added here: the
