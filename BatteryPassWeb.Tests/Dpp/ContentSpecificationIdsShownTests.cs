@@ -6,7 +6,8 @@ namespace BatteryPassWeb.Tests.Dpp;
 
 /// <summary>
 /// Package ET, item 7 (Jessica's test comments of 10 Dec 2026): the passport's header, public, shows the content
-/// specification IDs the EU view sends in <c>contentSpecificationIds</c>.
+/// specification IDs the EU view sends in <c>contentSpecificationIds</c>. Decision 145: only the full page shows them,
+/// folded under "Technical details" in plain muted text; the public page leaves them out.
 /// </summary>
 [Collection(MongoCollection.Name)]
 public sealed class ContentSpecificationIdsShownTests(MongoFixture mongo)
@@ -25,11 +26,17 @@ public sealed class ContentSpecificationIdsShownTests(MongoFixture mongo)
     }
 
     [Fact]
-    public void TheHeader_ShouldListThem_ForEveryReader()
+    public void TheHeader_ShouldFoldThem_OnTheFullPageOnly()
     {
         var hero = View("_PassportHero.cshtml");
+        var block = hero[hero.IndexOf("@if (detail && Model.ContentSpecificationIds.Count > 0)", StringComparison.Ordinal)..];
+        block = block[..(block.IndexOf("</details>", StringComparison.Ordinal) + "</details>".Length)];
 
-        Assert.Contains("Content specification IDs", hero, StringComparison.Ordinal);
-        Assert.Contains("@foreach (var specification in Model.ContentSpecificationIds)", hero, StringComparison.Ordinal);
+        Assert.Contains("<details class=\"bp-content-specifications bp-technical-details small mt-2\" data-technical-details>", block, StringComparison.Ordinal);
+        Assert.Contains("<summary>Technical details</summary>", block, StringComparison.Ordinal);
+        Assert.Contains("Content specification IDs", block, StringComparison.Ordinal);
+        Assert.Contains("@foreach (var specification in Model.ContentSpecificationIds)", block, StringComparison.Ordinal);
+        Assert.DoesNotContain("<code", block, StringComparison.Ordinal);
+        Assert.Equal(1, hero.Split("Content specification IDs").Length - 1);
     }
 }

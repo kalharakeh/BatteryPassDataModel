@@ -1452,3 +1452,22 @@ th .bp-status-help-words {
 [data-theme="dark"] :is(.bp-hero-compact .bp-passport-modules small, .bp-hero-compact .bp-id-list .bp-id-label, .bp-hero-compact dt, .bp-tab-origin, .bp-fact-label, .bp-record-fullname, .bp-doc-list .bp-doc-open, .bp-doc-list .bp-doc-name, .bp-fold-chevron, .bp-tab-groups .bp-section-subtitle) {
   color: var(--bp-muted);
 }
+
+/* Decision 145: the content specification IDs fold under "Technical details" on the full page, in plain muted text (no code
+   colour), in light and dark mode; the printed page leaves them out. */
+.bp-technical-details {
+  color: var(--bp-muted);
+}
+.bp-technical-details > summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.bp-technical-details .bp-id-label {
+  display: block;
+  margin-top: 0.25rem;
+}
+@media print {
+  .bp-technical-details {
+    display: none !important;
+  }
+}
