@@ -50,7 +50,8 @@ public enum OwnFieldKind
 /// <summary>One field of the app's own data in the workbook.</summary>
 /// <param name="Label">The field's name, for when the sheet's row has none.</param>
 /// <param name="Note">For <see cref="OwnFieldKind.NotLoadedYet"/>: what the check says when the cell is filled.</param>
-public sealed record OwnField(string Key, LoadRecord Record, string Label, OwnFieldKind Kind, ModelQuestion? Question = null, string? Note = null);
+/// <param name="OnlyInOlderWorkbooks">The template has no row for it any more; a workbook handed out earlier still may.</param>
+public sealed record OwnField(string Key, LoadRecord Record, string Label, OwnFieldKind Kind, ModelQuestion? Question = null, string? Note = null, bool OnlyInOlderWorkbooks = false);
 
 /// <summary>One cell of a passport value: the attribute, and the input of its form the cell fills.</summary>
 public sealed record ValueField(string Key, LoadRecord Record, AttributeDefinition Attribute, AttributeForm Form, FormInput Input);
@@ -107,9 +108,9 @@ public sealed class LoadFields
         new("family|Picture", LoadRecord.Family, "Picture of the family", OwnFieldKind.Picture),
         new("model|Name", LoadRecord.Model, "Model name", OwnFieldKind.Name),
         new("model|SerialFormat", LoadRecord.Model, "Serial number format", OwnFieldKind.SerialFormat),
-        // Decision 146: the app keeps no module description any more. The workbook as it was sent still has the row, so it is
-        // known and read past: a filled cell is noted, never saved.
-        new("model|ModuleDescription", LoadRecord.Model, "Modules: short description", OwnFieldKind.NotLoadedYet, Note: ModuleDescriptionIgnored),
+        // Decision 146: the app keeps no module description any more, and the template has no row for it since v3.28. A
+        // workbook handed out earlier still has the row, so it is known and read past: a filled cell is noted, never saved.
+        new("model|ModuleDescription", LoadRecord.Model, "Modules: short description", OwnFieldKind.NotLoadedYet, Note: ModuleDescriptionIgnored, OnlyInOlderWorkbooks: true),
         new("model|Picture", LoadRecord.Model, "Picture of the model", OwnFieldKind.Picture),
         new("model|HasCommercialWarranty", LoadRecord.Model, ModelQuestions.Text(ModelQuestion.CommercialWarranty), OwnFieldKind.Answer, ModelQuestion.CommercialWarranty),
         new("model|MadeForCyclingUse", LoadRecord.Model, ModelQuestions.Text(ModelQuestion.CyclingUse), OwnFieldKind.Answer, ModelQuestion.CyclingUse),

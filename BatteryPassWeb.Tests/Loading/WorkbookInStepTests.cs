@@ -19,10 +19,12 @@ public sealed class WorkbookInStepTests
     /// SHA-256 of "Core family - data to fill.xlsx": as it was sent to the owner on 13 November 2026, with the rows of the
     /// EU's values added by package R1 (decision 94), and the public documents' "How it is sent" and the Read me's
     /// Documents line saying a public document may be a file (package D5, decision 101; only those two sheets changed),
-    /// and #70's three row names reading "Power limit" (package ET; the row keys are unchanged).
-    /// The file as sent is kept with the tests (OldWorkbookTests).
+    /// and #70's three row names reading "Power limit" (package ET; the row keys are unchanged), and without the rows
+    /// "Modules: short description" (Models) and "Modules and their serial numbers" (Per battery (info)) since v3.28
+    /// (decision 146; nothing else changed).
+    /// The file as sent is kept with the tests (OldWorkbookTests), and so is the v3.27 template (ModuleRowTests).
     /// </summary>
-    private const string SentSha256 = "4980b79864641fc97480baf4738774315b446251f54b875d0bf1040cb5bdef18";
+    private const string SentSha256 = "b46f0b2a8892011822ed75884888a2faef0e0fe885f2ade2fc0141434eef9d19";
 
     private static readonly LoadFields Fields = new(AttributeFormsTests.Forms);
 
@@ -57,7 +59,9 @@ public sealed class WorkbookInStepTests
     {
         var workbook = LoadWorkbook.Read(Book(), Fields);
 
-        Assert.All(LoadFields.Own, field => Assert.True(SheetOf(workbook, field.Record).RowNames.ContainsKey(field.Key), $"the workbook has no row for {field.Key}"));
+        Assert.All(LoadFields.Own.Where(field => !field.OnlyInOlderWorkbooks), field => Assert.True(SheetOf(workbook, field.Record).RowNames.ContainsKey(field.Key), $"the workbook has no row for {field.Key}"));
+        // A field kept only for workbooks handed out earlier has no row in the template (decision 146: the module row).
+        Assert.All(LoadFields.Own.Where(field => field.OnlyInOlderWorkbooks), field => Assert.False(SheetOf(workbook, field.Record).RowNames.ContainsKey(field.Key), $"the template still has a row for {field.Key}"));
     }
 
     [Theory]

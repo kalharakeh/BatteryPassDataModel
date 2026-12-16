@@ -89,7 +89,6 @@ public sealed class ProductDataLoadAgainTests(MongoFixture mongo)
             .Clear(ModelSheet, "model|batteryMass|gramKilogramValue", "Core800")
             .Clear(ModelSheet, "model|extinguishingAgent|agentFireClass", "Core800")
             .Clear(ModelSheet, "model|MadeForCyclingUse", "Core800")
-            .Clear(ModelSheet, "model|ModuleDescription", "Core800")
             .Clear(SiteSheet, "site|manufacturerInformation|postalAddress", "Site 1")
             .Document("Core800", "model", "separateCollectionSymbol", null)
             .Document("Core800", "model", "safetyMeasures", null);
@@ -102,7 +101,7 @@ public sealed class ProductDataLoadAgainTests(MongoFixture mongo)
         Assert.Equal("470", model.Values["batteryMass"].Value!["gramKilogramValue"]!.ToJsonString());
         Assert.Equal("B", model.Values["extinguishingAgent"].Value!["agentFireClass"]!.GetValue<string>());
         Assert.True(model.MadeForCyclingUse);
-        Assert.Null(model.ModuleDescription); // the workbook's module row is read past (decision 146)
+        Assert.Null(model.ModuleDescription); // the template has no module row (decision 146)
         Assert.True(model.Values.ContainsKey("separateCollectionSymbol") && model.Values.ContainsKey("safetyMeasures"));
     }
 
@@ -113,7 +112,6 @@ public sealed class ProductDataLoadAgainTests(MongoFixture mongo)
         var workbook = Core()
             .Set(ModelSheet, "model|extinguishingAgent|agentFireClass", "Core800", "none") // one part of a value
             .Set(ModelSheet, "model|criticalRawMaterials", "Core800s", "None") // a whole value, for one model
-            .Set(ModelSheet, "model|ModuleDescription", "Core700", "none")
             .Set(ModelSheet, "model|Picture", "Core700", "none")
             .Set(BatchSheet, "batch|carbonFootprintPerformanceClass", FirstBatch, "none")
             .Document("Core700", "model", "informationOfDueDiligenceReport", "none");
