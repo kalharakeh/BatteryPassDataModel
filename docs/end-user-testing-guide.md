@@ -191,6 +191,7 @@ Log in.
    - Reset demo data brings them back.
 19. Create battery with a real released serial number, on a demo batch, model or operator.
    **Expected:** refused with a plain sentence: a real battery ID can't be used with demo product data. The same battery on real product data is made. "Change its battery ID…" on a demo draft offers test IDs only.
+19a. Users tab, "Guests" (the button jumps to it): every customer's guests are listed with their customer. "Give guest access", choose demo-north and one of its batteries: the one-time password shows in the window, once, with a copy button; "Done" brings the list back with the guest. Ticking another customer's battery is refused in the window. "Save" and "End access now" on a guest's row come back to this tab. The audit log names you, never the password.
 20. Users tab: "Add user" with an address that already has an account.
    **Expected:** "This address already has an account. Change it from its row in the list." Giving an account that has no role across the app one, without a new password, is refused; with a new password it is saved. Your own account and the last team account can't be lowered.
 21. Families, a model, "Three questions about model …" (a new copy of Compact 7M is unanswered).
