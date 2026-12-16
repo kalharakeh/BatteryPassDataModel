@@ -80,7 +80,7 @@ public sealed class ProductDataLoadTests(MongoFixture mongo)
         // cleared in the example, are the software version's since SV1).
         Assert.Equal(new ModelAnswers(true, true, false), model.Answers());
         Assert.Equal(0, RecordEditor.CountMissing(TargetKind.Model, model.Values, model.Answers()));
-        Assert.Equal("Ten liquid-cooled NMC modules around a central cooling plate, with the battery management unit on top.", model.ModuleDescription);
+        Assert.Null(model.ModuleDescription); // the workbook's module row is read past, never saved (decision 146)
         Assert.Equal("image/png", model.PictureContentType);
         Assert.Empty(ExampleValues.Of(model.Values, model.ExampleDocumentIds));
     }
@@ -151,7 +151,7 @@ public sealed class ProductDataLoadTests(MongoFixture mongo)
         Assert.Equal(9, (await rig.AuditAsync(ProductDataPages.CreatedEvent)).Count);
         Assert.Equal(15, (await rig.AuditAsync(DocumentService.UploadedEvent)).Count);
         Assert.Equal(3, (await rig.AuditAsync(ProductDataPages.AnswersEvent)).Count);
-        Assert.Equal(3, (await rig.AuditAsync(ProductDataPages.ModuleDescriptionEvent)).Count);
+        Assert.Empty(await rig.AuditAsync(ProductDataPages.ModuleDescriptionEvent)); // decision 146
         Assert.Equal(4, (await rig.AuditAsync(ProductDataPages.PictureEvent)).Count);
         var saves = await rig.AuditAsync(SavePipeline.AuditEventType);
         // The values of 3 models, 3 batches, the site and the operator; each upload's link; and the label the app gives each

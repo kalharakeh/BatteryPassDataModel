@@ -116,7 +116,7 @@
                         <h2>This family is demo data</h2>
                         <p class="mb-2">
                             Real battery IDs can't be used on demo data, and Reset demo data rebuilds it, so your changes here don't last.
-                            Copy as real product data makes a new, real family with a copy of every model (values, module description,
+                            Copy as real product data makes a new, real family with a copy of every model (values,
                             picture and documents) and every batch (values and documents). The manufacturing sites they use are copied
                             as real ones too, unless a real site of the same name is already there. Batteries aren't copied. This demo
                             family stays as it is.
@@ -279,8 +279,8 @@
                     <section class="bp-card bp-product-editor-section bp-console-form-card mt-4" id="modules">
                         <div class="bp-product-section-heading">
                             <div>
-                                <h2>Picture and modules of model @selected.Name</h2>
-                                <p class="bp-help-text mb-0">Its picture and module description show on its batteries' public page; its serial number format checks their serial numbers. None of them is passport data.</p>
+                                <h2>Picture of model @selected.Name</h2>
+                                <p class="bp-help-text mb-0">Its picture shows on its batteries' public page; its serial number format checks their serial numbers. Neither is passport data.</p>
                             </div>
                         </div>
                         @* The model's own picture, shown instead of the family's (redesign R2, owner's point 8). *@
@@ -316,15 +316,6 @@
                                 <button type="submit" class="bp-text-button">Remove its picture and show the family's</button>
                             </form>
                         }
-                        <form method="post" action="/admin/models/@selected.Id/module-description" class="bp-module-description">
-                            @Html.AntiForgeryToken()
-                            <label for="module-description">Module description of @selected.Name <em class="bp-field-marker">Not passport data</em></label>
-                            <textarea id="module-description" name="description" rows="2" maxlength="@ModuleList.MaxDescriptionLength" placeholder="e.g. 8 lithium-ion modules, 2 strings of 4">@selected.ModuleDescription</textarea>
-                            <div class="bp-live-save">
-                                <small class="bp-field-help">Shown on the public page of this model's batteries, with each battery's module count. Each battery's modules are listed on its own page.</small>
-                                <button type="submit" class="bp-secondary-button bp-button-compact text-nowrap">Save description</button>
-                            </div>
-                        </form>
                         @{
                             // Decision 81: the form this model's serial numbers have. App data, not published.
                             var pendingFormat = (TempData[BatteryPassWeb.Controllers.ProductDataController.PendingSerialFormatKey] as string)?.Split('|', 2);

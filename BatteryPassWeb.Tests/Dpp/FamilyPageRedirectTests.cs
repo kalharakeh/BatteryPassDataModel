@@ -219,7 +219,7 @@ public sealed class FamilyPageRedirectTests(MongoFixture mongo)
     }
 
     [Fact]
-    public async Task ThePictureAndModulesForms_ShouldReturnToPictureAndModules()
+    public async Task ThePictureForms_ShouldReturnToPicture()
     {
         var rig = await PublicationTesting.RigAsync(mongo);
 
@@ -231,13 +231,8 @@ public sealed class FamilyPageRedirectTests(MongoFixture mongo)
         Assert.Equal(Modules, Url(await picture.UploadModelPicture("model-test", Upload(DocumentTesting.Png(), "model.png"), CancellationToken.None)));
         Assert.Equal(Modules, Url(await PageTesting.Controller(rig).RemoveModelPicture("model-test", CancellationToken.None)));
 
-        var description = PageTesting.Controller(rig);
-        Assert.Equal(Modules, Url(await description.SetModuleDescription("model-test", "8 modules", CancellationToken.None)));
-        Assert.NotNull(description.TempData[ProductDataController.StatusKey]);
-
-        var tooLong = PageTesting.Controller(rig);
-        Assert.Equal(Modules, Url(await tooLong.SetModuleDescription("model-test", new string('x', ModuleList.MaxDescriptionLength + 1), CancellationToken.None)));
-        Assert.StartsWith("The module description wasn't saved", (string)tooLong.TempData[ProductDataController.ErrorKey]!, StringComparison.Ordinal);
+        // Decision 146: no module description any more; the section is "Picture".
+        Assert.Null(typeof(ProductDataController).GetMethod("SetModuleDescription"));
 
         var format = PageTesting.Controller(rig);
         Assert.Equal(Modules, Url(await format.SetSerialFormat("model-test", "no spaces allowed", confirmed: false, new TestIdentifierScheme(), CancellationToken.None)));

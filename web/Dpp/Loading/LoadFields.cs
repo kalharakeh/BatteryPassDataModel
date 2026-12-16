@@ -94,6 +94,9 @@ public sealed class LoadFields
     /// <summary>The batch's label (E8): each batch's own, never the first batch's.</summary>
     public const string BatchLabelKey = "batch|" + AttributeCatalog.BatchNumber;
 
+    /// <summary>What the check says about a filled "Modules: short description" row (decision 146).</summary>
+    public const string ModuleDescriptionIgnored = "\"Modules: short description\" isn't loaded: the app no longer shows modules (decision 146), so this row is left out";
+
     /// <summary>
     /// The app's own fields the workbook has, in one place. A field that another update brings is added here: the
     /// serial number format becomes loadable by giving it a kind of its own instead of <see cref="OwnFieldKind.NotLoadedYet"/>.
@@ -104,7 +107,9 @@ public sealed class LoadFields
         new("family|Picture", LoadRecord.Family, "Picture of the family", OwnFieldKind.Picture),
         new("model|Name", LoadRecord.Model, "Model name", OwnFieldKind.Name),
         new("model|SerialFormat", LoadRecord.Model, "Serial number format", OwnFieldKind.SerialFormat),
-        new("model|ModuleDescription", LoadRecord.Model, "Modules: short description", OwnFieldKind.ModuleDescription),
+        // Decision 146: the app keeps no module description any more. The workbook as it was sent still has the row, so it is
+        // known and read past: a filled cell is noted, never saved.
+        new("model|ModuleDescription", LoadRecord.Model, "Modules: short description", OwnFieldKind.NotLoadedYet, Note: ModuleDescriptionIgnored),
         new("model|Picture", LoadRecord.Model, "Picture of the model", OwnFieldKind.Picture),
         new("model|HasCommercialWarranty", LoadRecord.Model, ModelQuestions.Text(ModelQuestion.CommercialWarranty), OwnFieldKind.Answer, ModelQuestion.CommercialWarranty),
         new("model|MadeForCyclingUse", LoadRecord.Model, ModelQuestions.Text(ModelQuestion.CyclingUse), OwnFieldKind.Answer, ModelQuestion.CyclingUse),

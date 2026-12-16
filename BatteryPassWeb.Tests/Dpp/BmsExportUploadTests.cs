@@ -159,7 +159,7 @@ public sealed class BmsExportUploadTests(MongoFixture mongo)
         Assert.DoesNotContain("manufacturingDate", outcomes.Keys); // the battery has one: left out, not refused (Q15)
         Assert.Equal(2, outcomes.Count); // #63 and #83; the extreme-temperature times are no longer read (decision 120)
         Assert.All(outcomes, pair => Assert.Equal("saved", pair.Value));
-        Assert.Equal("the module list was set: 2 modules", battery.GetProperty("modules").GetString());
+        Assert.False(battery.TryGetProperty("modules", out _)); // the API answers no modules (decision 146); the list is still stored
         Assert.Equal([BmsExportUploadTests.DateNotUsed], battery.GetProperty("notes").EnumerateArray().Select(note => note.GetString()));
 
         var pack = (await rig.Store.GetAsync<BatteryPack>(rig.PackId))!;

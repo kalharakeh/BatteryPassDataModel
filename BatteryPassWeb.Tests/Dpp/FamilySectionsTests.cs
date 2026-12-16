@@ -26,7 +26,7 @@ public sealed class FamilySectionsTests(MongoFixture mongo)
         Assert.Equal(["family", "models"], groups[0].Sections.Select(section => section.Id));
         Assert.Equal(["Family", "Models"], groups[0].Sections.Select(section => section.Title));
         Assert.Equal(["values", "questions", "modules", "versions", "batches"], groups[1].Sections.Select(section => section.Id));
-        Assert.Equal(["Passport values", "Three questions", "Picture and modules", "Software versions", "Batches"], groups[1].Sections.Select(section => section.Title));
+        Assert.Equal(["Passport values", "Three questions", "Picture", "Software versions", "Batches"], groups[1].Sections.Select(section => section.Title));
 
         var entries = groups.SelectMany(group => group.Sections).ToDictionary(section => section.Id);
         Assert.Equal("Name and picture", entries["family"].Hint);

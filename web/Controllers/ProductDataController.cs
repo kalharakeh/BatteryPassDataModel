@@ -280,28 +280,6 @@ public sealed class ProductDataController(ProductDataPages pages, RecordEditor e
             cancellationToken);
     }
 
-    [HttpPost("models/{modelId}/module-description")]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> SetModuleDescription(string modelId, [FromForm] string? description, CancellationToken cancellationToken)
-    {
-        var model = await store.GetAsync<BatteryModel>(modelId, cancellationToken);
-        if (model is null)
-        {
-            return NotFound();
-        }
-
-        if (await pages.SetModuleDescriptionAsync(Who, model, description, cancellationToken) is { } problem)
-        {
-            TempData[ErrorKey] = $"The module description wasn't saved: {problem}.";
-        }
-        else
-        {
-            TempData[StatusKey] = "Module description saved. The passport didn't change: it isn't passport data.";
-        }
-
-        return Redirect(FamilySection(model.FamilyId, modelId, FamilySections.Modules));
-    }
-
     /// <summary>A serial number format that waits for the team's yes (decision 81): "modelId|format", how many batteries don't fit, and the first of them.</summary>
     public const string PendingSerialFormatKey = "PendingSerialFormat";
     public const string PendingSerialFormatMisfitsKey = "PendingSerialFormatMisfits";

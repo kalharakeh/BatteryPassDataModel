@@ -45,10 +45,6 @@
                 </tbody>
             </table>
         }
-        @if (check.Modules is { } modules)
-        {
-            <p class="bp-help-text mt-2 mb-0">@modules</p>
-        }
         @if (check.Notes.Count > 0)
         {
             <ul class="bp-upload-notes">
@@ -76,11 +72,11 @@
         <p class="mb-0">
             @if (Model.ForTeam)
             {
-                <text>To load values by hand, choose a JSON file for this battery: the battery system's export as it is (it also sets the module list), or a file made for this app.</text>
+                <text>To load values by hand, choose a JSON file for this battery: the battery system's export as it is, or a file made for this app.</text>
             }
             else
             {
-                <text>To load values by hand, choose a JSON file for this battery: your battery system's export as it is, or a file made for this app. It changes the live values and the module list.</text>
+                <text>To load values by hand, choose a JSON file for this battery: your battery system's export as it is, or a file made for this app. It changes the live values.</text>
             }
             You see what would change before anything is saved. The help page has an example of each.
         </p>
@@ -134,10 +130,6 @@
                                         }
                                     </tbody>
                                 </table>
-                            }
-                            @if (upload.Modules is { } uploadModules)
-                            {
-                                <p class="bp-help-text mt-2 mb-0">@uploadModules</p>
                             }
                             @if (upload.Notes.Count > 0)
                             {

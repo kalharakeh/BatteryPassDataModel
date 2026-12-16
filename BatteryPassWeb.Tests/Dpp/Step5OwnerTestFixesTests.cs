@@ -126,7 +126,6 @@ public sealed class Step5OwnerTestFixesTests(MongoFixture mongo)
     [Theory]
     [InlineData("Batteries", "Battery.cshtml")]
     [InlineData("Batteries", "_CardMessages.cshtml")]
-    [InlineData("Batteries", "_ModulesCard.cshtml")]
     [InlineData("ClusterAdmin", "Battery.cshtml")]
     public void ThePages_ShouldReadACardMessageOnlyFromTheirRequest(string folder, string view)
     {

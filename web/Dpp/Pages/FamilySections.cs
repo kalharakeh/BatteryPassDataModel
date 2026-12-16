@@ -68,7 +68,7 @@ public static class FamilySections
         {
             new(Values, "Passport values", "values", $"{filled.Item1} of {filled.Item2} filled"),
             new(Questions, "Three questions", "help", model.Answers().AllAnswered ? "Answered" : "Not answered yet"),
-            new(Modules, "Picture and modules", "modules", model.PictureFileId is not null ? "Its own picture" : page.Family.PictureFileId is not null ? "The family's picture" : "No picture yet"),
+            new(Modules, "Picture", "modules", model.PictureFileId is not null ? "Its own picture" : page.Family.PictureFileId is not null ? "The family's picture" : "No picture yet"),
         };
         if (page.ShowsSoftwareVersions)
         {

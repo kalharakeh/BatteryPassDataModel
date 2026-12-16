@@ -20,11 +20,12 @@ public sealed class PassportTidyUpTests
         var facts = hero[hero.IndexOf("bp-hero-facts-panel", StringComparison.Ordinal)..hero.IndexOf("</dl>", StringComparison.Ordinal)];
 
         Assert.Contains("<use href=\"#i-values\" /></svg></span>Details</h2>", facts, StringComparison.Ordinal);
-        var order = new[] { "Battery family", "Category", "Modules", "Weight", "<dt>Manufactured</dt>", "Manufactured by", "Last updated", "Signature" };
+        var order = new[] { "Battery family", "Category", "Weight", "<dt>Manufactured</dt>", "Manufactured by", "Last updated", "Signature" };
         var at = order.Select(words => facts.IndexOf(words, StringComparison.Ordinal)).ToArray();
         Assert.All(at, place => Assert.True(place >= 0));
         Assert.Equal(at.Order().ToArray(), at); // the product first, then the record
         Assert.DoesNotContain("Manufactured date", hero, StringComparison.Ordinal);
+        Assert.DoesNotContain("<dt>Modules</dt>", hero, StringComparison.Ordinal); // decision 146
         // The tick only when the signature check holds, never from the words.
         Assert.Contains("@if (Model.Signature.Holds) {<svg class=\"bp-i\" aria-hidden=\"true\"><use href=\"#i-check\" /></svg>}@Model.Signature.Words", facts, StringComparison.Ordinal);
     }

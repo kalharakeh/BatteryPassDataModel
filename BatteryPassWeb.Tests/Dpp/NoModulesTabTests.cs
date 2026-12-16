@@ -29,10 +29,10 @@ public sealed class NoModulesTabTests(MongoFixture mongo)
     }
 
     [Fact]
-    public void TheBatteryPages_ShouldKeepTheirModulesSection()
+    public void TheBatteryPages_ShouldHaveNoModulesSection_AfterDecision146()
     {
-        Assert.Contains("data-section=\"modules\"", DppTestFiles.BatteryPageSource(), StringComparison.Ordinal);
-        Assert.Contains("data-section=\"modules\"", Source("web", "Views", "ClusterAdmin", "Battery.cshtml"), StringComparison.Ordinal);
+        Assert.DoesNotContain("data-section=\"modules\"", DppTestFiles.BatteryPageSource(), StringComparison.Ordinal);
+        Assert.DoesNotContain("data-section=\"modules\"", Source("web", "Views", "ClusterAdmin", "Battery.cshtml"), StringComparison.Ordinal);
     }
 
     [Theory]

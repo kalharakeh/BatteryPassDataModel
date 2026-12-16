@@ -337,15 +337,6 @@ public sealed class BatteriesController(BatteryPages pages, DocumentService docu
     }
 
 
-    [HttpPost("{packId}/modules")]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> SetModules(string packId, [FromForm] string? modules, CancellationToken cancellationToken)
-    {
-        var problem = await pages.SetModulesAsync(Who, packId, modules, cancellationToken);
-        Card(packId, "module-list", problem is null ? "Modules saved. The passport didn't change: modules aren't passport data." : null, problem is null ? null : $"The modules weren't saved: {problem}.");
-        return Redirect($"{BatteryPages.BatteryHref(packId)}#modules");
-    }
-
     /// <summary>"Publish the waiting changes" (round three, 4): a change saved while the passport couldn't publish, now that nothing blocks it.</summary>
     [HttpPost("{packId}/publish-waiting")]
     [ValidateAntiForgeryToken]

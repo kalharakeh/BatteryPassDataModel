@@ -418,7 +418,7 @@ public sealed class DppApiController(ExternalApiRepository tokens, ClusterReposi
                     outcome = battery.Outcome,
                     problem = battery.Problem,
                     values = Keys(battery.Values),
-                    modules = battery.Modules,
+
                     notes = battery.Notes ?? [],
 
                     // Round two, A3: for a published battery, what its passport got: "new version", "nothing changed" or

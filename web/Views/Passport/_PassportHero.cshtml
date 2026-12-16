@@ -95,13 +95,6 @@
                 <dl class="bp-field-grid bp-report-hero-fields bp-summary-fields-panel">
                     <div><dt>Battery family</dt><dd>@(Model.FamilyName ?? "-")</dd></div>
                     <div><dt>Category</dt><dd>@Model.Text(20)</dd></div>
-                    @if (Model.ModuleCount > 0 || Model.ModuleDescription is not null)
-                    {
-                        <div class="bp-passport-modules"><dt>Modules</dt><dd>@(Model.ModuleCount > 0 ? Model.ModuleCount.ToString(System.Globalization.CultureInfo.InvariantCulture) : "-")@if (Model.ModuleDescription is { } moduleDescription)
-                        {
-                            <small class="d-block">@moduleDescription</small>
-                        }</dd></div>
-                    }
                     <div><dt>Weight</dt><dd>@Model.Text(21)</dd></div>
                     <div><dt>Manufactured</dt><dd>@Model.Text(17)</dd></div>
                     <div><dt>Manufactured by</dt><dd>@manufacturer</dd></div>

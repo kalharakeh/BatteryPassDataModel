@@ -308,7 +308,8 @@ public sealed class UploadPages(UploadService uploads, AttributeForms forms, Att
         }
 
         var saved = battery.Values.Count(value => value.Outcome == KeyOutcome.Saved);
-        var modules = battery.Modules?.Contains("was set", StringComparison.Ordinal) == true ? $", and {battery.Modules}" : string.Empty;
+        // Decision 146: no page shows modules, so the message doesn't name them; an export still stores its module list as data.
+        var modules = string.Empty;
         // The shared review's point 2: readings older than the saved ones are named, not counted as "0 values saved".
         var older = battery.Values.Count(value => value.Outcome == KeyOutcome.HistoryOnly);
         var history = older == 0 ? string.Empty : $"{Words.Count(older, "value")} kept in the history only: older than the saved reading.";

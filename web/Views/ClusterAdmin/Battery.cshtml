@@ -150,14 +150,14 @@
                     @if (Model.FrozenAs is { } frozenAs && shown is not null)
                     {
                         <h2>@BatteryPassWeb.Dpp.Store.DppStatuses.Words(frozenAs) · version @shown.Number</h2>
-                        <p class="mb-0">Your battery, to read only: its passport is @BatteryPassWeb.Dpp.Store.DppStatuses.Words(frozenAs).ToLowerInvariant(), so nothing on it changes until the team undoes the mark. Its status, live values, modules, versions and history stay here; its accident reports are on the Accident page.</p>
+                        <p class="mb-0">Your battery, to read only: its passport is @BatteryPassWeb.Dpp.Store.DppStatuses.Words(frozenAs).ToLowerInvariant(), so nothing on it changes until the team undoes the mark. Its status, live values, versions and history stay here; its accident reports are on the Accident page.</p>
                     }
                     else
                     {
                         <h2>@(active is null ? "Not published" : $"Published · version {active.Number}")</h2>
                         <p class="mb-0">@(Model.CannotChange is null
                             ? "Your battery. Change its status when it's used again or becomes waste, keep its live values and accident reports, or hand it over to another customer. The team keeps its passport values."
-                            : "Your battery, to read: its status, live values, accident reports, modules, versions and history.")</p>
+                            : "Your battery, to read: its status, live values, accident reports, versions and history.")</p>
                     }
                     @await Html.PartialAsync("~/Views/Batteries/_LiveTiles.cshtml", Model.Tiles)
                 </section>
@@ -186,9 +186,6 @@
                     @await Html.PartialAsync("~/Views/ClusterAdmin/_HandOverCard.cshtml", Model.HandOver)
                 </div>
             }
-            <div data-section="modules" hidden="@Hidden("modules")">
-                @await Html.PartialAsync("~/Views/Batteries/_ModulesCard.cshtml", Model.Cards)
-            </div>
             <div data-section="versions" hidden="@Hidden("versions")">
                 @await Html.PartialAsync("_PassportChain", new ChainView(Model.Chain, ChainReader.ClusterAdmin))
                 @await Html.PartialAsync("~/Views/Batteries/_VersionsCard.cshtml", Model.Cards)

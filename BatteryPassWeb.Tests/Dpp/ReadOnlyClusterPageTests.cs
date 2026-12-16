@@ -50,7 +50,7 @@ public sealed class ReadOnlyClusterPageTests(MongoFixture mongo)
         Assert.NotNull(page);
         Assert.Equal(status, page.FrozenAs);
         Assert.True(page.ReadOnly);
-        Assert.Equal(["overview", "status", "live", "modules", "versions", "history"], page.Sections.Select(section => section.Id));
+        Assert.Equal(["overview", "status", "live", "versions", "history"], page.Sections.Select(section => section.Id));
         Assert.True(page.Cards.Frozen);
         Assert.False(page.Status!.CanChange);
         Assert.NotNull(page.MarkedSince);

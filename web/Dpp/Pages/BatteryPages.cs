@@ -354,7 +354,6 @@ public sealed record BatteryPage(
             }
 
             sections.Add(new("accidents", "Accident reports", "accident", Count: AccidentReports.Count));
-            sections.Add(new("modules", "Modules", "modules", Count: Pack.Modules.Count));
             sections.Add(new("versions", "Versions", "versions", Count: Versions.Count));
             if (Registry is { } registry)
             {

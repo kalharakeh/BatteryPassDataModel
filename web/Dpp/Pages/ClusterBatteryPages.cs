@@ -92,7 +92,6 @@ public sealed record ClusterBatteryPage(
                 sections.Add(new("handover", "Hand over", "handover", HandOver.Waiting is null ? "To another customer" : "Waiting for their answer"));
             }
 
-            sections.Add(new("modules", "Modules", "modules", Count: Pack.Modules.Count));
             sections.Add(new("versions", "Versions", "versions", Count: Versions.Count));
             sections.Add(new("history", "History", "history", "While it was yours")); // redesign R6
             return sections;

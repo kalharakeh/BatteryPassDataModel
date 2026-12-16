@@ -50,13 +50,11 @@ public sealed class EarlierPassportPageTests(MongoFixture mongo)
     {
         var chain = Read("web", "Views", "Shared", "_PassportChain.cshtml");
         var page = Read("web", "Views", "Batteries", "Battery.cshtml");
-        var modules = Read("web", "Views", "Batteries", "_ModulesCard.cshtml");
 
         Assert.Contains("@(link.IsNewest ? \"Newest passport's page\" : $\"Passport {link.Number}'s page (read only)\")", chain, StringComparison.Ordinal);
         Assert.Contains("An earlier passport's page shows it as it was when it was replaced, to read only.", chain, StringComparison.Ordinal);
         Assert.Contains("Passport @thisPassport.Number of @Model.Chain.Count, an earlier passport, read only: nothing on it changes. <a href=\"@BatteryPages.BatteryHref(newestPassport.PackId)\">Open the newest passport's page</a>", page, StringComparison.Ordinal);
         Assert.Contains("<div><dt>Cluster @if (!publication.Replaced) {<button type=\"button\" class=\"bp-text-button\" data-open-dialog=\"cluster-dialog\">Change</button>}</dt>", page, StringComparison.Ordinal);
-        Assert.Contains("@if (Model.ForTeam && Model.Replaced)", modules, StringComparison.Ordinal);
-        Assert.Contains("The module list stays as it was on this earlier passport; change it on the newest one.", modules, StringComparison.Ordinal);
+        Assert.False(File.Exists(DppTestFiles.RepoFile("web", "Views", "Batteries", "Battery.cshtml").Replace("Battery.cshtml", "_ModulesCard.cshtml"))); // decision 146
     }
 }

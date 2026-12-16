@@ -48,7 +48,6 @@ public static class BatterySections
     public static string Of(string card) => card switch
     {
         "publication" or "remove" or "cluster" or "mark" => Overview,
-        "module-list" => "modules",
         _ => card,
     };
 

@@ -478,9 +478,6 @@
             <div data-section="accidents" hidden="@Hidden("accidents")">
                 @await Html.PartialAsync("~/Views/Batteries/_AccidentsCard.cshtml", Model.Cards)
             </div>
-            <div data-section="modules" hidden="@Hidden("modules")">
-                @await Html.PartialAsync("~/Views/Batteries/_ModulesCard.cshtml", Model.Cards)
-            </div>
             <div data-section="versions" hidden="@Hidden("versions")">
                 @await Html.PartialAsync("_PassportChain", new ChainView(Model.Chain, ChainReader.Team))
                 @await Html.PartialAsync("~/Views/Batteries/_VersionsCard.cshtml", Model.Cards)

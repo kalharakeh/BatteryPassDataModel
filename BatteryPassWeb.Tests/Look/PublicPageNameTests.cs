@@ -10,7 +10,7 @@ public sealed class PublicPageNameTests
 {
     private static readonly string[] Views =
     [
-        "Batteries/Battery.cshtml", "Batteries/_ModulesCard.cshtml", "ClusterAdmin/Battery.cshtml", "Help/Guide.cshtml",
+        "Batteries/Battery.cshtml", "ClusterAdmin/Battery.cshtml", "Help/Guide.cshtml",
         "Passport/_PassportHero.cshtml", "ProductData/Family.cshtml", "Shared/_RowActions.cshtml",
     ];
 

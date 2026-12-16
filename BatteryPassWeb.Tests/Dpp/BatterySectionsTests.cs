@@ -13,14 +13,14 @@ public sealed class BatterySectionsTests(MongoFixture mongo)
     private static readonly IReadOnlyList<BatterySection> Menu =
     [
         new("overview", "Overview", "overview"), new("values", "Passport values", "values"), new("status", "Status", "swap"),
-        new("live", "Live values", "live"), new("modules", "Modules", "modules"),
+        new("live", "Live values", "live"),
     ];
 
     [Theory]
     [InlineData("live", null, false, "live")] // asked for
     [InlineData("nonsense", null, false, "overview")] // unknown: the overview
     [InlineData(null, "status", false, "status")] // a status change or a note was just sent
-    [InlineData(null, "module-list", false, "modules")] // "Type or correct the list"
+    [InlineData(null, "module-list", false, "overview")] // no Modules section any more (decision 146)
     [InlineData(null, "publication", false, "overview")] // publishing, the cluster and removing live in the overview
     [InlineData(null, "cluster", false, "overview")]
     [InlineData(null, "passport-status", false, "overview")] // not on this menu
@@ -42,11 +42,11 @@ public sealed class BatterySectionsTests(MongoFixture mongo)
         var published = (await BatteryTesting.Pages(rig).BatteryAsync(rig.PackId))!.Sections;
         var unpublished = (await BatteryTesting.Pages(draft).BatteryAsync(draft.PackId))!.Sections;
 
-        Assert.Equal(["overview", "status", "live", "accidents", "modules", "versions", "registry"], published.Select(section => section.Id)); // no Passport status section (R5); the EU registry last (R02); once published the values sit in the overview (U13)
+        Assert.Equal(["overview", "status", "live", "accidents", "versions", "registry"], published.Select(section => section.Id)); // no Passport status section (R5); the EU registry last (R02); once published the values sit in the overview (U13)
         Assert.Equal("Nothing needs you", published[0].Hint);
         Assert.Equal("Original", published.Single(section => section.Id == "status").Hint);
         Assert.Equal(1, published.Single(section => section.Id == "versions").Count);
-        Assert.Equal(["overview", "values", "status", "live", "accidents", "modules", "versions"], unpublished.Select(section => section.Id));
+        Assert.Equal(["overview", "values", "status", "live", "accidents", "versions"], unpublished.Select(section => section.Id));
         Assert.Contains(unpublished[0].Hint, new[] { "Ready to publish", "Not ready to publish" }); // one count, in the overview (W06)
     }
 
@@ -69,6 +69,6 @@ public sealed class BatterySectionsTests(MongoFixture mongo)
 
         var page = (await ClusterBatteryPagesTests.Pages(rig).BatteryAsync(ChangeSender.ClusterAdmin("north-admin@example.com", BatteryTesting.North), rig.PackId))!;
 
-        Assert.Equal(["overview", "status", "live", "accidents", "handover", "modules", "versions", "history"], page.Sections.Select(section => section.Id));
+        Assert.Equal(["overview", "status", "live", "accidents", "handover", "versions", "history"], page.Sections.Select(section => section.Id));
     }
 }

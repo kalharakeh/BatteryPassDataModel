@@ -102,7 +102,7 @@ public sealed class ProductDataLoadAgainTests(MongoFixture mongo)
         Assert.Equal("470", model.Values["batteryMass"].Value!["gramKilogramValue"]!.ToJsonString());
         Assert.Equal("B", model.Values["extinguishingAgent"].Value!["agentFireClass"]!.GetValue<string>());
         Assert.True(model.MadeForCyclingUse);
-        Assert.NotNull(model.ModuleDescription);
+        Assert.Null(model.ModuleDescription); // the workbook's module row is read past (decision 146)
         Assert.True(model.Values.ContainsKey("separateCollectionSymbol") && model.Values.ContainsKey("safetyMeasures"));
     }
 
