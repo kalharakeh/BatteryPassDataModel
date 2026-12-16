@@ -118,13 +118,11 @@ public sealed class SessionRevalidationTests(MongoFixture mongo)
                 await AccountRig.Form(rig.ClusterAdmin(AccountRig.NorthAdmin), ("change", "password"), ("email", AccountRig.NorthUser), ("password", AccountRig.Typed), ("passwordConfirmation", AccountRig.Typed)).SaveUser(CancellationToken.None);
                 break;
             default:
-                await rig.Auth.CreatePasswordResetAsync(AccountRig.NorthUser, "127.0.0.1", "http://localhost");
-                await rig.Auth.MailsHandledAsync();
-                Assert.True(await rig.Auth.ConsumeTemporaryPasswordAsync(AccountRig.NorthUser, rig.Mail.LastTemporaryPassword, AccountRig.Typed));
+                Assert.True(await rig.Auth.ConsumeTemporaryPasswordAsync(AccountRig.NorthUser, await rig.TemporaryPasswordAsync(AccountRig.NorthUser), AccountRig.Typed));
                 break;
         }
 
-        Assert.True(await rig.SignsInAsync(AccountRig.NorthUser, AccountRig.Typed));
+        Assert.True(await rig.GetsInAsync(AccountRig.NorthUser, AccountRig.Typed));
         Assert.Null(await NextRequestAsync(rig, session));
     }
 

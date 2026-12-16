@@ -45,7 +45,7 @@ public sealed class DppServiceWiringTests
         Assert.NotNull(provider.GetRequiredService<DppReaders>());
         Assert.NotNull(provider.GetRequiredService<ReaderPages>());
         Assert.NotNull(provider.GetRequiredService<PassportApi>());
-        Assert.NotNull(provider.GetRequiredService<HandOverMailer>()); // finding U19: e-mail and logging come from Program.cs
+        Assert.Null(typeof(PassportApi).Assembly.GetType("BatteryPassWeb.Dpp.Editing.HandOverMailer")); // decision 144: no hand-over e-mail
     }
 
     [Fact]

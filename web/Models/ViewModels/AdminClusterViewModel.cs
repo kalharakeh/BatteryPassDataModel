@@ -56,7 +56,7 @@ public sealed class UserViewModel
     /// <summary>The account's invitation in words ("Invitation expired"), or null once the person chose a password (G5a).</summary>
     public string? Invitation { get; init; }
 
-    /// <summary>Whether "Send a new invitation" applies: the person hasn't chosen a password yet.</summary>
+    /// <summary>Whether "Make a new one-time password" applies: the person hasn't chosen a password yet.</summary>
     public bool InvitationOpen { get; init; }
 }
 

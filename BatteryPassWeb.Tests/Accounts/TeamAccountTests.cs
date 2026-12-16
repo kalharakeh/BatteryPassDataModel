@@ -38,7 +38,7 @@ public sealed class TeamAccountTests(MongoFixture mongo)
 
         Assert.Equal([AccessControlService.RoleNormalUser], await rig.RolesOfAsync(AccountRig.Team2));
         Assert.Equal("Former Team", await rig.NameOfAsync(AccountRig.Team2));
-        Assert.True(await rig.SignsInAsync(AccountRig.NorthUser, AccountRig.Typed));
+        Assert.True(await rig.GetsInAsync(AccountRig.NorthUser, AccountRig.Typed));
     }
 
     [Fact]

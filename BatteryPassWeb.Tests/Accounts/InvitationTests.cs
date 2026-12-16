@@ -10,9 +10,10 @@ using MongoDB.Driver;
 namespace BatteryPassWeb.Tests.Accounts;
 
 /// <summary>
-/// G5a, finding U15 and decisions 51 and 77: "Add user" no longer asks for a password. The app makes the account, e-mails
-/// a one-time password through the reset flow, and the person chooses their own password at the first sign-in. The
-/// invitation lasts 7 days; "Send a new invitation" replaces it, before or after it expires. The lists show who is invited.
+/// G5a, finding U15 and decisions 51, 77 and 144: "Add user" doesn't ask for a password. The app makes the account and a
+/// one-time password that the admin's page shows once (the app sends no e-mail); the admin gives it to the person, who
+/// chooses their own password at the first sign-in. The invitation lasts 7 days; "Make a new one-time password" replaces
+/// it, before or after it expires. The lists show who is invited.
 /// </summary>
 [Collection(MongoCollection.Name)]
 public sealed class InvitationTests(MongoFixture mongo)
@@ -55,23 +56,71 @@ public sealed class InvitationTests(MongoFixture mongo)
         return Assert.IsType<AdminClusterViewModel>(page.Model).Users.Single(user => user.Email == email);
     }
 
+    /// <summary>Every document of every collection, as text: a password must be in none of them (only its hash).</summary>
+    internal static async Task<string> EverythingStoredAsync(AccountRig rig)
+    {
+        var all = new System.Text.StringBuilder();
+        foreach (var name in await (await rig.Database.ListCollectionNamesAsync()).ToListAsync())
+        {
+            foreach (var document in await rig.Database.GetCollection<BsonDocument>(name).Find(FilterDefinition<BsonDocument>.Empty).ToListAsync())
+            {
+                all.AppendLine(document.ToJson());
+            }
+        }
+
+        return all.ToString();
+    }
+
     [Fact]
-    public async Task TheTeamsAddUser_ShouldMakeTheAccount_AndEmailAnInvitation()
+    public async Task TheTeamsAddUser_ShouldMakeTheAccount_AndShowAOneTimePasswordOnce()
     {
         using var rig = await StartAsync(mongo);
 
         var page = await TeamAddsAsync(rig);
 
         Assert.NotNull(await rig.Clusters.GetUserByEmailAsync(NewPerson));
-        var mail = Assert.Single(rig.Mail.Mails);
-        Assert.Equal(OneTimePasswordMail.Invite, mail.Kind);
-        Assert.Equal(NewPerson, mail.Email);
-        Assert.Equal("New Person", mail.Name);
-        Assert.Equal("https://www.example.test/login", mail.SignInUrl);
-        Assert.InRange(mail.ValidUntil, DateTimeOffset.UtcNow.AddDays(7).AddMinutes(-5), DateTimeOffset.UtcNow.AddDays(7).AddMinutes(5));
+        var shown = AccountRig.Shown(page);
+        Assert.False(string.IsNullOrEmpty(shown));
+        var line = Assert.IsType<string>(page.TempData[PasswordShownOnce.LineKey]);
+        Assert.StartsWith("Give this one-time password to New Person. It works until ", line, StringComparison.Ordinal);
+        Assert.EndsWith(" (UTC); at the first log-in they choose their own.", line, StringComparison.Ordinal);
+        Assert.DoesNotContain(shown!, line, StringComparison.Ordinal);
         Assert.Equal(Invitations.Added, page.TempData["StatusMessage"]);
         Assert.Null(page.TempData["ErrorMessage"]);
         Assert.Equal(1, await EventsAsync(rig, Invitations.InvitedEvent));
+        Assert.Equal(LoginAuthenticationStatus.RequiresTemporaryPasswordChange, await SignInAsync(rig, NewPerson, shown!));
+    }
+
+    [Fact]
+    public async Task TheOneTimePassword_ShouldBeStoredNowhere_AndBeInNoAuditLine()
+    {
+        using var rig = await StartAsync(mongo);
+
+        var team = AccountRig.Shown(await TeamAddsAsync(rig))!;
+        var north = AccountRig.Shown(await NorthAddsAsync(rig, "second.person@example.test"))!;
+        var again = AccountRig.Form(rig.TeamMember(), ("email", NewPerson));
+        await again.SendInvitation(CancellationToken.None);
+
+        var stored = await EverythingStoredAsync(rig);
+        foreach (var password in new[] { team, north, AccountRig.Shown(again)! })
+        {
+            Assert.DoesNotContain(password, stored, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task TheShownOncePart_ShouldReadThePasswordOnce_AndNeverBeCached()
+    {
+        var view = await File.ReadAllTextAsync(DppTestFiles.RepoFile("web", "Views", "Shared", "_PasswordShownOnce.cshtml"));
+
+        Assert.Contains("TempData[BatteryPassWeb.Services.PasswordShownOnce.PasswordKey]", view, StringComparison.Ordinal); // a read, not a Peek: gone after this page
+        Assert.DoesNotContain("Peek", view, StringComparison.Ordinal);
+        Assert.Contains("no-store", view, StringComparison.Ordinal);
+        Assert.Contains("data-copy-id-button", view, StringComparison.Ordinal);
+        foreach (var page in new[] { new[] { "Admin", "Clusters.cshtml" }, new[] { "ClusterAdmin", "Users.cshtml" } })
+        {
+            Assert.Contains("_PasswordShownOnce", await File.ReadAllTextAsync(DppTestFiles.RepoFile(["web", "Views", .. page])), StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -79,19 +128,19 @@ public sealed class InvitationTests(MongoFixture mongo)
     {
         using var rig = await StartAsync(mongo);
 
-        await TeamAddsAsync(rig, NewPerson, ("password", AccountRig.Typed), ("passwordConfirmation", AccountRig.Typed));
-        await NorthAddsAsync(rig, "second.person@example.test");
+        var team = await TeamAddsAsync(rig, NewPerson, ("password", AccountRig.Typed), ("passwordConfirmation", AccountRig.Typed));
+        var north = await NorthAddsAsync(rig, "second.person@example.test");
 
-        Assert.False(await rig.SignsInAsync(NewPerson, AccountRig.Typed));
-        Assert.Equal(2, rig.Mail.Mails.Count);
+        Assert.False(await rig.GetsInAsync(NewPerson, AccountRig.Typed));
+        Assert.NotEqual(AccountRig.Typed, AccountRig.Shown(team));
+        Assert.NotNull(AccountRig.Shown(north));
     }
 
     [Fact]
     public async Task TheInvitedPerson_ShouldChooseTheirOwnPassword_AtTheFirstSignIn()
     {
         using var rig = await StartAsync(mongo);
-        await TeamAddsAsync(rig);
-        var oneTime = rig.Mail.LastTemporaryPassword;
+        var oneTime = AccountRig.Shown(await TeamAddsAsync(rig))!;
         Assert.Equal(LoginAuthenticationStatus.RequiresTemporaryPasswordChange, await SignInAsync(rig, NewPerson, oneTime));
 
         var login = rig.LoginPage();
@@ -114,8 +163,7 @@ public sealed class InvitationTests(MongoFixture mongo)
     {
         var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
         using var rig = await StartAsync(mongo, clock);
-        await TeamAddsAsync(rig);
-        var oneTime = rig.Mail.LastTemporaryPassword;
+        var oneTime = AccountRig.Shown(await TeamAddsAsync(rig))!;
 
         clock.Now = clock.Now.AddDays(7).AddMinutes(-1);
         Assert.Equal(LoginAuthenticationStatus.RequiresTemporaryPasswordChange, await SignInAsync(rig, NewPerson, oneTime));
@@ -130,8 +178,7 @@ public sealed class InvitationTests(MongoFixture mongo)
     {
         var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
         using var rig = await StartAsync(mongo, clock);
-        await TeamAddsAsync(rig);
-        var oneTime = rig.Mail.LastTemporaryPassword;
+        var oneTime = AccountRig.Shown(await TeamAddsAsync(rig))!;
         clock.Now = clock.Now.AddDays(8);
 
         await SignInAsync(rig, NewPerson, oneTime);
@@ -164,39 +211,40 @@ public sealed class InvitationTests(MongoFixture mongo)
     }
 
     [Fact]
-    public async Task SendANewInvitation_ShouldReplaceTheOldOneTimePassword_BeforeExpiry()
+    public async Task ANewOneTimePassword_ShouldReplaceTheOldOne_BeforeExpiry()
     {
         using var rig = await StartAsync(mongo);
-        await TeamAddsAsync(rig);
-        var first = rig.Mail.LastTemporaryPassword;
+        var first = AccountRig.Shown(await TeamAddsAsync(rig))!;
 
         var page = AccountRig.Form(rig.TeamMember(), ("email", NewPerson));
         await page.SendInvitation(CancellationToken.None);
-        var second = rig.Mail.LastTemporaryPassword;
+        var second = AccountRig.Shown(page)!;
 
-        Assert.Equal(Invitations.SentAgain, page.TempData["StatusMessage"]);
-        Assert.Equal(2, rig.Mail.Mails.Count(mail => mail.Kind == OneTimePasswordMail.Invite));
+        Assert.Equal(Invitations.MadeAgain, page.TempData["StatusMessage"]);
+        Assert.NotEqual(first, second);
+        Assert.StartsWith("Give this one-time password to New Person.", Assert.IsType<string>(page.TempData[PasswordShownOnce.LineKey]), StringComparison.Ordinal);
         Assert.Equal(LoginAuthenticationStatus.Invalid, await SignInAsync(rig, NewPerson, first));
         Assert.Equal(LoginAuthenticationStatus.RequiresTemporaryPasswordChange, await SignInAsync(rig, NewPerson, second));
         Assert.Equal(1, await EventsAsync(rig, Invitations.ResentEvent));
     }
 
     [Fact]
-    public async Task SendANewInvitation_ShouldWorkAfterExpiry()
+    public async Task ANewOneTimePassword_ShouldWorkAfterExpiry()
     {
         var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
         using var rig = await StartAsync(mongo, clock);
         await NorthAddsAsync(rig);
         clock.Now = clock.Now.AddDays(10);
 
-        await AccountRig.Form(rig.ClusterAdmin(AccountRig.NorthAdmin), ("email", NewPerson)).SendInvitation(CancellationToken.None);
+        var page = AccountRig.Form(rig.ClusterAdmin(AccountRig.NorthAdmin), ("email", NewPerson));
+        await page.SendInvitation(CancellationToken.None);
 
-        Assert.Equal(LoginAuthenticationStatus.RequiresTemporaryPasswordChange, await SignInAsync(rig, NewPerson, rig.Mail.LastTemporaryPassword));
+        Assert.Equal(LoginAuthenticationStatus.RequiresTemporaryPasswordChange, await SignInAsync(rig, NewPerson, AccountRig.Shown(page)!));
         Assert.StartsWith("Invited, not logged in yet", (await TeamRowAsync(rig, NewPerson)).Invitation, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task SendANewInvitation_ShouldSendNothing_ForAnAccountWithAPassword()
+    public async Task ANewOneTimePassword_ShouldNotBeMade_ForAnAccountWithAPassword()
     {
         using var rig = await StartAsync(mongo);
 
@@ -205,44 +253,44 @@ public sealed class InvitationTests(MongoFixture mongo)
         var north = AccountRig.Form(rig.ClusterAdmin(AccountRig.NorthAdmin), ("email", AccountRig.NorthUser));
         await north.SendInvitation(CancellationToken.None);
 
-        Assert.Empty(rig.Mail.Mails);
+        Assert.Null(AccountRig.Shown(team));
+        Assert.Null(AccountRig.Shown(north));
         Assert.Equal(Invitations.NoOpenInvitation, team.TempData["ErrorMessage"]);
         Assert.Equal(Invitations.NoOpenInvitation, north.TempData["ErrorMessage"]);
         Assert.True(await rig.SignsInAsync(AccountRig.NorthUser, AccountRig.Password));
     }
 
     [Fact]
-    public async Task AClusterAdmin_ShouldNotSendANewInvitation_ForAnotherCustomersPerson()
+    public async Task AClusterAdmin_ShouldNotMakeANewOneTimePassword_ForAnotherCustomersPerson()
     {
         using var rig = await StartAsync(mongo);
         await AccountRig.Form(rig.ClusterAdmin(AccountRig.SouthAdmin), ("name", "South New"), ("email", "south.new@example.test"), ("clusterId", "south"), ("role", "member"))
             .SaveUser(CancellationToken.None);
-        rig.Mail.Mails.Clear();
 
         var north = AccountRig.Form(rig.ClusterAdmin(AccountRig.NorthAdmin), ("email", "south.new@example.test"));
         await north.SendInvitation(CancellationToken.None);
 
-        Assert.Empty(rig.Mail.Mails);
+        Assert.Null(AccountRig.Shown(north));
         Assert.Equal(AccessControlService.CantChangeThisAccount, north.TempData["ErrorMessage"]);
     }
 
     [Fact]
-    public async Task AClusterAdmin_ShouldNotSendANewInvitation_ToTheirPersonWhoIsAlsoInAnotherCustomer()
+    public async Task AClusterAdmin_ShouldNotMakeANewOneTimePassword_ForTheirPersonWhoIsAlsoInAnotherCustomer()
     {
         using var rig = await StartAsync(mongo);
-        await NorthAddsAsync(rig); // made in north: north's admin could send a new invitation until...
+        var first = AccountRig.Shown(await NorthAddsAsync(rig))!; // made in north: north's admin could make a new one until...
         await rig.Clusters.UpsertClusterMembershipAsync(NewPerson, "south", AccessControlService.RoleNormalUser); // ...the team adds them to south too (R19)
-        var mails = rig.Mail.Mails.Count;
 
         var north = AccountRig.Form(rig.ClusterAdmin(AccountRig.NorthAdmin), ("email", NewPerson));
         await north.SendInvitation(CancellationToken.None);
 
         Assert.Equal(AccessControlService.CantChangeThisAccount, north.TempData["ErrorMessage"]);
         Assert.Null(north.TempData["StatusMessage"]);
-        Assert.Equal(mails, rig.Mail.Mails.Count);
+        Assert.Null(AccountRig.Shown(north));
+        Assert.Equal(LoginAuthenticationStatus.RequiresTemporaryPasswordChange, await SignInAsync(rig, NewPerson, first)); // nothing changed
         var team = AccountRig.Form(rig.TeamMember(), ("email", NewPerson));
         await team.SendInvitation(CancellationToken.None);
-        Assert.Equal(Invitations.SentAgain, team.TempData["StatusMessage"]); // the team still can
+        Assert.Equal(Invitations.MadeAgain, team.TempData["StatusMessage"]); // the team still can
     }
 
     [Fact]
@@ -267,13 +315,13 @@ public sealed class InvitationTests(MongoFixture mongo)
 
         var added = await NorthAddsAsync(rig);
         Assert.Equal(Invitations.Added, added.TempData["StatusMessage"]);
-        Assert.Equal(OneTimePasswordMail.Invite, Assert.Single(rig.Mail.Mails).Kind);
+        Assert.NotNull(AccountRig.Shown(added));
         Assert.Contains("north", await rig.ClustersOfAsync(NewPerson));
 
         var existing = AccountRig.Form(rig.ClusterAdmin(AccountRig.NorthAdmin), ("email", AccountRig.SouthUser), ("clusterId", "north"), ("role", "member"));
         await existing.SaveUser(CancellationToken.None);
         Assert.Equal(ClusterAdminController.AlreadyHasAnAccount, existing.TempData["StatusMessage"]);
-        Assert.Single(rig.Mail.Mails); // no mail, no new password for an account that exists
+        Assert.Null(AccountRig.Shown(existing)); // no new password for an account that exists
         Assert.True(await rig.SignsInAsync(AccountRig.SouthUser, AccountRig.Password));
     }
 
@@ -285,66 +333,38 @@ public sealed class InvitationTests(MongoFixture mongo)
         var page = await TeamAddsAsync(rig, AccountRig.NorthUser);
 
         Assert.Equal(AdminController.AlreadyHasAnAccount, page.TempData["ErrorMessage"]);
+        Assert.Null(AccountRig.Shown(page));
         Assert.Contains("openUser=", Assert.IsType<RedirectResult>(await AccountRig.Form(rig.TeamMember(), ("email", AccountRig.NorthUser)).SaveUser(CancellationToken.None)).Url, StringComparison.Ordinal);
-        Assert.Empty(rig.Mail.Mails);
         Assert.Equal("North User", await rig.NameOfAsync(AccountRig.NorthUser));
-    }
-
-    [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    public async Task WhenTheMailCantGo_TheAccountIsStillMade_AndTheAdminIsTold(bool configured, bool fails)
-    {
-        using var rig = await StartAsync(mongo);
-        rig.Mail.IsConfigured = configured;
-        rig.Mail.Fails = fails;
-
-        var team = await TeamAddsAsync(rig);
-        var north = await NorthAddsAsync(rig, "second.person@example.test");
-
-        Assert.NotNull(await rig.Clusters.GetUserByEmailAsync(NewPerson));
-        Assert.NotNull(await rig.Clusters.GetUserByEmailAsync("second.person@example.test"));
-        Assert.Equal(Invitations.CouldNotSend, team.TempData["ErrorMessage"]);
-        Assert.Equal(Invitations.CouldNotSend, north.TempData["ErrorMessage"]);
-        Assert.Equal(Invitations.NotSentWords, (await TeamRowAsync(rig, NewPerson)).Invitation);
-
-        // Nothing on screen carries a one-time password: the only things the admin sees are these two messages.
-        foreach (var page in new Controller[] { team, north })
-        {
-            Assert.All(page.TempData.Values.OfType<string>(), text => Assert.DoesNotMatch("[A-Za-z0-9!@$?_-]{16}", text));
-        }
-
-        rig.Mail.IsConfigured = true;
-        rig.Mail.Fails = false;
-        await AccountRig.Form(rig.TeamMember(), ("email", NewPerson)).SendInvitation(CancellationToken.None);
-        Assert.Equal(LoginAuthenticationStatus.RequiresTemporaryPasswordChange, await SignInAsync(rig, NewPerson, rig.Mail.LastTemporaryPassword));
+        Assert.True(await rig.SignsInAsync(AccountRig.NorthUser, AccountRig.Password));
     }
 
     [Fact]
-    public async Task AForgottenPassword_ShouldAlsoEndAnInvitation_WhenItIsUsed()
+    public async Task ATemporaryPassword_ShouldAlsoEndAnInvitation_WhenItIsUsed()
     {
         using var rig = await StartAsync(mongo);
         await TeamAddsAsync(rig);
-        await rig.Auth.CreatePasswordResetAsync(NewPerson, "127.0.0.1", "http://localhost");
-        await rig.Auth.MailsHandledAsync();
-        var reset = rig.Mail.LastTemporaryPassword;
+        var temporary = await rig.TemporaryPasswordAsync(NewPerson);
 
-        Assert.Equal(OneTimePasswordUse.FirstPasswordChosen, await rig.Auth.ConsumeOneTimePasswordAsync(NewPerson, reset, Chosen));
+        Assert.Equal(OneTimePasswordUse.FirstPasswordChosen, await rig.Auth.ConsumeOneTimePasswordAsync(NewPerson, temporary, Chosen));
 
         Assert.True(await rig.SignsInAsync(NewPerson, Chosen));
         Assert.Null((await TeamRowAsync(rig, NewPerson)).Invitation);
     }
 
     [Fact]
-    public async Task APasswordTheTeamSets_ShouldEndTheInvitation()
+    public async Task ATemporaryPasswordTheTeamSets_ShouldReplaceTheInvitationsOneTimePassword()
     {
         using var rig = await StartAsync(mongo);
-        await TeamAddsAsync(rig);
+        var invitation = AccountRig.Shown(await TeamAddsAsync(rig))!;
 
-        await AccountRig.Form(rig.TeamMember(), ("change", "password"), ("email", NewPerson), ("password", AccountRig.Typed), ("passwordConfirmation", AccountRig.Typed))
-            .SaveUser(CancellationToken.None);
+        var page = AccountRig.Form(rig.TeamMember(), ("change", "password"), ("email", NewPerson), ("password", AccountRig.Typed));
+        await page.SaveUser(CancellationToken.None);
 
-        Assert.True(await rig.SignsInAsync(NewPerson, AccountRig.Typed));
+        Assert.Equal(AccountRig.Typed, AccountRig.Shown(page));
+        Assert.Equal(LoginAuthenticationStatus.Invalid, await SignInAsync(rig, NewPerson, invitation));
+        Assert.Equal(LoginAuthenticationStatus.RequiresTemporaryPasswordChange, await SignInAsync(rig, NewPerson, AccountRig.Typed));
+        Assert.Equal(OneTimePasswordUse.FirstPasswordChosen, await rig.Auth.ConsumeOneTimePasswordAsync(NewPerson, AccountRig.Typed, Chosen));
         Assert.Null((await TeamRowAsync(rig, NewPerson)).Invitation);
         Assert.False((await TeamRowAsync(rig, NewPerson)).InvitationOpen);
     }

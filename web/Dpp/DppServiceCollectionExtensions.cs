@@ -54,7 +54,6 @@ public static class DppServiceCollectionExtensions
         services.AddSingleton<PassportMarks>();
         services.AddSingleton<PassportRemoval>(); // a passport removed after recycling or export (finding R08)
         services.AddSingleton<HandOverService>();
-        services.AddTransient<HandOverMailer>(); // finding U19; transient, as the e-mail sender is
         services.AddSingleton<PassportSigner>();
         services.AddSingleton<PublicationChecks>();
         services.AddSingleton<PublicationService>();

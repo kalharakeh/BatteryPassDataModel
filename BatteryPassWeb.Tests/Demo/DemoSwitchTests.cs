@@ -78,7 +78,7 @@ public sealed class DemoSwitchTests(MongoFixture mongo)
         Assert.True(await on.SignsInAsync(AccountRig.NorthUser, AccountRig.Password));
 
         var off = new AuthService(on.Services.GetRequiredService<MongoContext>(), on.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<BatteryPassWeb.Configuration.BatteryPassOptions>>(),
-            on.Services.GetRequiredService<IEmailSender>(), new DemoDataSwitch(false));
+            new DemoDataSwitch(false));
 
         Assert.Equal(LoginAuthenticationStatus.Invalid, (await off.AuthenticateLoginAsync("demo.someone@example.test", AccountRig.Password)).Status);
         Assert.True((await off.CheckSessionAsync(session)).SignOut);

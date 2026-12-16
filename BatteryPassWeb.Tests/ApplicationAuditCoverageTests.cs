@@ -116,7 +116,8 @@ public sealed class ApplicationAuditCoverageTests
         Assert.Contains("\"apiToken.regenerated\"", admin);
         Assert.Contains("\"apiToken.created\"", clusterAdmin);
         Assert.Contains("\"cluster.user.saved\"", clusterAdmin);
-        Assert.Contains("\"security.passwordReset.requested\"", login);
+        Assert.DoesNotContain("\"security.passwordReset.requested\"", login); // decision 144: no "Forgot password" request
+        Assert.Contains("\"security.password.temporarySet\"", admin);
         Assert.Contains("\"account.profile.updated\"", account);
     }
 

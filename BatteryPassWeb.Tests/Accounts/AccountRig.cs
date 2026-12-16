@@ -42,7 +42,6 @@ internal sealed class AccountRig(ServiceProvider services, IMongoDatabase databa
     public ClusterRepository Clusters => Services.GetRequiredService<ClusterRepository>();
     public AuthService Auth => Services.GetRequiredService<AuthService>();
     public AccessControlService Access => Services.GetRequiredService<AccessControlService>();
-    public CapturingEmailSender Mail => Services.GetRequiredService<CapturingEmailSender>();
 
     public static async Task<AccountRig> StartAsync(MongoFixture mongo, Action<BatteryPassOptions>? configure = null, TimeProvider? clock = null)
     {
@@ -68,8 +67,6 @@ internal sealed class AccountRig(ServiceProvider services, IMongoDatabase databa
             .AddSingleton<ApplicationSettingsService>()
             .AddSingleton<ClusterRepository>()
             .AddSingleton<AccessControlService>()
-            .AddSingleton<CapturingEmailSender>()
-            .AddSingleton<IEmailSender>(provider => provider.GetRequiredService<CapturingEmailSender>())
             .AddSingleton<AuthService>()
             .AddSingleton<AuthenticationSessionService>()
             .AddSingleton(SigningTesting.Keys)
@@ -114,6 +111,21 @@ internal sealed class AccountRig(ServiceProvider services, IMongoDatabase databa
             await Clusters.UpsertClusterMembershipAsync(email, cluster, clusterRole ?? AccessControlService.RoleNormalUser);
         }
     }
+
+    /// <summary>A temporary password for the account, made the way "Make one" makes it (decision 144).</summary>
+    public async Task<string> TemporaryPasswordAsync(string email) =>
+        (await Auth.IssueTemporaryPasswordAsync(email, null))!.Password;
+
+    /// <summary>The one-time or temporary password the page shows once after <paramref name="page"/>'s action, if any.</summary>
+    public static string? Shown(Controller page) => page.TempData.Peek(PasswordShownOnce.PasswordKey) as string;
+
+    /// <summary>Whether the password gets the person in at all: signed in, or asked to choose their own (a temporary one).</summary>
+    public async Task<bool> GetsInAsync(string email, string password) =>
+        (await Auth.AuthenticateLoginAsync(email, password)).Status is LoginAuthenticationStatus.Authenticated or LoginAuthenticationStatus.RequiresTemporaryPasswordChange;
+
+    /// <summary>Whether the password is a temporary one: it gets the person in only to choose their own.</summary>
+    public async Task<bool> AsksForANewPasswordAsync(string email, string password) =>
+        (await Auth.AuthenticateLoginAsync(email, password)).Status == LoginAuthenticationStatus.RequiresTemporaryPasswordChange;
 
     public async Task<bool> SignsInAsync(string email, string password) =>
         (await Auth.AuthenticateLoginAsync(email, password)).Status == LoginAuthenticationStatus.Authenticated;
@@ -164,7 +176,7 @@ internal sealed class AccountRig(ServiceProvider services, IMongoDatabase databa
 
     /// <summary>The login pages, signed out.</summary>
     public LoginController LoginPage() =>
-        With(new LoginController(Auth, Services.GetRequiredService<ApplicationAuditService>(), Services.GetRequiredService<AuthenticationSessionService>()),
+        With(new LoginController(Auth, Services.GetRequiredService<ApplicationAuditService>(), Services.GetRequiredService<AuthenticationSessionService>(), Services.GetRequiredService<IOptions<BatteryPassOptions>>()),
             new ClaimsPrincipal(new ClaimsIdentity()));
 
     public static T With<T>(T controller, ClaimsPrincipal user) where T : Controller
@@ -195,42 +207,6 @@ internal sealed class AccountRig(ServiceProvider services, IMongoDatabase databa
 
         public void SaveTempData(HttpContext context, IDictionary<string, object> values)
         {
-        }
-    }
-
-    /// <summary>Keeps the last temporary password "sent", so a test can use it.</summary>
-    internal sealed class CapturingEmailSender : IEmailSender
-    {
-        public bool IsConfigured { get; set; } = true;
-
-        /// <summary>Makes every send throw, as a flow that answers with an error does.</summary>
-        public bool Fails { get; set; }
-
-        public string LastTemporaryPassword { get; private set; } = string.Empty;
-
-        /// <summary>Every mail "sent", oldest first (G5).</summary>
-        public List<OneTimePasswordMail> Mails { get; } = [];
-
-        public Task SendTemporaryPasswordAsync(string recipientEmail, string temporaryPassword, CancellationToken cancellationToken = default) =>
-            SendOneTimePasswordAsync(new OneTimePasswordMail(OneTimePasswordMail.Reset, recipientEmail, recipientEmail, temporaryPassword, DateTimeOffset.UtcNow, string.Empty), cancellationToken);
-
-        /// <summary>Runs as the flow gets each mail, before it counts as sent: holds it, or changes the database meanwhile.</summary>
-        public Func<OneTimePasswordMail, Task>? WhileSending { get; set; }
-
-        public async Task SendOneTimePasswordAsync(OneTimePasswordMail mail, CancellationToken cancellationToken = default)
-        {
-            if (WhileSending is { } meanwhile)
-            {
-                await meanwhile(mail);
-            }
-
-            if (Fails)
-            {
-                throw new InvalidOperationException("The flow answered 500.");
-            }
-
-            LastTemporaryPassword = mail.TemporaryPassword;
-            Mails.Add(mail);
         }
     }
 

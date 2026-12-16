@@ -78,7 +78,7 @@ public sealed class EmailCapitalsTests(MongoFixture mongo)
         });
 
         Assert.True(await rig.SignsInAsync(Stored, AccountRig.Password));
-        Assert.True(await rig.SignsInAsync("mixed.case@example.test", AccountRig.Typed));
+        Assert.True(await rig.GetsInAsync("mixed.case@example.test", AccountRig.Typed));
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public sealed class EmailCapitalsTests(MongoFixture mongo)
 
         Assert.Equal(1, await AccountsAsync(rig));
         Assert.Equal("Renamed", await rig.NameOfAsync(Stored));
-        Assert.True(await rig.SignsInAsync(Stored, AccountRig.Typed));
+        Assert.True(await rig.GetsInAsync(Stored, AccountRig.Typed));
         var membership = Assert.Single(await rig.Clusters.GetClusterMembershipsForUserAsync(Typed));
         Assert.Equal(AccessControlService.RoleNormalUser, BsonHelpers.GetString(membership, "role"));
 
@@ -140,19 +140,19 @@ public sealed class EmailCapitalsTests(MongoFixture mongo)
 
         Assert.Equal(1, await AccountsAsync(rig));
         Assert.True(await rig.SignsInAsync(Stored, AccountRig.Password));
-        Assert.False(await rig.SignsInAsync(Stored, AccountRig.Typed));
+        Assert.False(await rig.GetsInAsync(Stored, AccountRig.Typed));
     }
 
     [Fact]
-    public async Task AForgottenPassword_ShouldFindAnAccountStoredWithCapitals()
+    public async Task ATemporaryPassword_ShouldFindAnAccountStoredWithCapitals()
     {
         using var rig = await AccountRig.StartAsync(mongo);
         await StoreWithCapitalsAsync(rig);
 
-        await rig.Auth.CreatePasswordResetAsync(Typed, "127.0.0.1", "http://localhost");
+        Assert.NotNull(await rig.Auth.IssueTemporaryPasswordAsync(Typed, null));
 
         var request = await rig.Database.GetCollection<BsonDocument>("passwordResetRequests").Find(FilterDefinition<BsonDocument>.Empty).SingleAsync();
-        Assert.NotEqual("account-not-found", BsonHelpers.GetString(request, "status"));
+        Assert.Equal(AuthService.WorkingStatus, BsonHelpers.GetString(request, "status"));
     }
 
     [Fact]

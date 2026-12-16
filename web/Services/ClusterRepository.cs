@@ -459,6 +459,7 @@ public sealed class ClusterRepository
     /// A cluster admin's name or password change, written only while the rule of finding R19 still holds for the stored
     /// account: it carries the mark of one of <paramref name="administeredClusterIds"/> and has no role across the app.
     /// The update's own filter says so, so a save in flight when the team gives the account a role changes nothing.
+    /// <paramref name="removePassword"/> removes the account's own password before a temporary one is set (decision 144).
     /// Returns whether it was written.
     /// </summary>
     public async Task<bool> ChangeIfAClusterAdminMayAsync(
@@ -466,10 +467,11 @@ public sealed class ClusterRepository
         IReadOnlySet<string> administeredClusterIds,
         string? name,
         string? passwordHash,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool removePassword = false)
     {
         if (_mongoContext.Database == null || string.IsNullOrWhiteSpace(email) || administeredClusterIds.Count == 0
-            || (string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(passwordHash)))
+            || (string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(passwordHash) && !removePassword))
         {
             return false;
         }
@@ -494,10 +496,14 @@ public sealed class ClusterRepository
             updates.Add(Builders<BsonDocument>.Update.Set("passwordHash", passwordHash));
             updates.Add(Invitations.Close()); // a password set for the account ends its open invitation (G5a)
         }
+        else if (removePassword)
+        {
+            updates.Add(Builders<BsonDocument>.Update.Set("passwordHash", string.Empty));
+        }
 
         var result = await _mongoContext.Database.GetCollection<BsonDocument>("users").UpdateOneAsync(
             filter, Builders<BsonDocument>.Update.Combine(updates), cancellationToken: cancellationToken);
-        if (result.MatchedCount > 0 && !string.IsNullOrWhiteSpace(passwordHash))
+        if (result.MatchedCount > 0 && (!string.IsNullOrWhiteSpace(passwordHash) || removePassword))
         {
             await PasswordSetAsync(email, cancellationToken);
         }
@@ -543,6 +549,34 @@ public sealed class ClusterRepository
         await FindUserAsync(_mongoContext.Database!, email, cancellationToken) is { } user
             ? Builders<BsonDocument>.Filter.Eq("_id", user["_id"])
             : Builders<BsonDocument>.Filter.Eq("email", NormalizeEmail(email));
+
+    /// <summary>
+    /// Removes the account's own password before an admin sets a temporary one (decision 144): the old password stops
+    /// working, every session signed in with it ends, older one-time passwords close and the account's locks clear. An open
+    /// invitation stays open. Returns whether the account exists.
+    /// </summary>
+    public async Task<bool> RemovePasswordAsync(string email, CancellationToken cancellationToken = default)
+    {
+        // Kassem Al-Harakeh: the only reset is the one an admin makes.
+        if (_mongoContext.Database == null || string.IsNullOrWhiteSpace(email))
+        {
+            return false;
+        }
+
+        var result = await _mongoContext.Database.GetCollection<BsonDocument>("users").UpdateOneAsync(
+            await UserFilterAsync(email, cancellationToken),
+            Builders<BsonDocument>.Update
+                .Set("passwordHash", string.Empty)
+                .Set("updatedAt", DateTime.UtcNow.ToString("O")),
+            cancellationToken: cancellationToken);
+        if (result.MatchedCount == 0)
+        {
+            return false;
+        }
+
+        await PasswordSetAsync(email, cancellationToken);
+        return true;
+    }
 
     public async Task SetPasswordHashAsync(string email, string passwordHash, CancellationToken cancellationToken = default)
     {

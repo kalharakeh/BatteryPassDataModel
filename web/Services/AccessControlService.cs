@@ -30,7 +30,7 @@ public sealed class AccessControlService
     /// <summary>The one answer a cluster admin gets for any account they can't change (finding R19): it says nothing about the account.</summary>
     public const string CantChangeThisAccount = "You can't change this person's account here. Ask the Scania team.";
     public const string AddressKeptForTheTeam = "Only the team can use this address.";
-    public const string NewPasswordForAppWideRole = "Set a new password when you give this account access across the app: someone else may know its old one.";
+    public const string NewPasswordForAppWideRole = "Access across the app comes with a new temporary password: someone else may know the old one, so it no longer works.";
     public const string NotYourOwnAccount = "You can't change your own account here. Use \"Your account\" in the menu under your name.";
 
     private readonly ClusterRepository _clusterRepository;

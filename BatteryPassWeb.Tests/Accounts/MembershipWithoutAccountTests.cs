@@ -33,13 +33,14 @@ public sealed class MembershipWithoutAccountTests(MongoFixture mongo)
         using var rig = await AccountRig.StartAsync(mongo);
         await rig.Clusters.UpsertClusterMembershipAsync("ghost@example.test", "north", AccessControlService.RoleNormalUser);
 
-        await AccountRig.Form(rig.ClusterAdmin(AccountRig.NorthAdmin),
-            ("email", "ghost@example.test"), ("password", AccountRig.Typed), ("passwordConfirmation", AccountRig.Typed), ("clusterId", "north")).SaveUser(CancellationToken.None);
+        var page = AccountRig.Form(rig.ClusterAdmin(AccountRig.NorthAdmin),
+            ("email", "ghost@example.test"), ("password", AccountRig.Typed), ("passwordConfirmation", AccountRig.Typed), ("clusterId", "north"));
+        await page.SaveUser(CancellationToken.None);
 
-        // G5a: the account is made and invited; a typed password is no longer taken.
+        // G5a: the account is made and invited (its one-time password shown once); a typed password is no longer taken.
         Assert.NotNull(await rig.Clusters.GetUserByEmailAsync("ghost@example.test"));
-        Assert.Equal("ghost@example.test", Assert.Single(rig.Mail.Mails).Email);
-        Assert.False(await rig.SignsInAsync("ghost@example.test", AccountRig.Typed));
+        Assert.NotNull(AccountRig.Shown(page));
+        Assert.False(await rig.GetsInAsync("ghost@example.test", AccountRig.Typed));
     }
 
     [Fact]

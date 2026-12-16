@@ -388,7 +388,6 @@ public class ClusterAdminController : Controller
         }
 
         var password = Text(Request.Form, "password");
-        var passwordConfirmation = Text(Request.Form, "passwordConfirmation");
         if (change is "name" or "password")
         {
             if (!rights.Exists || !rights.MayChangeNameAndPassword)
@@ -413,26 +412,49 @@ public class ClusterAdminController : Controller
                 return Redirect(back);
             }
 
-            if (string.IsNullOrWhiteSpace(password) || !password.Equals(passwordConfirmation, StringComparison.Ordinal))
+            // "Set a temporary password" (decision 144): the only reset; the app sends no e-mail.
+            if (string.Equals(email, AccessControlService.CurrentEmail(User).Trim(), StringComparison.OrdinalIgnoreCase))
             {
-                TempData["ErrorMessage"] = string.IsNullOrWhiteSpace(password) ? "Type the new password." : "Passwords do not match.";
+                TempData["ErrorMessage"] = AdminController.OwnPasswordOnAccountPage;
                 return Redirect(back);
             }
 
-            if (AuthService.NewPasswordProblem(password) is { } shortPassword)
+            var make = Request.Form["make"].Count > 0;
+            if (!make && string.IsNullOrWhiteSpace(password))
+            {
+                TempData["ErrorMessage"] = AdminController.TemporaryPasswordNeeded;
+                return Redirect(back);
+            }
+
+            if (!make && AuthService.NewPasswordProblem(password.Trim()) is { } shortPassword)
             {
                 TempData["ErrorMessage"] = shortPassword;
                 return Redirect(back);
             }
 
-            if (!await _clusterRepository.ChangeIfAClusterAdminMayAsync(email, administered, null, BCryptNet.HashPassword(password), cancellationToken))
+            // The account's own password goes first, in the write that carries R19's rule; then the temporary one is given.
+            if (_auth is null
+                || !await _clusterRepository.ChangeIfAClusterAdminMayAsync(email, administered, null, null, cancellationToken, removePassword: true)
+                || await _auth.IssueTemporaryPasswordAsync(email, make ? null : password, cancellationToken) is not { } temporary)
             {
                 TempData["ErrorMessage"] = AccessControlService.CantChangeThisAccount;
                 return Redirect(back);
             }
 
-            await AuditUserSavedAsync("Cluster user's password changed.", email, null, null, null, true, cancellationToken);
-            TempData["StatusMessage"] = "Password saved.";
+            await AppendClusterAdminAuditAsync(
+                AdminController.TemporaryPasswordEvent,
+                "Temporary password set.",
+                new BsonDocument
+                {
+                    ["email"] = email,
+                    ["setBy"] = AccessControlService.CurrentEmail(User),
+                    ["validUntil"] = temporary.ValidUntil.ToString("O")
+                },
+                "user",
+                email,
+                cancellationToken);
+            TempData["StatusMessage"] = AdminController.TemporaryPasswordSet;
+            PasswordShownOnce.Put(TempData, temporary, Invitations.GiveTemporaryLine(temporary));
             return Redirect(back);
         }
 
@@ -484,19 +506,19 @@ public class ClusterAdminController : Controller
         }
 
         await AuditUserSavedAsync("Cluster user created.", email, displayName, clusterId, role, false, cancellationToken);
-        var invitation = await InviteAsync(email, Invitations.InvitedEvent, "Invitation sent.", cancellationToken);
-        TempData["StatusMessage"] = invitation.Sent ? Invitations.Added : "User added.";
-        if (!invitation.Sent)
+        var invitation = await InviteAsync(email, Invitations.InvitedEvent, "One-time password made.", cancellationToken);
+        TempData["StatusMessage"] = Invitations.Added;
+        if (invitation.Password is { } given)
         {
-            TempData["ErrorMessage"] = Invitations.CouldNotSend;
+            PasswordShownOnce.Put(TempData, given, Invitations.GiveLine(given));
         }
 
         return Redirect(back);
     }
 
     /// <summary>
-    /// "Send a new invitation" on a user's row (G5a): only for a person who hasn't chosen a password yet, and only where this
-    /// admin may change the account's name and password (finding R19).
+    /// "Make a new one-time password" on a user's row (G5a, decision 144): shown once; only for a person who hasn't chosen a
+    /// password yet, and only where this admin may change the account's name and password (finding R19).
     /// </summary>
     [HttpPost("users/send-invitation")]
     [ValidateAntiForgeryToken]
@@ -528,14 +550,15 @@ public class ClusterAdminController : Controller
             return Redirect(back);
         }
 
-        var invitation = await InviteAsync(email, Invitations.ResentEvent, "Invitation sent again.", cancellationToken);
-        if (invitation.Sent)
+        var invitation = await InviteAsync(email, Invitations.ResentEvent, "New one-time password made.", cancellationToken);
+        if (invitation.Password is { } given)
         {
-            TempData["StatusMessage"] = Invitations.SentAgain;
+            TempData["StatusMessage"] = Invitations.MadeAgain;
+            PasswordShownOnce.Put(TempData, given, Invitations.GiveLine(given));
         }
         else
         {
-            TempData["ErrorMessage"] = invitation.Invited ? Invitations.CouldNotSend : Invitations.NoOpenInvitation;
+            TempData["ErrorMessage"] = Invitations.NoOpenInvitation;
         }
 
         return Redirect(back);
@@ -549,11 +572,10 @@ public class ClusterAdminController : Controller
         {
             await AppendClusterAdminAuditAsync(
                 eventType,
-                invitation.Sent ? message : $"{message} The e-mail could not be sent.",
+                message,
                 new BsonDocument
                 {
                     ["email"] = email,
-                    ["mailed"] = invitation.Sent,
                     ["validUntil"] = invitation.ValidUntil.ToString("O")
                 },
                 "user",

@@ -73,7 +73,7 @@ public sealed class AuthServiceDemoFallbackTests
     private static AuthService CreateService(BatteryPassOptions options)
     {
         var configuredOptions = Options.Create(options);
-        return new AuthService(new MongoContext(configuredOptions), configuredOptions, new TestEmailSender());
+        return new AuthService(new MongoContext(configuredOptions), configuredOptions);
     }
 
     private static string RepoFile(params string[] parts)
@@ -91,16 +91,5 @@ public sealed class AuthServiceDemoFallbackTests
         }
 
         throw new FileNotFoundException($"Could not find repository file: {Path.Combine(parts)}");
-    }
-
-    private sealed class TestEmailSender : IEmailSender
-    {
-        public bool IsConfigured => false;
-
-        public Task SendTemporaryPasswordAsync(
-            string recipientEmail,
-            string temporaryPassword,
-            CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
     }
 }

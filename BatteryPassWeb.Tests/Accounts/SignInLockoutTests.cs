@@ -141,10 +141,9 @@ public sealed class SignInLockoutTests(MongoFixture mongo)
     {
         using var rig = await AccountRig.StartAsync(mongo);
         await WrongPasswordsAsync(rig, AccountRig.NorthUser, 10);
-        await rig.Auth.CreatePasswordResetAsync(AccountRig.NorthUser, "127.0.0.1", "https://example.test");
-        await rig.Auth.MailsHandledAsync();
+        var temporary = await rig.TemporaryPasswordAsync(AccountRig.NorthUser);
 
-        var changed = await rig.Auth.ConsumeTemporaryPasswordAsync(AccountRig.NorthUser, rig.Mail.LastTemporaryPassword, "a-brand-new-password-1");
+        var changed = await rig.Auth.ConsumeTemporaryPasswordAsync(AccountRig.NorthUser, temporary, "a-brand-new-password-1");
 
         Assert.True(changed);
         Assert.True(await rig.SignsInAsync(AccountRig.NorthUser, "a-brand-new-password-1"));
@@ -159,13 +158,13 @@ public sealed class SignInLockoutTests(MongoFixture mongo)
         await AccountRig.Form(rig.ClusterAdmin(AccountRig.NorthAdmin),
             ("email", AccountRig.NorthUser), ("change", "password"), ("password", AccountRig.Typed), ("passwordConfirmation", AccountRig.Typed)).SaveUser(CancellationToken.None);
 
-        Assert.True(await rig.SignsInAsync(AccountRig.NorthUser, AccountRig.Typed));
+        Assert.True(await rig.GetsInAsync(AccountRig.NorthUser, AccountRig.Typed));
 
         await WrongPasswordsAsync(rig, AccountRig.SouthUser, 10);
         await AccountRig.Form(rig.TeamMember(),
             ("email", AccountRig.SouthUser), ("change", "password"), ("password", AccountRig.Typed), ("passwordConfirmation", AccountRig.Typed)).SaveUser(CancellationToken.None);
 
-        Assert.True(await rig.SignsInAsync(AccountRig.SouthUser, AccountRig.Typed));
+        Assert.True(await rig.GetsInAsync(AccountRig.SouthUser, AccountRig.Typed));
     }
 
     [Fact]

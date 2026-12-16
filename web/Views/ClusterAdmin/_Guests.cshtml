@@ -24,7 +24,7 @@
         @Html.AntiForgeryToken()
         <div>
             <h2 id="add-guest-title">Give guest access</h2>
-            <p class="bp-help-text mb-0">We e-mail a new person an invitation with a one-time password; it works for 7 days. If the person already has an account, no e-mail is sent and their name and password stay as they are. Access ends at midnight after the last day.</p>
+            <p class="bp-help-text mb-0">For a new person the app makes a one-time password and shows it to you once: give it to them yourself (the app sends no e-mail). It works for 7 days. If the person already has an account, their name and password stay as they are. Access ends at midnight after the last day.</p>
         </div>
         <div class="bp-field-pairs">
             <label>
@@ -101,11 +101,11 @@
                     {
                     <section class="bp-subcard">
                         <h3>Invitation</h3>
-                        <p class="text-secondary mb-0">A new invitation replaces the one-time password of the earlier e-mail.</p>
+                        <p class="text-secondary mb-0">A new one-time password, shown once, replaces the earlier one.</p>
                         <form method="post" action="/cluster-admin/guests/send-invitation">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="id" value="@row.Id" />
-                            <div><button type="submit" class="bp-secondary-button bp-button-compact">Send a new invitation</button></div>
+                            <div><button type="submit" class="bp-secondary-button bp-button-compact">Make a new one-time password</button></div>
                         </form>
                     </section>
                     }

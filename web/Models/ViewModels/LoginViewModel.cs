@@ -9,4 +9,7 @@ public sealed class LoginViewModel
     public string Password { get; set; } = string.Empty;
     public string ReturnUrl { get; set; } = string.Empty;
     public string ErrorMessage { get; set; } = string.Empty;
+
+    /// <summary>Where "Forgot password?" addresses its ready e-mail (decision 144); empty: ask an administrator.</summary>
+    public string PasswordHelpEmail { get; set; } = string.Empty;
 }

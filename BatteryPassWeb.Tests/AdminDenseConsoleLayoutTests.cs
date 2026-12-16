@@ -60,16 +60,14 @@ public sealed class AdminDenseConsoleLayoutTests
         var adminController = File.ReadAllText(RepoFile("web", "Controllers", "AdminController.cs"));
         var accountController = File.ReadAllText(RepoFile("web", "Controllers", "AccountController.cs"));
 
-        Assert.Contains("name=\"passwordConfirmation\"", clusters);
-        Assert.Contains("Type it again", clusters);
+        // Decision 144: the team sets a temporary password, shown once, so there is nothing to type twice on its page.
+        Assert.DoesNotContain("name=\"passwordConfirmation\"", clusters);
         Assert.Contains("_PasswordReveal", clusters);
         Assert.Contains("<svg class=\"bp-action-icon\"", clusters);
         Assert.Contains("name=\"passwordConfirmation\"", account);
         Assert.Contains("Confirm password", account);
         Assert.Contains("data-password-reveal", account);
         Assert.Contains("<svg class=\"bp-action-icon\"", account);
-        Assert.Contains("passwordConfirmation", adminController);
-        Assert.Contains("Passwords do not match.", adminController);
         Assert.Contains("passwordConfirmation", accountController);
         Assert.Contains("Passwords do not match.", accountController);
     }

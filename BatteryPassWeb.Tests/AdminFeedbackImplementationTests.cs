@@ -45,22 +45,21 @@ public sealed class AdminFeedbackImplementationTests
     }
 
     [Fact]
-    public void PowerAutomateSetup_ShouldBeDocumentedWithEnvironmentKeys()
+    public void PasswordsWithoutEmail_ShouldBeDocumented_AndThePowerAutomateSetupGone()
     {
         var env = File.ReadAllText(RepoFile("web", ".env.example"));
-        var docsPath = RepoPath("docs", "power-automate-password-reset.md");
 
-        Assert.Contains("POWER_AUTOMATE_RESET_WEBHOOK_URL", env);
-        Assert.Contains("POWER_AUTOMATE_RESET_WEBHOOK_SECRET", env);
+        Assert.DoesNotContain("POWER_AUTOMATE", env);
+        Assert.DoesNotContain("PASSWORD_RESET_APP_NAME", env);
         Assert.DoesNotContain("EMAIL_SMTP", env);
-        Assert.True(File.Exists(docsPath));
-        var docs = File.ReadAllText(docsPath);
-        Assert.Contains("When an HTTP request is received", docs);
-        Assert.Contains("Send an email (V2)", docs);
-        Assert.Contains("x-battery-pass-secret", docs);
-        Assert.Contains("temporaryPassword", docs);
-        Assert.DoesNotContain("resetUrl", docs);
-        Assert.DoesNotContain("Brevo", docs);
+        Assert.Contains("PASSWORD_HELP_EMAIL=", env);
+        Assert.False(File.Exists(RepoPath("docs", "power-automate-password-reset.md")));
+        var docs = File.ReadAllText(RepoPath("docs", "passwords-without-e-mail.md"));
+        Assert.Contains("sends **no e-mails at all**", docs);
+        Assert.Contains("Set a temporary password", docs);
+        Assert.Contains("Make a new one-time password", docs);
+        Assert.Contains("PASSWORD_HELP_EMAIL", docs);
+        Assert.Contains("7 days", docs);
     }
 
     private static string RepoPath(params string[] parts)

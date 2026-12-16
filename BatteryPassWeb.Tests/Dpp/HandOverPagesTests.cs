@@ -37,7 +37,7 @@ public sealed class HandOverPagesTests(MongoFixture mongo)
         Assert.Null(await rig.Store.FindWaitingHandOverAsync(rig.PackId));
         await sender.HandOver(rig.PackId, BatteryTesting.South, BatteryTesting.South, HandOverTests.Service(rig), CancellationToken.None);
 
-        Assert.Equal("Asked. The battery stays with you until Customer South accepts.", sender.TempData[BatteriesController.CardStatusKey]);
+        Assert.Equal($"Asked. The battery stays with you until Customer South accepts. {ClusterBatteriesController.HandOverSeenInTheirList}", sender.TempData[BatteriesController.CardStatusKey]);
         var card = (await ClusterBatteryPagesTests.Pages(rig).BatteryAsync(ChangeSender.ClusterAdmin(NorthAdmin, BatteryTesting.North), rig.PackId))!.HandOver;
         Assert.Equal((BatteryTesting.South, "Customer South"), (card.Waiting!.ToClusterId, card.ReceiverName));
         Assert.Equal($"{ClusterBatteryPages.BatteryHref(rig.PackId)}/handover", card.Action);

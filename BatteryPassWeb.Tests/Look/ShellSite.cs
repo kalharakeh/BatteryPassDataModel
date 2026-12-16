@@ -82,7 +82,6 @@ internal sealed class ShellSite : IAsyncDisposable
         services.AddSingleton<AuthenticationSessionService>();
         services.AddSingleton<AccessControlService>();
         services.AddSingleton<PassportQrCodeService>();
-        services.AddSingleton<IEmailSender, NoMail>();
         services.AddSingleton<AuthService>();
         services.AddSingleton(new ExternalApiSecurityService(options.ExternalApiEncryptionKey));
         services.AddSingleton<ExternalApiRepository>();
@@ -283,12 +282,5 @@ internal sealed class ShellSite : IAsyncDisposable
         public void SetCookieTokenAndHeader(HttpContext httpContext)
         {
         }
-    }
-
-    private sealed class NoMail : IEmailSender
-    {
-        public bool IsConfigured => false;
-
-        public Task SendTemporaryPasswordAsync(string recipientEmail, string temporaryPassword, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }

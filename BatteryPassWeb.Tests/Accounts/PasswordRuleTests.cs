@@ -29,12 +29,10 @@ public sealed class PasswordRuleTests(MongoFixture mongo)
         using var rig = await AccountRig.StartAsync(mongo);
         var row = AccountRig.Form(rig.TeamMember(), ("change", "password"), ("email", AccountRig.NorthUser), ("password", Short), ("passwordConfirmation", Short));
         await row.SaveUser(CancellationToken.None);
-        var access = AccountRig.Form(rig.TeamMember(), ("change", "access"), ("email", AccountRig.NorthUser), ("systemRole", "commission"), ("password", Short), ("passwordConfirmation", Short));
-        await access.SaveUser(CancellationToken.None);
 
         Assert.True(await rig.SignsInAsync(AccountRig.NorthUser, AccountRig.Password));
-        Assert.Equal([AccessControlService.RoleNormalUser], await rig.RolesOfAsync(AccountRig.NorthUser));
-        Assert.All([row, access], controller => Assert.Equal(AuthService.PasswordTooShort, controller.TempData["ErrorMessage"]));
+        Assert.Equal(AuthService.PasswordTooShort, row.TempData["ErrorMessage"]);
+        Assert.Null(AccountRig.Shown(row));
     }
 
     [Fact]
@@ -96,7 +94,7 @@ public sealed class PasswordRuleTests(MongoFixture mongo)
         var good = AccountRig.Form(rig.AccountPage(AccountRig.NorthUser),
             ("email", AccountRig.NorthUser), ("name", "North User"), ("currentPassword", AccountRig.Password), ("password", AccountRig.Typed), ("passwordConfirmation", AccountRig.Typed));
         Assert.Null(ErrorOf(await good.Save(CancellationToken.None)));
-        Assert.True(await rig.SignsInAsync(AccountRig.NorthUser, AccountRig.Typed));
+        Assert.True(await rig.GetsInAsync(AccountRig.NorthUser, AccountRig.Typed));
     }
 
     [Fact]
@@ -113,9 +111,7 @@ public sealed class PasswordRuleTests(MongoFixture mongo)
     public async Task ChangingATemporaryPassword_ShouldRefuseAShortOne()
     {
         using var rig = await AccountRig.StartAsync(mongo);
-        await rig.Auth.CreatePasswordResetAsync(AccountRig.NorthUser, "127.0.0.1", "http://localhost");
-        await rig.Auth.MailsHandledAsync();
-        var temporary = rig.Mail.LastTemporaryPassword;
+        var temporary = await rig.TemporaryPasswordAsync(AccountRig.NorthUser);
         var page = rig.LoginPage();
 
         var result = await page.ChangeTemporaryPassword(new TemporaryPasswordChangeViewModel

@@ -14,7 +14,7 @@ public sealed class RegistryTokenStartTests
     private static readonly string[] AppPrefixes =
     [
         "EU_REGISTRY_", "MONGODB_", "APP_BASE_URL", "DPP_", "BATTERY_PASS_", "ENABLE_", "DEMO_", "ASPNETCORE_", "DOTNET_ENVIRONMENT",
-        "SESSION_", "EXTERNAL_API_", "FIRST_TEAM", "HEALTH", "REQUIRE_HTTPS", "TRUSTED_PROXY", "POWER_AUTOMATE",
+        "SESSION_", "EXTERNAL_API_", "FIRST_TEAM", "HEALTH", "REQUIRE_HTTPS", "TRUSTED_PROXY", "TEAM_ACCOUNT_RECOVERY", "PASSWORD_HELP",
     ];
 
     /// <summary>What a Production site sets anyway, so that the start reaches the EU registry's settings.</summary>

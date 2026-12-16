@@ -134,15 +134,10 @@ builder.Services.Configure<BatteryPassOptions>(options =>
     options.ExternalApiEncryptionKey = Environment.GetEnvironmentVariable("EXTERNAL_API_ENCRYPTION_KEY")
         ?? builder.Configuration["BatteryPass:ExternalApiEncryptionKey"]
         ?? string.Empty;
-    options.PowerAutomateResetWebhookUrl = Environment.GetEnvironmentVariable("POWER_AUTOMATE_RESET_WEBHOOK_URL")
-        ?? builder.Configuration["BatteryPass:PowerAutomateResetWebhookUrl"]
-        ?? string.Empty;
-    options.PowerAutomateResetWebhookSecret = Environment.GetEnvironmentVariable("POWER_AUTOMATE_RESET_WEBHOOK_SECRET")
-        ?? builder.Configuration["BatteryPass:PowerAutomateResetWebhookSecret"]
-        ?? string.Empty;
-    options.PasswordResetAppName = Environment.GetEnvironmentVariable("PASSWORD_RESET_APP_NAME")
-        ?? builder.Configuration["BatteryPass:PasswordResetAppName"]
-        ?? "Battery Pass";
+    // Decision 144: the app sends no e-mail. "Forgot password?" on the log-in page opens the person's own mail program,
+    // addressed to the password helper; an admin then sets a temporary password.
+    options.PasswordHelpEmail = PasswordHelp.Address(
+        Environment.GetEnvironmentVariable(PasswordHelp.Setting) ?? builder.Configuration["BatteryPass:PasswordHelpEmail"]);
     options.IdAgency = (Environment.GetEnvironmentVariable("DPP_ID_AGENCY") ?? builder.Configuration["BatteryPass:IdAgency"] ?? string.Empty).Trim();
     options.IdCompany = (Environment.GetEnvironmentVariable("DPP_ID_COMPANY") ?? builder.Configuration["BatteryPass:IdCompany"] ?? string.Empty).Trim();
     options.IdBaseUrl = (idBaseUrlSetting ?? string.Empty).Trim().TrimEnd('/');
@@ -267,7 +262,6 @@ builder.Services.AddSingleton<AccessControlService>();
 builder.Services.AddSingleton<PassportQrCodeService>();
 builder.Services.AddSingleton<AuthService>();
 builder.Services.AddSingleton<FirstTeamAccount>();
-builder.Services.AddHttpClient<IEmailSender, PowerAutomateEmailSender>();
 builder.Services.AddSingleton<ExternalApiSecurityService>();
 builder.Services.AddSingleton<ExternalApiRepository>();
 builder.Services.AddSingleton<ExternalApiInitializer>();
@@ -429,12 +423,21 @@ using (var scope = app.Services.CreateScope())
 {
     await scope.ServiceProvider.GetRequiredService<DppStore>().EnsureIndexesAsync();
     await scope.ServiceProvider.GetRequiredService<DocumentStore>().EnsureIndexesAsync();
-    // The first team account on a database that has none (decision 78); the log says only whether it was made or ignored.
+    // The first team account on a database that has none (decision 78), with its temporary password, or the recovery of a
+    // lone team account (decision 144); the log says what was done, never the password.
     var firstTeamAccount = await scope.ServiceProvider.GetRequiredService<FirstTeamAccount>()
-        .RunAsync(EnvironmentOrConfig(builder.Configuration, FirstTeamAccount.Setting, "FirstTeamAccountEmail"));
+        .RunAsync(
+            EnvironmentOrConfig(builder.Configuration, FirstTeamAccount.Setting, "FirstTeamAccountEmail"),
+            Environment.GetEnvironmentVariable(FirstTeamAccount.PasswordSetting),
+            ParseFeatureFlag(Environment.GetEnvironmentVariable(FirstTeamAccount.RecoverySetting)));
     if (firstTeamAccount.LogLine is { } firstTeamAccountLine)
     {
         app.Logger.LogInformation("{FirstTeamAccount}", firstTeamAccountLine);
+    }
+
+    if (firstTeamAccount.Warning is { } recoveryWarning)
+    {
+        app.Logger.LogWarning("{TeamAccountRecovery}", recoveryWarning);
     }
     if (DemoSigningKeyService.DataProtectionSecret(Environment.GetEnvironmentVariable(DemoSigningKeyService.PrivateKeySetting)) is null)
     {

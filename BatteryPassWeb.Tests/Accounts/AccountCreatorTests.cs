@@ -35,7 +35,7 @@ public sealed class AccountCreatorTests(MongoFixture mongo)
         Assert.Equal(["north"], await rig.ClustersOfAsync("waiting@example.test"));
         Assert.DoesNotContain("waiting@example.test", await OfferedAsync(rig, AccountRig.NorthAdmin));
         Assert.True(await rig.SignsInAsync("waiting@example.test", AccountRig.Password));
-        Assert.False(await rig.SignsInAsync("waiting@example.test", AccountRig.Typed));
+        Assert.False(await rig.GetsInAsync("waiting@example.test", AccountRig.Typed));
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public sealed class AccountCreatorTests(MongoFixture mongo)
 
         Assert.Equal(["north"], await rig.ClustersOfAsync("made.south@example.test"));
         Assert.DoesNotContain("made.south@example.test", await OfferedAsync(rig, AccountRig.NorthAdmin));
-        Assert.False(await rig.SignsInAsync("made.south@example.test", AccountRig.Typed)); // invited (G5a): north's password was not set
+        Assert.False(await rig.GetsInAsync("made.south@example.test", AccountRig.Typed)); // invited (G5a): north's password was not set
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public sealed class AccountCreatorTests(MongoFixture mongo)
 
         Assert.Equal("north", BsonHelpers.GetString((await rig.Clusters.GetUserByEmailAsync("made.north@example.test"))!, ClusterRepository.CreatedInClusterField));
         Assert.Contains("made.north@example.test", await OfferedAsync(rig, AccountRig.NorthAdmin));
-        Assert.True(await rig.SignsInAsync("made.north@example.test", AccountRig.Typed));
+        Assert.True(await rig.GetsInAsync("made.north@example.test", AccountRig.Typed));
     }
 
     [Fact]
@@ -78,6 +78,6 @@ public sealed class AccountCreatorTests(MongoFixture mongo)
         await SetPasswordAsync(rig, AccountRig.NorthAdmin, "team.made@example.test");
 
         Assert.Equal(string.Empty, BsonHelpers.GetString((await rig.Clusters.GetUserByEmailAsync("team.made@example.test"))!, ClusterRepository.CreatedInClusterField));
-        Assert.False(await rig.SignsInAsync("team.made@example.test", AccountRig.Typed)); // invited (G5a): north's password was not set
+        Assert.False(await rig.GetsInAsync("team.made@example.test", AccountRig.Typed)); // invited (G5a): north's password was not set
     }
 }

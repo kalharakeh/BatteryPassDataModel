@@ -30,9 +30,11 @@ public sealed class BatteryPassOptions
     /// <summary>The demo accounts' password (decision 32, DEMO_USERS_PASSWORD); without it the demo data has no accounts.</summary>
     public string? DemoUsersPassword { get; set; }
     public string ExternalApiEncryptionKey { get; set; } = string.Empty;
-    public string PowerAutomateResetWebhookUrl { get; set; } = string.Empty;
-    public string PowerAutomateResetWebhookSecret { get; set; } = string.Empty;
-    public string PasswordResetAppName { get; set; } = "Battery Pass";
+    /// <summary>
+    /// Where "Forgot password?" on the log-in page addresses its ready e-mail (decision 144; PASSWORD_HELP_EMAIL or
+    /// BatteryPass:PasswordHelpEmail). Empty: the page says to ask a Battery Pass administrator.
+    /// </summary>
+    public string PasswordHelpEmail { get; set; } = string.Empty;
     public string AppBaseUrl { get; set; } = string.Empty;
 
     /// <summary>The identifier scheme (O-1, step 6d): the ISO/IEC 15459 issuing agency code, e.g. UN (DUNS).</summary>

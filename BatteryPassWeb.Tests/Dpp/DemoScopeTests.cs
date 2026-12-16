@@ -124,7 +124,7 @@ public sealed class DemoScopeTests(MongoFixture mongo)
         await context.Database!.GetCollection<BsonDocument>("users").UpdateOneAsync(
             Builders<BsonDocument>.Filter.Eq("email", "demo.admin@example.test"), Builders<BsonDocument>.Update.Set(ClusterRepository.DemoMark, true));
         var readers = new DppReaders(clusters);
-        var auth = new AuthService(context, Microsoft.Extensions.Options.Options.Create(new BatteryPassWeb.Configuration.BatteryPassOptions()), new NoMail());
+        var auth = new AuthService(context, Microsoft.Extensions.Options.Options.Create(new BatteryPassWeb.Configuration.BatteryPassOptions()));
 
         var principal = (await auth.AuthenticateLoginAsync("demo.admin@example.test", "demo-password-123")).Principal!;
         var editor = await readers.EditorForAsync(principal);
@@ -137,12 +137,6 @@ public sealed class DemoScopeTests(MongoFixture mongo)
         Assert.True(DppReaders.SenderFor(new ExternalApiTokenContext { TokenId = "t1", GlobalAccess = true, IsDemo = true }).DemoOnly);
     }
 
-    private sealed class NoMail : IEmailSender
-    {
-        public bool IsConfigured => false;
-
-        public Task SendTemporaryPasswordAsync(string recipientEmail, string temporaryPassword, CancellationToken cancellationToken = default) => Task.CompletedTask;
-    }
 
     [Fact]
     public void ADemoTokensReader_ShouldBeDemoOnly()

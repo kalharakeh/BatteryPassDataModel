@@ -10,7 +10,7 @@ namespace BatteryPassWeb.Tests.Platform;
 
 /// <summary>
 /// Decision 78: on a database with no team account at all, FIRST_TEAM_ACCOUNT_EMAIL makes one team account for that
-/// address, with no usable password and one audit entry; the person then uses "Forgot password". With a team account, or
+/// address, with no usable password and one audit entry; a temporary password then lets the person in. With a team account, or
 /// an empty setting, nothing happens. Two instances starting together make one account.
 /// </summary>
 [Collection(MongoCollection.Name)]
@@ -28,8 +28,8 @@ public sealed class FirstTeamAccountTests(MongoFixture mongo)
     private static async Task<long> UserCount(MongoContext context) =>
         await Users(context).CountDocumentsAsync(Builders<BsonDocument>.Filter.Empty);
 
-    private static AuthService AuthOn(MongoContext context, AccountRig.CapturingEmailSender mail) =>
-        new(context, Options.Create(new BatteryPassOptions()), mail);
+    private static AuthService AuthOn(MongoContext context) =>
+        new(context, Options.Create(new BatteryPassOptions()));
 
     [Fact]
     public async Task EmptyDatabase_ShouldGetOneTeamAccountWithNoPassword_AndOneAuditEntry()
@@ -51,23 +51,21 @@ public sealed class FirstTeamAccountTests(MongoFixture mongo)
     }
 
     [Fact]
-    public async Task TheNewAccount_ShouldHaveNoPasswordThatWorks_AndForgotPasswordShouldMailATemporaryOne()
+    public async Task TheNewAccount_ShouldHaveNoPasswordThatWorks_AndATemporaryOneShouldLetThemIn()
     {
         var context = mongo.NewContext();
         await StartUp(context).RunAsync(Address);
-        var mail = new AccountRig.CapturingEmailSender();
-        var auth = AuthOn(context, mail);
+        var auth = AuthOn(context);
 
         foreach (var guess in new[] { "password", "an empty hash must not match", "x" })
         {
             Assert.Equal(LoginAuthenticationStatus.Invalid, (await auth.AuthenticateLoginAsync(Address, guess)).Status);
         }
 
-        await auth.CreatePasswordResetAsync(Address, "127.0.0.1", string.Empty);
-        await auth.MailsHandledAsync(); // the mail goes out after the answer
+        var temporary = (await auth.IssueTemporaryPasswordAsync(Address, null))!.Password;
 
-        Assert.NotEmpty(mail.LastTemporaryPassword);
-        var signIn = await auth.AuthenticateLoginAsync(Address, mail.LastTemporaryPassword);
+        Assert.NotEmpty(temporary);
+        var signIn = await auth.AuthenticateLoginAsync(Address, temporary);
         Assert.Equal(LoginAuthenticationStatus.RequiresTemporaryPasswordChange, signIn.Status);
     }
 
@@ -136,7 +134,7 @@ public sealed class FirstTeamAccountTests(MongoFixture mongo)
         record["passwordHash"] = BCrypt.Net.BCrypt.HashPassword("the-password-of-1");
         await Users(context).InsertOneAsync(record);
 
-        var signIn = await AuthOn(context, new AccountRig.CapturingEmailSender()).AuthenticateLoginAsync("someone@example.test", "the-password-of-1");
+        var signIn = await AuthOn(context).AuthenticateLoginAsync("someone@example.test", "the-password-of-1");
 
         Assert.Equal(LoginAuthenticationStatus.Authenticated, signIn.Status);
         Assert.Equal(signIn.Principal!.IsInRole(AccessControlService.RoleAdmin), FirstTeamAccount.IsTeamAccount(record));
@@ -148,7 +146,7 @@ public sealed class FirstTeamAccountTests(MongoFixture mongo)
     [InlineData("some(comment)one@example.test")]
     [InlineData("a@b@example.test")]
     [InlineData("someone@")]
-    public async Task AnAddressForgotPasswordRefuses_ShouldMakeNoAccount_AndTheLogShouldSayWhy(string setting)
+    public async Task AnAddressTheAppRefuses_ShouldMakeNoAccount_AndTheLogShouldSayWhy(string setting)
     {
         var context = mongo.NewContext();
 
@@ -156,7 +154,7 @@ public sealed class FirstTeamAccountTests(MongoFixture mongo)
 
         Assert.Equal(FirstTeamAccountOutcome.NotAnAddress, result.Outcome);
         Assert.Equal(0, await UserCount(context));
-        Assert.Contains("\"Forgot password\"", result.LogLine, StringComparison.Ordinal);
+        Assert.Contains(EmailAddressRule.Words, result.LogLine, StringComparison.Ordinal);
         Assert.DoesNotContain(setting, result.LogLine, StringComparison.Ordinal);
     }
 
@@ -168,7 +166,7 @@ public sealed class FirstTeamAccountTests(MongoFixture mongo)
     [InlineData("o'brien@example.test")]
     [InlineData("x@y@z")]
     [InlineData("name <x@y.z>")]
-    public async Task TheSettingsAddress_ShouldBeTakenExactlyWhenForgotPasswordTakesIt(string setting)
+    public async Task TheSettingsAddress_ShouldBeTakenExactlyWhenTheAddressRuleTakesIt(string setting)
     {
         var context = mongo.NewContext();
 
@@ -282,7 +280,7 @@ public sealed class FirstTeamAccountTests(MongoFixture mongo)
         var created = new FirstTeamAccountResult(FirstTeamAccountOutcome.Created, Address).LogLine;
         var ignored = new FirstTeamAccountResult(FirstTeamAccountOutcome.TeamAccountExists, Address).LogLine;
 
-        Assert.Equal($"The first team account was created for {Address}. It has no password: the person uses \"Forgot password\" on the sign-in page.", created);
+        Assert.Equal($"The first team account was created for {Address}, with no password: set FIRST_TEAM_ACCOUNT_PASSWORD and TEAM_ACCOUNT_RECOVERY=true, then start the app again (the app sends no e-mail).", created);
         Assert.Equal("FIRST_TEAM_ACCOUNT_EMAIL is ignored: a team account exists.", ignored);
         Assert.Null(new FirstTeamAccountResult(FirstTeamAccountOutcome.NotSet, string.Empty).LogLine);
         Assert.NotNull(new FirstTeamAccountResult(FirstTeamAccountOutcome.NotAnAddress, string.Empty).LogLine);
@@ -295,7 +293,198 @@ public sealed class FirstTeamAccountTests(MongoFixture mongo)
         var program = File.ReadAllText(DppTestFiles.RepoFile("web", "Program.cs"));
 
         Assert.Contains("FirstTeamAccount.Setting", program, StringComparison.Ordinal);
+        Assert.Contains("Environment.GetEnvironmentVariable(FirstTeamAccount.PasswordSetting)", program, StringComparison.Ordinal);
+        Assert.Contains("ParseFeatureFlag(Environment.GetEnvironmentVariable(FirstTeamAccount.RecoverySetting))", program, StringComparison.Ordinal);
+        Assert.Contains("firstTeamAccount.Warning", program, StringComparison.Ordinal);
         Assert.Contains("AddSingleton<FirstTeamAccount>", program, StringComparison.Ordinal);
         Assert.Contains(".RunAsync(", program[program.IndexOf("GetRequiredService<FirstTeamAccount>()", StringComparison.Ordinal)..], StringComparison.Ordinal);
+    }
+
+    private const string Given = "the-first-temporary-password-1";
+
+    private static FirstTeamAccount StartUp(MongoContext context, MutableTimeProvider clock) =>
+        new(context, new ApplicationAuditService(context), new AuthService(context, Options.Create(new BatteryPassOptions()), clock: clock));
+
+    private static async Task<List<BsonDocument>> PasswordAudit(MongoContext context) =>
+        (await Audit(context)).Where(line => line["eventType"].AsString == FirstTeamAccount.PasswordSetEvent).ToList();
+
+    private static async Task AssertNeverStoredOrSaidAsync(MongoContext context, FirstTeamAccountResult result, string password)
+    {
+        Assert.DoesNotContain(password, result.LogLine ?? string.Empty, StringComparison.Ordinal);
+        Assert.DoesNotContain(password, result.Warning ?? string.Empty, StringComparison.Ordinal);
+        foreach (var name in await (await context.Database!.ListCollectionNamesAsync()).ToListAsync())
+        {
+            foreach (var document in await context.Database.GetCollection<BsonDocument>(name).Find(Builders<BsonDocument>.Filter.Empty).ToListAsync())
+            {
+                Assert.DoesNotContain(password, document.ToJson(), StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task AnEmptyDatabase_WithThePassword_ShouldGetTheAccountWithThatTemporaryPassword_ForSevenDays()
+    {
+        var context = mongo.NewContext();
+        var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
+
+        var result = await StartUp(context, clock).RunAsync(Address, " " + Given + " ", recovery: false);
+
+        Assert.Equal(FirstTeamAccountOutcome.Created, result.Outcome);
+        Assert.Equal(FirstTeamPasswordOutcome.Set, result.Password);
+        Assert.Contains("Remove FIRST_TEAM_ACCOUNT_PASSWORD now.", result.LogLine, StringComparison.Ordinal);
+        Assert.Null(result.Warning);
+        var auth = new AuthService(context, Options.Create(new BatteryPassOptions()), clock: clock);
+        Assert.Equal(LoginAuthenticationStatus.RequiresTemporaryPasswordChange, (await auth.AuthenticateLoginAsync(Address, Given)).Status);
+        var line = Assert.Single(await PasswordAudit(context));
+        Assert.Equal("Temporary password set at start (first team account).", line["message"].AsString);
+        await AssertNeverStoredOrSaidAsync(context, result, Given);
+
+        clock.Now = clock.Now.AddDays(AuthService.TemporaryPasswordDays).AddMinutes(1);
+        Assert.Equal(LoginAuthenticationStatus.Invalid, (await auth.AuthenticateLoginAsync(Address, Given)).Status);
+    }
+
+    [Fact]
+    public async Task AShortPassword_ShouldMakeTheAccountWithoutOne_AndSaySo()
+    {
+        var context = mongo.NewContext();
+
+        var result = await StartUp(context).RunAsync(Address, "too-short", recovery: false);
+
+        Assert.Equal(FirstTeamAccountOutcome.Created, result.Outcome);
+        Assert.Equal(FirstTeamPasswordOutcome.TooShort, result.Password);
+        Assert.Empty(await PasswordAudit(context));
+        Assert.Equal(0, await context.Database!.GetCollection<BsonDocument>("passwordResetRequests").CountDocumentsAsync(Builders<BsonDocument>.Filter.Empty));
+        Assert.DoesNotContain("too-short", result.LogLine, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ThePassword_ShouldDoNothing_WhenATeamAccountExists_WithoutRecovery()
+    {
+        var context = mongo.NewContext();
+        await StartUp(context).RunAsync(Address);
+
+        var result = await StartUp(context).RunAsync(Address, Given, recovery: false);
+
+        Assert.Equal(FirstTeamAccountOutcome.TeamAccountExists, result.Outcome);
+        Assert.Equal(FirstTeamPasswordOutcome.None, result.Password);
+        Assert.Empty(await PasswordAudit(context));
+    }
+
+    [Fact]
+    public async Task Recovery_ShouldSetThePasswordOnTheExistingTeamAccount_AndTheOldOneShouldStopWorking()
+    {
+        var context = mongo.NewContext();
+        await Users(context).InsertOneAsync(new BsonDocument
+        {
+            ["email"] = Address, ["name"] = "Lone Admin", ["roles"] = new BsonArray { AccessControlService.RoleAdmin },
+            ["passwordHash"] = BCrypt.Net.BCrypt.HashPassword("the-forgotten-password-1", 4),
+        });
+
+        var result = await StartUp(context).RunAsync(Address.ToUpperInvariant(), Given, recovery: true);
+
+        Assert.Equal(FirstTeamAccountOutcome.Recovery, result.Outcome);
+        Assert.Equal(FirstTeamPasswordOutcome.Set, result.Password);
+        var auth = AuthOn(context);
+        Assert.Equal(LoginAuthenticationStatus.RequiresTemporaryPasswordChange, (await auth.AuthenticateLoginAsync(Address, Given)).Status);
+        Assert.Equal(LoginAuthenticationStatus.Invalid, (await auth.AuthenticateLoginAsync(Address, "the-forgotten-password-1")).Status);
+        var line = Assert.Single(await PasswordAudit(context));
+        Assert.Equal("Temporary password set at start (recovery).", line["message"].AsString);
+        Assert.Equal(Address, line["entityId"].AsString);
+        Assert.Equal("TEAM_ACCOUNT_RECOVERY is set: remove the recovery settings (TEAM_ACCOUNT_RECOVERY and FIRST_TEAM_ACCOUNT_PASSWORD) from the environment properties now.", result.Warning);
+        await AssertNeverStoredOrSaidAsync(context, result, Given);
+
+        Assert.True(await auth.ConsumeTemporaryPasswordAsync(Address, Given, "my-very-own-password-1"));
+        Assert.Equal(LoginAuthenticationStatus.Authenticated, (await auth.AuthenticateLoginAsync(Address, "my-very-own-password-1")).Status);
+    }
+
+    [Fact]
+    public async Task Recovery_ShouldSetEachValueOnce_SoARestartDoesNotResetAgain()
+    {
+        var context = mongo.NewContext();
+        await StartUp(context).RunAsync(Address);
+        var first = await StartUp(context).RunAsync(Address, Given, recovery: true);
+        var auth = AuthOn(context);
+        Assert.True(await auth.ConsumeTemporaryPasswordAsync(Address, Given, "my-very-own-password-1"));
+
+        var restart = await StartUp(context).RunAsync(Address, Given, recovery: true); // the settings were left in
+
+        Assert.Equal(FirstTeamPasswordOutcome.Set, first.Password);
+        Assert.Equal(FirstTeamPasswordOutcome.AlreadySet, restart.Password);
+        Assert.NotNull(restart.Warning); // still warned at every start
+        Assert.Equal(LoginAuthenticationStatus.Authenticated, (await auth.AuthenticateLoginAsync(Address, "my-very-own-password-1")).Status);
+        Assert.Single(await PasswordAudit(context));
+
+        var another = await StartUp(context).RunAsync(Address, "another-recovery-password-1", recovery: true); // a new value works again
+        Assert.Equal(FirstTeamPasswordOutcome.Set, another.Password);
+        Assert.Equal(LoginAuthenticationStatus.RequiresTemporaryPasswordChange, (await auth.AuthenticateLoginAsync(Address, "another-recovery-password-1")).Status);
+        Assert.Equal(2, (await PasswordAudit(context)).Count);
+        await AssertNeverStoredOrSaidAsync(context, another, "another-recovery-password-1");
+    }
+
+    [Theory]
+    [InlineData("member")] // not on the team
+    [InlineData("demo team")] // a demo account never acts as the team
+    [InlineData("none")] // no account at all
+    public async Task Recovery_ShouldRefuseAnyAccountThatIsNotATeamAccount(string what)
+    {
+        var context = mongo.NewContext();
+        if (what != "none")
+        {
+            await Users(context).InsertOneAsync(new BsonDocument
+            {
+                ["email"] = Address, ["name"] = what, ["passwordHash"] = "kept",
+                ["roles"] = new BsonArray { what == "member" ? AccessControlService.RoleNormalUser : AccessControlService.RoleAdmin },
+                [ClusterRepository.DemoMark] = what == "demo team",
+            });
+        }
+
+        var result = await StartUp(context).RunAsync(Address, Given, recovery: true);
+
+        Assert.Equal(what == "none" ? FirstTeamAccountOutcome.RecoveryNoSuchAccount : FirstTeamAccountOutcome.RecoveryNotATeamAccount, result.Outcome);
+        Assert.Equal(FirstTeamPasswordOutcome.None, result.Password);
+        Assert.Empty(await Audit(context));
+        Assert.Equal(0, await context.Database!.GetCollection<BsonDocument>("passwordResetRequests").CountDocumentsAsync(Builders<BsonDocument>.Filter.Empty));
+        if (what != "none")
+        {
+            Assert.Equal("kept", (await Users(context).Find(Builders<BsonDocument>.Filter.Empty).SingleAsync())["passwordHash"].AsString);
+        }
+    }
+
+    [Theory]
+    [InlineData(null, FirstTeamPasswordOutcome.Missing)]
+    [InlineData("short", FirstTeamPasswordOutcome.TooShort)]
+    public async Task Recovery_WithoutAUsablePassword_ShouldChangeNothing(string? password, FirstTeamPasswordOutcome outcome)
+    {
+        var context = mongo.NewContext();
+        await StartUp(context).RunAsync(Address);
+
+        var result = await StartUp(context).RunAsync(Address, password, recovery: true);
+
+        Assert.Equal(outcome, result.Password);
+        Assert.StartsWith("Recovery did nothing", result.LogLine, StringComparison.Ordinal);
+        Assert.Empty(await PasswordAudit(context));
+    }
+
+    [Fact]
+    public async Task APasswordWithoutTheAddress_ShouldBeIgnored_AndSaidSo()
+    {
+        var context = mongo.NewContext();
+
+        var result = await StartUp(context).RunAsync(null, Given, recovery: true);
+
+        Assert.Equal(FirstTeamAccountOutcome.NotSet, result.Outcome);
+        Assert.Equal("FIRST_TEAM_ACCOUNT_PASSWORD is ignored without FIRST_TEAM_ACCOUNT_EMAIL.", result.LogLine);
+        Assert.NotNull(result.Warning);
+        Assert.Equal(0, await UserCount(context));
+    }
+
+    [Fact]
+    public void TheDoc_ShouldSayHowToGetInWithoutEmail()
+    {
+        var doc = File.ReadAllText(Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(DppTestFiles.RepoFile("web", "Program.cs")))!, "docs", "passwords-without-e-mail.md"));
+
+        Assert.Contains("FIRST_TEAM_ACCOUNT_PASSWORD", doc, StringComparison.Ordinal);
+        Assert.Contains("TEAM_ACCOUNT_RECOVERY", doc, StringComparison.Ordinal);
+        Assert.Contains("environment properties", doc, StringComparison.Ordinal);
     }
 }

@@ -6,11 +6,36 @@ using MongoDB.Driver;
 
 namespace BatteryPassWeb.Services;
 
-/// <summary>What happened to an invitation: whether its e-mail went out, and until when its one-time password works.</summary>
-public sealed record InvitationOutcome(bool Invited, bool Sent, DateTimeOffset ValidUntil)
+/// <summary>What happened to an invitation: its one-time password, to show once, and until when it works.</summary>
+public sealed record InvitationOutcome(bool Invited, OneTimePassword? Password, DateTimeOffset ValidUntil)
 {
     // Designed and written by Kassem Al-Harakeh.
-    public static readonly InvitationOutcome NotInvited = new(false, false, default);
+    public static readonly InvitationOutcome NotInvited = new(false, null, default);
+}
+
+/// <summary>
+/// A one-time password just given (decision 144): an invitation's or a temporary one an admin set. The page shows it once
+/// to the admin; it is stored only as a hash and never written to a log, an audit line or an address.
+/// </summary>
+public sealed record OneTimePassword(string Email, string Name, string Password, DateTimeOffset ValidUntil)
+{
+    // Kassem Al-Harakeh - Battery Pass.
+    /// <summary>Never the password: a record would otherwise print it wherever it is written out.</summary>
+    public override string ToString() => $"OneTimePassword {{ Email = {Email}, ValidUntil = {ValidUntil:O} }}";
+}
+
+/// <summary>The kinds of one-time password the app stores (passwordResetRequests.kind).</summary>
+public static class OneTimePasswordKinds
+{
+    // Battery Pass, by Kassem Al-Harakeh.
+    /// <summary>An invitation's first password (decision 51).</summary>
+    public const string Invite = "invite";
+
+    /// <summary>A temporary password an admin set (decision 144).</summary>
+    public const string Temporary = "temporary";
+
+    /// <summary>A "Forgot password" mail's, from before decision 144; old ones are only read.</summary>
+    public const string Reset = "reset";
 }
 
 /// <summary>What using a one-time password did.</summary>
@@ -25,9 +50,9 @@ public enum OneTimePasswordUse
 }
 
 /// <summary>
-/// Inviting a person by e-mail (decisions 51 and 77, finding U15): "Add user" makes the account without a password, and
-/// the app e-mails a one-time password through the same flow as "Forgot password"; at the first sign-in the person chooses
-/// their own password. The invitation lasts <see cref="Days"/> days. An account carries its open invitation in the fields
+/// Inviting a person (decisions 51, 77 and 144, finding U15): "Add user" makes the account without a password and a one-time
+/// password, which the admin's page shows once and the admin gives to the person (the app sends no e-mail); at the first
+/// sign-in the person chooses their own password. The invitation lasts <see cref="Days"/> days. An account carries its open invitation in the fields
 /// below until a password is set for it in any way; an account without them (every account made before) shows nothing.
 /// </summary>
 public static class Invitations
@@ -46,13 +71,25 @@ public static class Invitations
     public const string ExpiredTriedEvent = "security.invitation.expiredUsed";
     public const string AcceptedEvent = "security.invitation.accepted";
 
-    public const string Added = "User added. They get an e-mail with a one-time password that works for 7 days.";
-    public const string SentAgain = "A new invitation was sent. The one-time password in the earlier e-mail no longer works.";
-    public const string CouldNotSend = "The invitation e-mail could not be sent. Use 'Send a new invitation' later.";
-    public const string NoOpenInvitation = "This person has already chosen a password, so there is no invitation to send.";
+    public const string Added = "User added.";
+    public const string MadeAgain = "A new one-time password was made. The earlier one no longer works.";
+    public const string NoOpenInvitation = "This person has already chosen a password, so there is no one-time password to make. Use 'Set a temporary password' instead.";
 
     public const string ExpiredWords = "Invitation expired";
-    public const string NotSentWords = "Invitation not sent";
+
+    /// <summary>An invitation whose e-mail couldn't go out (before decision 144): the person never got its password.</summary>
+    public const string NotSentWords = "One-time password not given yet";
+
+    /// <summary>The line above a new account's one-time password, shown once to the admin (decision 144).</summary>
+    public static string GiveLine(OneTimePassword password) =>
+        $"Give this one-time password to {password.Name}. It works until {When(password.ValidUntil)} (UTC); at the first log-in they choose their own.";
+
+    /// <summary>The line above a temporary password an admin set, shown once (decision 144).</summary>
+    public static string GiveTemporaryLine(OneTimePassword password) =>
+        $"Give this temporary password to {password.Name}. It works until {When(password.ValidUntil)} (UTC); at the next log-in they choose their own.";
+
+    private static string When(DateTimeOffset value) =>
+        value.UtcDateTime.ToString("d MMMM yyyy, HH:mm", CultureInfo.InvariantCulture);
 
     private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-GB");
 

@@ -40,6 +40,7 @@
     {
         <div class="alert alert-danger mt-3 mb-0">@errorMessage</div>
     }
+    @await Html.PartialAsync("_PasswordShownOnce")
 
     <section class="bp-card bp-console-form-card bp-tab-intro mt-4">
         <div>
@@ -57,7 +58,7 @@
             @Html.AntiForgeryToken()
             <div>
                 <h2 id="add-user-title">Add a user</h2>
-                <p class="bp-help-text mb-0">They join one of your customers straight away. We e-mail them an invitation with a one-time password; it works for 7 days, and at their first log-in they choose their own password. If the person already has an account, they are only added to your customer: no e-mail is sent, and their name and password stay as they are.</p>
+                <p class="bp-help-text mb-0">They join one of your customers straight away. The app makes a one-time password and shows it to you once: give it to them yourself (the app sends no e-mail). It works for 7 days, and at their first log-in they choose their own password. If the person already has an account, they are only added to your customer: their name and password stay as they are.</p>
             </div>
             <div class="bp-field-pairs">
                 <label>
@@ -181,11 +182,11 @@
                         {
                         <section class="bp-subcard bp-panel-wide bp-invitation">
                             <h3>Invitation</h3>
-                            <p class="text-secondary mb-0">@(user.Invitation). A new invitation replaces the one-time password of the earlier e-mail.</p>
+                            <p class="text-secondary mb-0">@(user.Invitation). A new one-time password, shown here once, replaces the earlier one.</p>
                             <form method="post" action="/cluster-admin/users/send-invitation">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="email" value="@user.Email" />
-                                <div><button type="submit" class="bp-secondary-button bp-button-compact">Send a new invitation</button></div>
+                                <div><button type="submit" class="bp-secondary-button bp-button-compact">Make a new one-time password</button></div>
                             </form>
                         </section>
                         }
@@ -263,27 +264,24 @@
                         if (mayChangeAccount.Contains(user.Email))
                         {
                         <section class="bp-subcard bp-panel-wide">
-                            <h3>New password</h3>
-                            <form method="post" action="/cluster-admin/users/save" class="bp-password-pair">
+                            <h3>Set a temporary password</h3>
+                            <p class="text-secondary small">For someone who forgot their password. Their old password stops working; the temporary one is shown here once, for you to give them. It works for 7 days, and at the next log-in they choose their own.</p>
+                            <form method="post" action="/cluster-admin/users/save" class="bp-password-pair" autocomplete="off">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="change" value="password" />
                                 <input type="hidden" name="email" value="@user.Email" />
                                 <label>
-                                    New password
+                                    Temporary password
                                     <span class="bp-password-field">
-                                        <input type="password" name="password" placeholder="New password" autocomplete="new-password" minlength="12" aria-describedby="password-hint-@user.Email" />
-                                        @await Html.PartialAsync("_PasswordReveal")
-                                    </span>
-                                </label>
-                                <label>
-                                    Type it again
-                                    <span class="bp-password-field">
-                                        <input type="password" name="passwordConfirmation" placeholder="Type it again" autocomplete="new-password" />
+                                        <input type="password" name="password" placeholder="Type one, or press 'Make one'" autocomplete="new-password" minlength="12" aria-describedby="password-hint-@user.Email" />
                                         @await Html.PartialAsync("_PasswordReveal")
                                     </span>
                                 </label>
                                 <small id="password-hint-@user.Email" class="text-secondary bp-pair-full">At least 12 characters.</small>
-                                <button type="submit" class="bp-secondary-button bp-pair-button">Save password</button>
+                                <div class="bp-pair-button">
+                                    <button type="submit" class="bp-secondary-button">Set this password</button>
+                                    <button type="submit" name="make" value="1" class="bp-secondary-button" formnovalidate>Make one</button>
+                                </div>
                             </form>
                         </section>
                         }

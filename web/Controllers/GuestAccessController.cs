@@ -30,8 +30,8 @@ public sealed class GuestAccessController(
     ApplicationAuditService? audit = null) : Controller
 {
     // Original work of Kassem Al-Harakeh.
-    public const string GrantedNew = "Guest access given. They get an e-mail with a one-time password that works for 7 days.";
-    public const string GrantedExisting = "Guest access given. This person already has an account, so no e-mail is sent; their name and password stay as they are.";
+    public const string GrantedNew = "Guest access given.";
+    public const string GrantedExisting = "Guest access given. This person already has an account, so their name and password stay as they are.";
     public const string NoEndDate = "Choose the last day of access.";
     public static readonly string TooManyBatteries = $"Choose at most {GuestAccess.MaxBatteries} batteries for one guest.";
 
@@ -165,11 +165,11 @@ public sealed class GuestAccessController(
             return Redirect(Back);
         }
 
-        var invitation = await InviteAsync(email, endDate, packs, Invitations.InvitedEvent, "Guest invitation sent.", cancellationToken);
-        TempData["StatusMessage"] = invitation.Sent ? GrantedNew : "Guest access given.";
-        if (!invitation.Sent)
+        var invitation = await InviteAsync(email, Invitations.InvitedEvent, "Guest one-time password made.", cancellationToken);
+        TempData["StatusMessage"] = GrantedNew;
+        if (invitation.Password is { } given)
         {
-            TempData["ErrorMessage"] = Invitations.CouldNotSend;
+            PasswordShownOnce.Put(TempData, given, Invitations.GiveLine(given));
         }
 
         return Redirect(Back);
@@ -235,7 +235,7 @@ public sealed class GuestAccessController(
         return Redirect(Back);
     }
 
-    /// <summary>A new invitation for a guest whose account the grant made, while they haven't chosen a password (G5a).</summary>
+    /// <summary>A new one-time password for a guest whose account the grant made, while they haven't chosen a password (G5a); shown once.</summary>
     [HttpPost("send-invitation")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SendInvitation(CancellationToken cancellationToken)
@@ -250,30 +250,22 @@ public sealed class GuestAccessController(
             return Refuse(Invitations.NoOpenInvitation);
         }
 
-        // Review S2: a new one-time password asks the same rights as "Send a new invitation" on the users list.
+        // Review S2: a new one-time password asks the same rights as "Make a new one-time password" on the users list.
         var rights = await access.RightsOverAccountAsync(User, grant.Email, cancellationToken);
         if (rights.Refusal is not null || !rights.MayChangeNameAndPassword)
         {
             return Refuse(rights.Refusal ?? AccessControlService.CantChangeThisAccount);
         }
 
-        var packs = new List<BatteryPack>();
-        foreach (var packId in grant.PackIds)
+        var invitation = await InviteAsync(grant.Email, Invitations.ResentEvent, "New guest one-time password made.", cancellationToken);
+        if (invitation.Password is { } given)
         {
-            if (await store.GetAsync<BatteryPack>(packId, cancellationToken) is { } pack)
-            {
-                packs.Add(pack);
-            }
-        }
-
-        var invitation = await InviteAsync(grant.Email, grant.End, packs, Invitations.ResentEvent, "Guest invitation sent again.", cancellationToken);
-        if (invitation.Sent)
-        {
-            TempData["StatusMessage"] = Invitations.SentAgain;
+            TempData["StatusMessage"] = Invitations.MadeAgain;
+            PasswordShownOnce.Put(TempData, given, Invitations.GiveLine(given));
         }
         else
         {
-            TempData["ErrorMessage"] = invitation.Invited ? Invitations.CouldNotSend : Invitations.NoOpenInvitation;
+            TempData["ErrorMessage"] = Invitations.NoOpenInvitation;
         }
 
         return Redirect(Back);
@@ -334,11 +326,10 @@ public sealed class GuestAccessController(
         (await clusters.GetClusterMembershipsForUserAsync(email, cancellationToken))
             .Any(membership => ClusterRepository.NormalizeClusterId(BsonHelpers.GetString(membership, "clusterId")) == cluster);
 
-    /// <summary>G5's invitation, worded for a guest; never shows or stores the one-time password anywhere but in its hash.</summary>
-    private async Task<InvitationOutcome> InviteAsync(string email, DateOnly endDate, IReadOnlyList<BatteryPack> packs, string eventType, string message, CancellationToken cancellationToken)
+    /// <summary>G5's invitation for a guest; the one-time password is shown once on the page and stored only as its hash.</summary>
+    private async Task<InvitationOutcome> InviteAsync(string email, string eventType, string message, CancellationToken cancellationToken)
     {
-        var serials = packs.Select(pack => BatteryPages.Text(pack, "batterySerialNumber") ?? pack.Id).ToArray();
-        var invitation = auth is null ? InvitationOutcome.NotInvited : await auth.InviteAsync(email, cancellationToken, new GuestInvitation(endDate, serials));
+        var invitation = auth is null ? InvitationOutcome.NotInvited : await auth.InviteAsync(email, cancellationToken);
         if (invitation.Invited && audit is not null)
         {
             await audit.AppendApplicationAuditEventAsync(
@@ -346,8 +337,8 @@ public sealed class GuestAccessController(
                 AccessControlService.CurrentEmail(User),
                 AccessControlService.IsAdmin(User) ? "admin" : "clusterAdmin",
                 "guest-access",
-                invitation.Sent ? message : $"{message} The e-mail could not be sent.",
-                new BsonDocument { ["email"] = email, ["mailed"] = invitation.Sent, ["validUntil"] = invitation.ValidUntil.ToString("O"), ["guest"] = true },
+                message,
+                new BsonDocument { ["email"] = email, ["validUntil"] = invitation.ValidUntil.ToString("O"), ["guest"] = true },
                 "user",
                 email,
                 cancellationToken: cancellationToken);

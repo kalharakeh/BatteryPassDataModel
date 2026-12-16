@@ -528,7 +528,6 @@ public class AdminController : Controller
 
         var displayName = Text(Request.Form, "name", email);
         var password = Text(Request.Form, "password");
-        var passwordConfirmation = Text(Request.Form, "passwordConfirmation");
         var requestedSystemRole = Text(Request.Form, "systemRole", "member");
         var existingUser = await _clusterRepository.GetUserByEmailAsync(email, cancellationToken);
         if (existingUser == null && EmailAddressRule.Problem(typedEmail) is { } newAddressProblem)
@@ -577,37 +576,10 @@ public class AdminController : Controller
             return await AddAndInviteAsync(email, displayName, roles, back, cancellationToken);
         }
 
-        if (!string.IsNullOrWhiteSpace(password) && !password.Equals(passwordConfirmation, StringComparison.Ordinal))
-        {
-            TempData["ErrorMessage"] = "Passwords do not match.";
-            return Redirect(back);
-        }
-
-        // A typed new password has at least 12 characters (finding S06); passwords that exist keep working.
-        if (!string.IsNullOrWhiteSpace(password) && AuthService.NewPasswordProblem(password) is { } shortPassword)
-        {
-            TempData["ErrorMessage"] = shortPassword;
-            return Redirect(back);
-        }
-
+        // "Set a temporary password" (decision 144): the only reset; the app sends no e-mail.
         if (change == "password")
         {
-            if (string.IsNullOrWhiteSpace(password))
-            {
-                TempData["ErrorMessage"] = "Type the new password.";
-                return Redirect(back);
-            }
-
-            await _clusterRepository.SetPasswordHashAsync(email, BCryptNet.HashPassword(password), cancellationToken);
-            await AppendAdminAuditAsync(
-                "cluster.user.saved",
-                "User's password changed.",
-                new BsonDocument { ["email"] = email, ["passwordChanged"] = true },
-                "user",
-                email,
-                cancellationToken);
-            TempData["StatusMessage"] = "Password saved.";
-            return Redirect(back);
+            return await SetTemporaryPasswordAsync(email, password, Request.Form["make"].Count > 0, back, cancellationToken);
         }
 
         // A team account keeps its access when it is your own (a colleague lowers it) or the last one (finding S04).
@@ -629,18 +601,11 @@ public class AdminController : Controller
         }
 
         // An account that gets access across the app for the first time gets a new password in the same step: someone
-        // else (the cluster admin who made it) may know the old one (finding R19).
-        if (existingUser != null
-            && string.IsNullOrWhiteSpace(password)
-            && !AccessControlService.HasAppWideRole(AccessControlService.RolesOf(existingUser))
-            && AccessControlService.HasAppWideRole(roles))
-        {
-            TempData["ErrorMessage"] = AccessControlService.NewPasswordForAppWideRole;
-            return Redirect($"/admin/clusters?tab=users&openUser={Uri.EscapeDataString(email)}");
-        }
-
-        var passwordHash = string.IsNullOrWhiteSpace(password) ? string.Empty : BCryptNet.HashPassword(password);
-        if (!await _clusterRepository.UpsertUserAsync(email, displayName, roles.ToList(), passwordHash, cancellationToken))
+        // else (the cluster admin who made it) may know the old one (finding R19). Decision 144: the app makes a temporary
+        // one, shown once, and the old one stops working.
+        var needsNewPassword = !AccessControlService.HasAppWideRole(AccessControlService.RolesOf(existingUser))
+            && AccessControlService.HasAppWideRole(roles);
+        if (!await _clusterRepository.UpsertUserAsync(email, displayName, roles.ToList(), passwordHash: null, cancellationToken))
         {
             // The unique index refused a second account for this address in other capitals (decision 138): nothing was made.
             TempData["ErrorMessage"] = AlreadyHasAnAccount;
@@ -663,19 +628,96 @@ public class AdminController : Controller
                 ["name"] = displayName,
                 ["roles"] = new BsonArray(roles.Select(role => (BsonValue)role)),
                 ["clusterId"] = clusterId,
-                ["passwordChanged"] = !string.IsNullOrWhiteSpace(passwordHash)
+                ["passwordChanged"] = false
             },
             "user",
             email,
             cancellationToken);
 
-        TempData["StatusMessage"] = existingUser == null ? "User added." : "Saved.";
+        TempData["StatusMessage"] = "Saved.";
+        if (needsNewPassword && await GiveTemporaryPasswordAsync(email, null, cancellationToken) is { } given)
+        {
+            TempData["StatusMessage"] = $"Saved. {AccessControlService.NewPasswordForAppWideRole}";
+            PasswordShownOnce.Put(TempData, given, Invitations.GiveTemporaryLine(given));
+        }
+
         return Redirect(back);
     }
 
+    /// <summary>Your own password is changed on the Account page, with your current one (decision 144).</summary>
+    public const string OwnPasswordOnAccountPage = "Change your own password on the Account page.";
+
+    /// <summary>
+    /// "Set a temporary password" on a user's row (decision 144): the admin types one (at least 12 characters) or has the
+    /// app make one; the person's own password stops working, and at the next log-in they choose a new one. The temporary
+    /// password is shown once on the page; it works for 7 days.
+    /// </summary>
+    private async Task<IActionResult> SetTemporaryPasswordAsync(string email, string typed, bool make, string back, CancellationToken cancellationToken)
+    {
+        if (string.Equals(email, AccessControlService.CurrentEmail(User).Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            TempData["ErrorMessage"] = OwnPasswordOnAccountPage;
+            return Redirect(back);
+        }
+
+        var password = make ? null : typed;
+        if (!make && string.IsNullOrWhiteSpace(typed))
+        {
+            TempData["ErrorMessage"] = TemporaryPasswordNeeded;
+            return Redirect(back);
+        }
+
+        if (password is not null && AuthService.NewPasswordProblem(password.Trim()) is { } shortPassword)
+        {
+            TempData["ErrorMessage"] = shortPassword;
+            return Redirect(back);
+        }
+
+        if (await GiveTemporaryPasswordAsync(email, password, cancellationToken) is not { } given)
+        {
+            TempData["ErrorMessage"] = NoSuchAccount;
+            return Redirect(back);
+        }
+
+        TempData["StatusMessage"] = TemporaryPasswordSet;
+        PasswordShownOnce.Put(TempData, given, Invitations.GiveTemporaryLine(given));
+        return Redirect(back);
+    }
+
+    public const string TemporaryPasswordNeeded = "Type a temporary password, or press 'Make one'.";
+    public const string TemporaryPasswordSet = "Temporary password set. Their old password no longer works.";
+
+    /// <summary>Removes the account's own password, then gives a temporary one, with its audit line (never the password).</summary>
+    private async Task<OneTimePassword?> GiveTemporaryPasswordAsync(string email, string? typed, CancellationToken cancellationToken)
+    {
+        // Battery Pass - Kassem Al-Harakeh
+        if (_auth is null || !await _clusterRepository.RemovePasswordAsync(email, cancellationToken)
+            || await _auth.IssueTemporaryPasswordAsync(email, typed, cancellationToken) is not { } given)
+        {
+            return null;
+        }
+
+        await AppendAdminAuditAsync(
+            TemporaryPasswordEvent,
+            "Temporary password set.",
+            new BsonDocument
+            {
+                ["email"] = email,
+                ["setBy"] = AccessControlService.CurrentEmail(User),
+                ["validUntil"] = given.ValidUntil.ToString("O")
+            },
+            "user",
+            email,
+            cancellationToken);
+        return given;
+    }
+
+    /// <summary>The audit line of a temporary password set by an admin (decision 144).</summary>
+    public const string TemporaryPasswordEvent = "security.password.temporarySet";
+
     /// <summary>
     /// "Add user" for an address with no account (G5a): the account without a password, its cluster when one is given, and
-    /// an invitation e-mail. The account is made even when the mail can't go; the admin is told and can send it again.
+    /// a one-time password shown once to the admin, who gives it to the person (decision 144: no e-mail).
     /// </summary>
     private async Task<IActionResult> AddAndInviteAsync(string email, string displayName, IReadOnlyCollection<string> roles, string back, CancellationToken cancellationToken)
     {
@@ -706,19 +748,19 @@ public class AdminController : Controller
             "user",
             email,
             cancellationToken);
-        var invitation = await InviteAsync(email, Invitations.InvitedEvent, "Invitation sent.", cancellationToken);
-        TempData["StatusMessage"] = invitation.Sent ? Invitations.Added : "User added.";
-        if (!invitation.Sent)
+        var invitation = await InviteAsync(email, Invitations.InvitedEvent, "One-time password made.", cancellationToken);
+        TempData["StatusMessage"] = Invitations.Added;
+        if (invitation.Password is { } given)
         {
-            TempData["ErrorMessage"] = Invitations.CouldNotSend;
+            PasswordShownOnce.Put(TempData, given, Invitations.GiveLine(given));
         }
 
         return Redirect(back);
     }
 
     /// <summary>
-    /// "Send a new invitation" on a user's row (G5a): a new one-time password replaces the earlier one, before or after it
-    /// expired. Only for an account whose person hasn't chosen a password yet.
+    /// "Make a new one-time password" on a user's row (G5a, decision 144): a new one-time password, shown once, replaces the
+    /// earlier one, before or after it expired. Only for an account whose person hasn't chosen a password yet.
     /// </summary>
     [HttpPost("clusters/send-invitation")]
     [ValidateAntiForgeryToken]
@@ -737,14 +779,15 @@ public class AdminController : Controller
             return Redirect(back);
         }
 
-        var invitation = await InviteAsync(email, Invitations.ResentEvent, "Invitation sent again.", cancellationToken);
-        if (invitation.Sent)
+        var invitation = await InviteAsync(email, Invitations.ResentEvent, "New one-time password made.", cancellationToken);
+        if (invitation.Password is { } given)
         {
-            TempData["StatusMessage"] = Invitations.SentAgain;
+            TempData["StatusMessage"] = Invitations.MadeAgain;
+            PasswordShownOnce.Put(TempData, given, Invitations.GiveLine(given));
         }
         else
         {
-            TempData["ErrorMessage"] = invitation.Invited ? Invitations.CouldNotSend : Invitations.NoOpenInvitation;
+            TempData["ErrorMessage"] = Invitations.NoOpenInvitation;
         }
 
         return Redirect(back);
@@ -758,11 +801,10 @@ public class AdminController : Controller
         {
             await AppendAdminAuditAsync(
                 eventType,
-                invitation.Sent ? message : $"{message} The e-mail could not be sent.",
+                message,
                 new BsonDocument
                 {
                     ["email"] = email,
-                    ["mailed"] = invitation.Sent,
                     ["validUntil"] = invitation.ValidUntil.ToString("O")
                 },
                 "user",

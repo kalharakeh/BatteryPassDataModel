@@ -1,22 +1,18 @@
-using System.Text.Json;
-using BatteryPassWeb.Configuration;
 using BatteryPassWeb.Controllers;
 using BatteryPassWeb.Dpp.Access;
 using BatteryPassWeb.Services;
 using BatteryPassWeb.Tests.Dpp;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using MongoDB.Bson;
 using MongoDB.Driver;
 
 namespace BatteryPassWeb.Tests.Accounts;
 
 /// <summary>
-/// R13 (E6a): giving guest access. A new address gets an account and G5's invitation, worded as guest access to named
-/// batteries until the end date (<c>kind: "guest-invite"</c>); an existing account gets the grant only, its name and
-/// password as they are (P1, R19). The users page lists the guests apart.
+/// R13 (E6a): giving guest access. A new address gets an account and G5's invitation: a one-time password the admin's
+/// page shows once, for the admin to give (decision 144: no e-mail). An existing account gets the grant only, its name
+/// and password as they are (P1, R19). The users page lists the guests apart.
 /// </summary>
 [Collection(MongoCollection.Name)]
 public sealed class GuestInvitationTests(MongoFixture mongo)
@@ -34,44 +30,19 @@ public sealed class GuestInvitationTests(MongoFixture mongo)
         Assert.Equal("Guest Person", BsonHelpers.GetString(account, "name"));
         Assert.True(Invitations.IsOpen(account));
         Assert.Empty(await rig.Accounts.ClustersOfAsync(GuestRig.Guest)); // a guest joins no customer
-        var mail = Assert.Single(rig.Accounts.Mail.Mails);
-        Assert.Equal(OneTimePasswordMail.GuestInvite, mail.Kind);
-        Assert.Equal(GuestRig.Guest, mail.Email);
-        Assert.Equal(new DateOnly(2027, 3, 31), mail.AccessUntil);
-        Assert.Equal(["VPC8C05-6788"], mail.Batteries);
-        Assert.Equal(GuestRig.Start.AddDays(Invitations.Days), mail.ValidUntil); // the one-time password's 7 days, as G5's
+        var shown = AccountRig.Shown(page);
+        Assert.False(string.IsNullOrEmpty(shown));
+        var line = Assert.IsType<string>(page.TempData[PasswordShownOnce.LineKey]);
+        Assert.StartsWith("Give this one-time password to Guest Person. It works until ", line, StringComparison.Ordinal); // the one-time password's 7 days, as G5's
+        Assert.Contains(GuestRig.Start.AddDays(Invitations.Days).UtcDateTime.ToString("d MMMM yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture), line, StringComparison.Ordinal);
         var grant = Assert.Single(await rig.Grants.ListAsync(null));
         Assert.True(grant.MadeAccount);
         Assert.Equal("Invited, not logged in yet", rig.Grants.StateWords(grant, account));
 
-        // The one-time password works, and the stored request is G5's invitation (the reset limit doesn't count it).
-        Assert.Equal(1, await rig.Accounts.Database.GetCollection<BsonDocument>("passwordResetRequests").CountDocumentsAsync(Builders<BsonDocument>.Filter.Eq("kind", OneTimePasswordMail.Invite)));
-        Assert.Equal(LoginAuthenticationStatus.RequiresTemporaryPasswordChange, (await rig.Accounts.Auth.AuthenticateLoginAsync(GuestRig.Guest, rig.Accounts.Mail.LastTemporaryPassword)).Status);
-    }
-
-    [Fact]
-    public async Task TheFlowsBody_ShouldKeepG5sFields_AndAddTheEndDateAndTheBatteries()
-    {
-        var handler = new CapturingHandler();
-        var sender = new PowerAutomateEmailSender(
-            Options.Create(new BatteryPassOptions { PowerAutomateResetWebhookUrl = "https://flow.example.test/hook" }),
-            new HttpClient(handler),
-            NullLogger<PowerAutomateEmailSender>.Instance);
-
-        await sender.SendOneTimePasswordAsync(new OneTimePasswordMail(
-            OneTimePasswordMail.GuestInvite, "guest@example.test", "Guest", "one-time-1", DateTimeOffset.Parse("2026-12-14T09:30:00Z", System.Globalization.CultureInfo.InvariantCulture), "https://www.example.test/login")
-        {
-            AccessUntil = new DateOnly(2027, 3, 31),
-            Batteries = ["VPC8C05-6788", "VPC8C05-6790"],
-        });
-
-        using var body = JsonDocument.Parse(handler.Body!);
-        Assert.Equal(
-            ["email", "temporaryPassword", "appName", "kind", "name", "validUntil", "signInUrl", "accessUntil", "batteries"],
-            body.RootElement.EnumerateObject().Select(property => property.Name));
-        Assert.Equal("guest-invite", body.RootElement.GetProperty("kind").GetString());
-        Assert.Equal("2027-03-31", body.RootElement.GetProperty("accessUntil").GetString());
-        Assert.Equal("VPC8C05-6788, VPC8C05-6790", body.RootElement.GetProperty("batteries").GetString());
+        // The one-time password works, and the stored request is G5's invitation, as a hash only.
+        Assert.Equal(1, await rig.Accounts.Database.GetCollection<BsonDocument>("passwordResetRequests").CountDocumentsAsync(Builders<BsonDocument>.Filter.Eq("kind", OneTimePasswordKinds.Invite)));
+        Assert.DoesNotContain(shown!, await InvitationTests.EverythingStoredAsync(rig.Accounts), StringComparison.Ordinal);
+        Assert.Equal(LoginAuthenticationStatus.RequiresTemporaryPasswordChange, (await rig.Accounts.Auth.AuthenticateLoginAsync(GuestRig.Guest, shown!)).Status);
     }
 
     [Fact]
@@ -82,7 +53,7 @@ public sealed class GuestInvitationTests(MongoFixture mongo)
         var page = await rig.GrantAsync(email: AccountRig.SouthUser);
 
         Assert.Equal(GuestAccessController.GrantedExisting, page.TempData["StatusMessage"]);
-        Assert.Empty(rig.Accounts.Mail.Mails);
+        Assert.Null(AccountRig.Shown(page)); // no new password for an account that has one
         Assert.Equal("South User", await rig.Accounts.NameOfAsync(AccountRig.SouthUser));
         Assert.True(await rig.Accounts.SignsInAsync(AccountRig.SouthUser, AccountRig.Password));
         Assert.Equal(["south"], await rig.Accounts.ClustersOfAsync(AccountRig.SouthUser));
@@ -162,18 +133,20 @@ public sealed class GuestInvitationTests(MongoFixture mongo)
     }
 
     [Fact]
-    public async Task ACustomerAdmin_ShouldSendTheGuestANewInvitation()
+    public async Task ACustomerAdmin_ShouldMakeTheGuestANewOneTimePassword()
     {
         using var rig = await GuestRig.StartAsync(mongo);
-        await rig.GrantAsync();
+        var first = AccountRig.Shown(await rig.GrantAsync())!;
         var grant = Assert.Single(await rig.Grants.ListAsync(null));
 
         var page = GuestRig.Form(rig.As(AccountRig.NorthAdmin), ("id", grant.Id));
         await page.SendInvitation(CancellationToken.None);
+        var second = AccountRig.Shown(page)!;
 
-        Assert.Equal(Invitations.SentAgain, page.TempData["StatusMessage"]);
-        Assert.Equal(2, rig.Accounts.Mail.Mails.Count);
-        Assert.All(rig.Accounts.Mail.Mails, mail => Assert.Equal(OneTimePasswordMail.GuestInvite, mail.Kind));
+        Assert.Equal(Invitations.MadeAgain, page.TempData["StatusMessage"]);
+        Assert.NotEqual(first, second);
+        Assert.Equal(LoginAuthenticationStatus.Invalid, (await rig.Accounts.Auth.AuthenticateLoginAsync(GuestRig.Guest, first)).Status);
+        Assert.Equal(LoginAuthenticationStatus.RequiresTemporaryPasswordChange, (await rig.Accounts.Auth.AuthenticateLoginAsync(GuestRig.Guest, second)).Status);
     }
 
     [Fact]
@@ -245,16 +218,5 @@ public sealed class GuestInvitationTests(MongoFixture mongo)
 
         var policy = (Microsoft.AspNetCore.Authorization.AuthorizeAttribute)typeof(GuestAccessController).GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), false).Single();
         Assert.Equal("ClusterAdminOrAdmin", policy.Policy);
-    }
-
-    private sealed class CapturingHandler : HttpMessageHandler
-    {
-        public string? Body { get; private set; }
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Body = await request.Content!.ReadAsStringAsync(cancellationToken);
-            return new HttpResponseMessage(System.Net.HttpStatusCode.OK);
-        }
     }
 }

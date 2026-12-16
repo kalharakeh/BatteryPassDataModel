@@ -207,7 +207,6 @@ public sealed class PublicDataHttpTests(MongoFixture mongo)
         services.AddSingleton<AuthenticationSessionService>();
         services.AddSingleton<AccessControlService>();
         services.AddSingleton<PassportQrCodeService>();
-        services.AddSingleton<IEmailSender, NoMail>();
         services.AddSingleton<AuthService>();
         services.AddSingleton(new ExternalApiSecurityService(options.ExternalApiEncryptionKey));
         services.AddSingleton<ExternalApiRepository>();
@@ -307,12 +306,5 @@ public sealed class PublicDataHttpTests(MongoFixture mongo)
         public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task StopAsync(CancellationToken cancellationToken) => throw new OperationCanceledException("stopping took too long");
-    }
-
-    private sealed class NoMail : IEmailSender
-    {
-        public bool IsConfigured => false;
-
-        public Task SendTemporaryPasswordAsync(string recipientEmail, string temporaryPassword, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }

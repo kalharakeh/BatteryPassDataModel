@@ -136,20 +136,6 @@ public sealed class EmailAddressRuleTests(MongoFixture mongo)
     }
 
     [Fact]
-    public async Task ForgotPassword_ShouldStoreLogAndMailNothingForARefusedAddress_AndAnswerAsAlways()
-    {
-        using var rig = await AccountRig.StartAsync(mongo);
-        var login = rig.LoginPage();
-
-        await login.ForgotPassword(Bad, CancellationToken.None);
-
-        Assert.Equal("If an account exists, a temporary password has been sent.", login.TempData["ForgotPasswordMessage"]);
-        Assert.Equal(0, await CountAsync(rig, "passwordResetRequests"));
-        Assert.Equal(0, await CountAsync(rig, "applicationAuditEvents", Builders<BsonDocument>.Filter.Eq("eventType", "security.passwordReset.requested")));
-        Assert.Equal(string.Empty, rig.Mail.LastTemporaryPassword);
-    }
-
-    [Fact]
     public async Task SignIn_ShouldRefuseAnAddressWithALineBreak_AndKeepNoCountForIt()
     {
         using var rig = await AccountRig.StartAsync(mongo);

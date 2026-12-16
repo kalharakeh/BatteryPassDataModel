@@ -12,7 +12,7 @@ namespace BatteryPassWeb.Services;
 /// <see cref="MaxWrongPerSender"/> from one sender within <see cref="Window"/> lock that sender out of that account for
 /// <see cref="LockFor"/>; nobody else. <see cref="MaxWrongPerAccount"/> from all senders together stop a password alone from
 /// signing the account in from a sender that never signed in to it (<see cref="KnownFor"/>); a known sender still gets in.
-/// A temporary password from "Forgot password" is never refused because of a lock. The account is the one the look-up
+/// A temporary password an admin set (decision 144) is never refused because of a lock. The account is the one the look-up
 /// found (its id), whatever spelling was typed; with no account, the typed address cleaned of invisible characters, so
 /// the lock says nothing about which addresses have an account. Everything is in the database, for every app instance.
 /// </summary>

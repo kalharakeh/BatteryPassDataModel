@@ -4,7 +4,7 @@ namespace BatteryPassWeb.Tests.Look;
 
 /// <summary>
 /// G5a on the two users pages: "Add user" asks for no password, each row says whether the person is invited or their
-/// invitation expired, and a row whose person hasn't chosen a password offers "Send a new invitation".
+/// invitation expired, and a row whose person hasn't chosen a password offers "Make a new one-time password" (decision 144).
 /// </summary>
 public sealed class InvitationPagesTests
 {
@@ -27,7 +27,9 @@ public sealed class InvitationPagesTests
         Assert.Contains("@if (user.Invitation is { } invitation)", page, StringComparison.Ordinal);
         Assert.Contains("user.InvitationOpen", page, StringComparison.Ordinal);
         Assert.Contains($"<form method=\"post\" action=\"{action}\">", page, StringComparison.Ordinal);
-        Assert.Contains(">Send a new invitation</button>", page, StringComparison.Ordinal);
+        Assert.Contains(">Make a new one-time password</button>", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("Send a new invitation", page, StringComparison.Ordinal);
+        Assert.Contains("the app sends no e-mail", window, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -35,8 +37,9 @@ public sealed class InvitationPagesTests
     {
         var page = Read("web", "Views", "Login", "ChangeTemporaryPassword.cshtml");
 
-        Assert.Contains("works for 60 minutes", page, StringComparison.Ordinal);
-        Assert.Contains("works for 7 days", page, StringComparison.Ordinal);
+        Assert.Contains("A temporary or one-time password works for 7 days", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("Forgot password", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("60 minutes", page, StringComparison.Ordinal);
         Assert.DoesNotContain("Temporary passwords expire after 60 minutes.", page, StringComparison.Ordinal);
     }
 }

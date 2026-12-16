@@ -195,11 +195,11 @@ public sealed class DemoSweepTests(MongoFixture mongo, ITestOutputHelper output)
             .ToList();
         Assert.True(routes.Count > 50, $"only {routes.Count} routes found");
 
-        // The two signed-out forms, sign in and "Forgot password": what a demo identity changes there, a visitor changes as
-        // well. Their own limits (G5c's reset limit, the sign-in lock) can make the visitor's repeat of the same request
-        // change nothing, so these two routes are not held against the demo identity. Every other route still is.
+        // The signed-out sign-in form: what a demo identity changes there, a visitor changes as well. Its own limit (the
+        // sign-in lock) can make the visitor's repeat of the same request change nothing, so this route is not held against
+        // the demo identity. Every other route still is. (Decision 144 removed the "Forgot password" post.)
         static bool SignInPage(RoutePattern pattern) =>
-            pattern.RawText is "login" or "login/forgot-password";
+            pattern.RawText is "login";
 
         var address = app.Services.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
         using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { BaseAddress = new Uri(address), Timeout = TimeSpan.FromSeconds(60) };
@@ -477,7 +477,6 @@ public sealed class DemoSweepTests(MongoFixture mongo, ITestOutputHelper output)
         services.AddSingleton<AuthenticationSessionService>();
         services.AddSingleton<AccessControlService>();
         services.AddSingleton<PassportQrCodeService>();
-        services.AddSingleton<IEmailSender, NoMail>();
         services.AddSingleton<AuthService>();
         services.AddSingleton(new ExternalApiSecurityService(options.ExternalApiEncryptionKey));
         services.AddSingleton<ExternalApiRepository>();
@@ -539,12 +538,5 @@ public sealed class DemoSweepTests(MongoFixture mongo, ITestOutputHelper output)
         public void SetCookieTokenAndHeader(HttpContext httpContext)
         {
         }
-    }
-
-    private sealed class NoMail : IEmailSender
-    {
-        public bool IsConfigured => false;
-
-        public Task SendTemporaryPasswordAsync(string recipientEmail, string temporaryPassword, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }

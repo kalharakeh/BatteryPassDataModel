@@ -12,7 +12,7 @@ namespace BatteryPassWeb.Tests.Accounts;
 /// <summary>
 /// FU3: an account with no password yet (the first team account before it is claimed) costs a sign-in as long as an address
 /// with no account, so nobody can tell it is unclaimed by the time the answer takes; and the temporary password that
-/// "Forgot password" mails signs the person in even while the account is locked, while wrong passwords stay refused.
+/// an admin sets signs the person in even while the account is locked, while wrong passwords stay refused.
 /// </summary>
 [Collection(MongoCollection.Name)]
 public sealed class FirstAdminSignInTests(MongoFixture mongo)
@@ -57,7 +57,7 @@ public sealed class FirstAdminSignInTests(MongoFixture mongo)
     }
 
     [Fact]
-    public async Task WhileTheAccountIsLocked_ThePersonsMailedTemporaryPasswordSignsThemIn_AndWrongPasswordsAreStillRefused()
+    public async Task WhileTheAccountIsLocked_ATemporaryPasswordSignsThemIn_AndWrongPasswordsAreStillRefused()
     {
         using var rig = await AccountRig.StartAsync(mongo);
         for (var attempt = 0; attempt < 10; attempt++)
@@ -66,11 +66,7 @@ public sealed class FirstAdminSignInTests(MongoFixture mongo)
         }
 
         Assert.Equal(Refused, await SignInAsync(rig, "203.0.113.7", AccountRig.Team, AccountRig.Password)); // locked: even the right password
-        var forgot = rig.LoginPage();
-        forgot.HttpContext.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.7");
-        await forgot.ForgotPassword(AccountRig.Team, CancellationToken.None);
-        var temporary = rig.Mail.LastTemporaryPassword;
-        Assert.False(string.IsNullOrEmpty(temporary));
+        var temporary = await rig.TemporaryPasswordAsync(AccountRig.Team); // set by another team member (decision 144)
 
         Assert.Equal(Refused, await SignInAsync(rig, "203.0.113.7", AccountRig.Team, "another-wrong-guess"));
         Assert.Equal(Refused, await SignInAsync(rig, "203.0.113.7", AccountRig.Team, AccountRig.Password));
@@ -85,9 +81,7 @@ public sealed class FirstAdminSignInTests(MongoFixture mongo)
         await rig.Database.GetCollection<BsonDocument>("users").UpdateOneAsync(
             Builders<BsonDocument>.Filter.Eq("email", Unclaimed),
             Builders<BsonDocument>.Update.Unset("passwordHash"));
-        var forgot = rig.LoginPage();
-        forgot.HttpContext.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.60");
-        await forgot.ForgotPassword(AccountRig.Team2, CancellationToken.None); // an active "Forgot password" request for Team2
+        await rig.TemporaryPasswordAsync(AccountRig.Team2); // a working temporary password for Team2
 
         async Task<long> CostAsync(string email)
         {

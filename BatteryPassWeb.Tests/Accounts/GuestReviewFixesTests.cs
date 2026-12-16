@@ -48,7 +48,7 @@ public sealed class GuestReviewFixesTests(MongoFixture mongo)
         var page = AccountRig.Form(rig.Accounts.ClusterAdmin(AccountRig.NorthAdmin), ("change", "password"), ("email", X), ("password", AccountRig.Typed), ("passwordConfirmation", AccountRig.Typed));
         await page.SaveUser(CancellationToken.None);
         Assert.Equal(AccessControlService.CantChangeThisAccount, Error(page));
-        Assert.False(await rig.Accounts.SignsInAsync(X, AccountRig.Typed));
+        Assert.False(await rig.Accounts.GetsInAsync(X, AccountRig.Typed));
         var rename = AccountRig.Form(rig.Accounts.ClusterAdmin(AccountRig.NorthAdmin), ("change", "name"), ("email", X), ("name", "Taken over"));
         await rename.SaveUser(CancellationToken.None);
         Assert.NotEqual("Taken over", await rig.Accounts.NameOfAsync(X));
@@ -102,13 +102,11 @@ public sealed class GuestReviewFixesTests(MongoFixture mongo)
         await rig.Store.SetPackClusterAsync(rig.Other, "south");
         await rig.GrantAsync(email: X, pack: rig.Other, by: AccountRig.SouthAdmin, cluster: "south");
         var north = (await rig.Grants.ListAsync(null)).Single(grant => grant.ClusterId == "north");
-        var mails = rig.Accounts.Mail.Mails.Count;
-
         var page = GuestRig.Form(rig.As(AccountRig.NorthAdmin), ("id", north.Id));
         await page.SendInvitation(CancellationToken.None);
 
         Assert.Equal(AccessControlService.CantChangeThisAccount, Error(page));
-        Assert.Equal(mails, rig.Accounts.Mail.Mails.Count);
+        Assert.Null(AccountRig.Shown(page));
         var view = await rig.Accounts.Services.GetRequiredService<BatteryPassWeb.Dpp.Pages.GuestPages>().ForAsync(new HashSet<string>(["north"]), false);
         Assert.False(view.Rows.Single().MayResend); // nor is it offered
     }

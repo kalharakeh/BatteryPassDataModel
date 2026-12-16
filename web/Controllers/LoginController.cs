@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 using MongoDB.Bson;
 
 namespace BatteryPassWeb.Controllers;
@@ -19,15 +20,18 @@ public class LoginController : Controller
     private readonly AuthService _authService;
     private readonly ApplicationAuditService _applicationAuditService;
     private readonly AuthenticationSessionService _authenticationSessionService;
+    private readonly string _passwordHelpEmail;
 
     public LoginController(
         AuthService authService,
         ApplicationAuditService applicationAuditService,
-        AuthenticationSessionService authenticationSessionService)
+        AuthenticationSessionService authenticationSessionService,
+        IOptions<BatteryPassOptions>? options = null)
     {
         _authService = authService;
         _applicationAuditService = applicationAuditService;
         _authenticationSessionService = authenticationSessionService;
+        _passwordHelpEmail = options?.Value.PasswordHelpEmail ?? string.Empty;
     }
 
     [HttpGet("")]
@@ -39,7 +43,7 @@ public class LoginController : Controller
             return Redirect(safeReturnUrl ?? StartPage(User));
         }
 
-        return View(new LoginViewModel { ReturnUrl = safeReturnUrl ?? string.Empty });
+        return View(new LoginViewModel { ReturnUrl = safeReturnUrl ?? string.Empty, PasswordHelpEmail = _passwordHelpEmail });
     }
 
     [HttpPost("")]
@@ -60,6 +64,7 @@ public class LoginController : Controller
         if (loginResult.Status != LoginAuthenticationStatus.Authenticated || loginResult.Principal == null)
         {
             model.ErrorMessage = SignInAttempts.Words; // the same words for every refusal (H1 round two)
+            model.PasswordHelpEmail = _passwordHelpEmail;
             return View(model);
         }
 
@@ -75,50 +80,8 @@ public class LoginController : Controller
         return Redirect(StartPage(principal));
     }
 
-    private const string ForgotPasswordAnswer = "If an account exists, a temporary password has been sent.";
-
-    [HttpPost("forgot-password")]
-    [EnableRateLimiting(SecurityRateLimitPolicyNames.Login)]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ForgotPassword([FromForm] string email, CancellationToken cancellationToken)
-    {
-        // Finding W6: an address that isn't one is stored, logged and mailed nowhere; the answer is the same as always.
-        if (EmailAddressRule.Problem(email) is not null)
-        {
-            TempData["ForgotPasswordMessage"] = ForgotPasswordAnswer;
-            return Redirect("/login");
-        }
-
-        var remoteIp = HttpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty;
-        var outcome = await _authService.CreatePasswordResetAsync(
-            email,
-            remoteIp,
-            RequestBaseUrl(),
-            cancellationToken);
-        // Weak spot W19: an address with no account leaves no audit line; an account over its limit got its one line an
-        // hour from the service.
-        if (outcome == PasswordResetOutcome.Issued)
-        {
-            var account = email.Trim().ToLowerInvariant();
-            await _applicationAuditService.AppendApplicationAuditEventAsync(
-                "security.passwordReset.requested",
-                account,
-                "anonymous",
-                "login",
-                "Password reset requested.",
-                new BsonDocument
-                {
-                    ["email"] = account,
-                    ["remoteIp"] = remoteIp
-                },
-                "account",
-                account,
-                cancellationToken: cancellationToken);
-        }
-
-        TempData["ForgotPasswordMessage"] = ForgotPasswordAnswer;
-        return Redirect("/login");
-    }
+    // Decision 144: there is no "Forgot password" request any more (its POST address is gone): the app sends no
+    // e-mail. The log-in page's link opens the person's own mail program instead, and an admin sets a temporary password.
 
     [HttpGet("change-temporary-password")]
     public IActionResult ChangeTemporaryPassword()
@@ -161,7 +124,7 @@ public class LoginController : Controller
             return View(model);
         }
 
-        TempData["ForgotPasswordMessage"] = "Password changed. Log in with your new password.";
+        TempData["PasswordChangedMessage"] = "Password changed. Log in with your new password.";
         await _applicationAuditService.AppendApplicationAuditEventAsync(
             "security.password.changed",
             model.Email.Trim().ToLowerInvariant(),
@@ -209,8 +172,6 @@ public class LoginController : Controller
 
     /// <summary>The sender a sign-in counts against: the client address exactly as the sign-in rate limiter takes it (H1 round two).</summary>
     public static string Sender(HttpContext context) => context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-
-    private string RequestBaseUrl() => $"{Request.Scheme}://{Request.Host}";
 
     private string? SafeInteractiveReturnUrl(string? returnUrl)
     {

@@ -43,7 +43,7 @@ public sealed class ConditionalAccountWriteTests(MongoFixture mongo)
         Assert.True(await rig.Clusters.ChangeIfAClusterAdminMayAsync(AccountRig.NorthUser, North, null, BCrypt.Net.BCrypt.HashPassword(AccountRig.Typed, 4)));
         Assert.True(await rig.Clusters.ChangeIfAClusterAdminMayAsync(AccountRig.NorthUser, North, "North Person", null));
 
-        Assert.True(await rig.SignsInAsync(AccountRig.NorthUser, AccountRig.Typed));
+        Assert.True(await rig.GetsInAsync(AccountRig.NorthUser, AccountRig.Typed));
         Assert.Equal("North Person", await rig.NameOfAsync(AccountRig.NorthUser));
     }
 

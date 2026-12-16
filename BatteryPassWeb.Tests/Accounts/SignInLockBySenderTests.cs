@@ -11,7 +11,7 @@ namespace BatteryPassWeb.Tests.Accounts;
 /// H1 round two, point 1 (the manager's rule): guessing is slowed for the guesser, never for the owner of the account.
 /// Wrong passwords are counted per account and per sender: ten from one sender lock that sender out of that account, and
 /// nobody else. Fifty from all senders together stop a password alone from signing in from a sender that never signed in
-/// to the account before. A temporary password from "Forgot password" is never refused because of a lock, and the Account
+/// to the account before. A temporary password an admin sets is never refused because of a lock, and the Account
 /// page is limited only by its own session's sender. Every refusal says the same words. All through the pages.
 /// </summary>
 [Collection(MongoCollection.Name)]
@@ -104,11 +104,7 @@ public sealed class SignInLockBySenderTests(MongoFixture mongo)
             await WrongAsync(rig, $"203.0.113.{sender}", Owner, 10);
         }
 
-        var forgot = From(rig.LoginPage(), "203.0.113.1"); // the locked sender itself, and a new one for the account
-        await forgot.ForgotPassword(Owner, CancellationToken.None);
-        await rig.Auth.MailsHandledAsync();
-        var temporary = rig.Mail.LastTemporaryPassword;
-        Assert.False(string.IsNullOrEmpty(temporary));
+        var temporary = await rig.TemporaryPasswordAsync(Owner); // set by an admin (decision 144), typed from the locked sender itself
 
         Assert.Equal("change temporary password", await SignInAsync(rig, "203.0.113.1", Owner, temporary));
         var change = await From(rig.LoginPage(), "203.0.113.1").ChangeTemporaryPassword(

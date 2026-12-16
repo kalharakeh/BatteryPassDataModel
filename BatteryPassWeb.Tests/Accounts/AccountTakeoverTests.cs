@@ -29,7 +29,7 @@ public sealed class AccountTakeoverTests(MongoFixture mongo)
         await northAdmin.SaveUser(CancellationToken.None);
 
         Assert.True(await rig.SignsInAsync(email, AccountRig.Password));
-        Assert.False(await rig.SignsInAsync(email, AccountRig.Typed));
+        Assert.False(await rig.GetsInAsync(email, AccountRig.Typed));
         Assert.Equal(name, await rig.NameOfAsync(email));
         Assert.Contains("north", await rig.ClustersOfAsync(email));
         Assert.Equal(AlreadyHasAnAccount, northAdmin.TempData["StatusMessage"]);
@@ -67,7 +67,7 @@ public sealed class AccountTakeoverTests(MongoFixture mongo)
         await name.SaveUser(CancellationToken.None);
 
         Assert.True(await rig.SignsInAsync(email, AccountRig.Password));
-        Assert.False(await rig.SignsInAsync(email, AccountRig.Typed));
+        Assert.False(await rig.GetsInAsync(email, AccountRig.Typed));
         Assert.NotEqual("Taken over", await rig.NameOfAsync(email));
         Assert.Equal(OnlyTheTeam, password.TempData["ErrorMessage"]);
         Assert.Equal(OnlyTheTeam, name.TempData["ErrorMessage"]);
@@ -83,7 +83,7 @@ public sealed class AccountTakeoverTests(MongoFixture mongo)
         await northAdmin.SaveUser(CancellationToken.None);
         await AccountRig.Form(rig.ClusterAdmin(AccountRig.NorthAdmin), ("change", "name"), ("email", AccountRig.NorthUser), ("name", "North Person")).SaveUser(CancellationToken.None);
 
-        Assert.True(await rig.SignsInAsync(AccountRig.NorthUser, AccountRig.Typed));
+        Assert.True(await rig.GetsInAsync(AccountRig.NorthUser, AccountRig.Typed));
         Assert.Equal("North Person", await rig.NameOfAsync(AccountRig.NorthUser));
     }
 
@@ -91,38 +91,39 @@ public sealed class AccountTakeoverTests(MongoFixture mongo)
     public async Task AddUser_ShouldCreateTheAccount_WhenTheAddressHasNone()
     {
         using var rig = await AccountRig.StartAsync(mongo);
-        await AccountRig.Form(rig.ClusterAdmin(AccountRig.NorthAdmin),
+        var page = AccountRig.Form(rig.ClusterAdmin(AccountRig.NorthAdmin),
             ("name", "New Person"), ("email", "new.person@example.test"), ("password", AccountRig.Typed), ("passwordConfirmation", AccountRig.Typed),
-            ("clusterId", "north"), ("role", "member")).SaveUser(CancellationToken.None);
+            ("clusterId", "north"), ("role", "member"));
+        await page.SaveUser(CancellationToken.None);
 
-        // G5a: the account is made and invited; a typed password is no longer taken.
-        Assert.Equal(OneTimePasswordMail.Invite, Assert.Single(rig.Mail.Mails).Kind);
-        Assert.False(await rig.SignsInAsync("new.person@example.test", AccountRig.Typed));
+        // G5a: the account is made and invited (its one-time password shown once); a typed password is no longer taken.
+        Assert.NotNull(AccountRig.Shown(page));
+        Assert.False(await rig.GetsInAsync("new.person@example.test", AccountRig.Typed));
         Assert.Equal("New Person", await rig.NameOfAsync("new.person@example.test"));
         Assert.Equal(["north"], await rig.ClustersOfAsync("new.person@example.test"));
     }
 
     // (c) An account made beforehand by a cluster admin, then given a role by the team.
     [Fact]
-    public async Task TheTeamGivingARole_ShouldNeedANewPassword_WhenTheAccountHadNone()
+    public async Task TheTeamGivingARole_ShouldMakeANewTemporaryPassword_WhenTheAccountHadNone()
     {
         using var rig = await AccountRig.StartAsync(mongo);
         const string email = "future.msa@example.test";
-        await AccountRig.Form(rig.ClusterAdmin(AccountRig.NorthAdmin),
-            ("email", email), ("password", AccountRig.Typed), ("passwordConfirmation", AccountRig.Typed), ("clusterId", "north")).SaveUser(CancellationToken.None);
+        var made = AccountRig.Form(rig.ClusterAdmin(AccountRig.NorthAdmin),
+            ("email", email), ("password", AccountRig.Typed), ("passwordConfirmation", AccountRig.Typed), ("clusterId", "north"));
+        await made.SaveUser(CancellationToken.None);
+        var invitation = AccountRig.Shown(made)!; // the customer admin knows this one
 
-        var withoutPassword = AccountRig.Form(rig.TeamMember(), ("change", "access"), ("email", email), ("name", "Authority"), ("systemRole", AccessControlService.RoleMarketSurveillanceAuthority));
-        await withoutPassword.SaveUser(CancellationToken.None);
+        var access = AccountRig.Form(rig.TeamMember(), ("change", "access"), ("email", email), ("name", "Authority"), ("systemRole", AccessControlService.RoleMarketSurveillanceAuthority));
+        await access.SaveUser(CancellationToken.None);
 
-        Assert.Equal([AccessControlService.RoleNormalUser], await rig.RolesOfAsync(email));
-        Assert.Equal(AccessControlService.NewPasswordForAppWideRole, withoutPassword.TempData["ErrorMessage"]);
-
-        await AccountRig.Form(rig.TeamMember(), ("change", "access"), ("email", email), ("name", "Authority"), ("systemRole", AccessControlService.RoleMarketSurveillanceAuthority),
-            ("password", "the-teams-new-password-1"), ("passwordConfirmation", "the-teams-new-password-1")).SaveUser(CancellationToken.None);
-
+        // Decision 144: the app makes the new password itself, shown once to the team; the customer admin's one stops working.
         Assert.Equal([AccessControlService.RoleMarketSurveillanceAuthority], await rig.RolesOfAsync(email));
-        Assert.False(await rig.SignsInAsync(email, AccountRig.Typed));
-        Assert.True(await rig.SignsInAsync(email, "the-teams-new-password-1"));
+        Assert.Equal($"Saved. {AccessControlService.NewPasswordForAppWideRole}", access.TempData["StatusMessage"]);
+        var shown = AccountRig.Shown(access)!;
+        Assert.False(await rig.GetsInAsync(email, invitation));
+        Assert.False(await rig.GetsInAsync(email, AccountRig.Typed));
+        Assert.True(await rig.AsksForANewPasswordAsync(email, shown));
     }
 
     [Fact]

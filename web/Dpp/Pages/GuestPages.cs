@@ -94,7 +94,7 @@ public sealed class GuestPages(GuestGrants grants, BatteryPages batteries, Clust
             today.AddMonths(GuestAccess.MaxMonths).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
     }
 
-    /// <summary>Review S2: a new invitation only where "Send a new invitation" on the users list would be allowed (R19).</summary>
+    /// <summary>Review S2: a new one-time password only where "Make a new one-time password" on the users list would be allowed (R19).</summary>
     private async Task<bool> MayLookAfterAsync(string email, MongoDB.Bson.BsonDocument? account, IReadOnlySet<string> managed, CancellationToken cancellationToken) =>
         account is not null
         && AccessControlService.ClusterAdminMayChangeNameAndPassword(
