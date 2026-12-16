@@ -13,7 +13,14 @@
 <section class="bp-card bp-console-form-card bp-tab-intro mt-4" id="guests">
     <div>
         <h2>Guests</h2>
-        <p>People outside your customer, such as a workshop or a consultant you hire. A guest sees only the batteries you choose, as your users see them, until the last day you set. They see nothing else and change nothing.</p>
+        @if (returnTo is null)
+        {
+            <p>People outside your customer, such as a workshop or a consultant you hire. A guest sees only the batteries you choose, as your users see them, until the last day you set. They see nothing else and change nothing.</p>
+        }
+        else
+        {
+            <p>The guests of every customer: people outside a customer, such as a workshop or a consultant. A guest sees only the batteries chosen for them, as that customer's users see them, until the last day set. They see nothing else and change nothing.</p>
+        }
     </div>
     <div class="bp-tab-intro-actions">
         <span class="bp-counts">@Model.Rows.Count(row => row.Open) active</span>
@@ -76,7 +83,7 @@
 
 <section class="bp-card bp-list-card mt-4" aria-label="Guests">
     <div class="bp-list-tools">
-        <h2>Your guests</h2>
+        <h2>@(returnTo is null ? "Your guests" : "Every customer's guests")</h2>
     </div>
     @if (Model.Rows.Count == 0)
     {
