@@ -26,7 +26,7 @@ public sealed class InvitationPagesTests
 
         Assert.Contains("@if (user.Invitation is { } invitation)", page, StringComparison.Ordinal);
         Assert.Contains("user.InvitationOpen", page, StringComparison.Ordinal);
-        Assert.Contains($"<form method=\"post\" action=\"{action}\">", page, StringComparison.Ordinal);
+        Assert.Contains($"<form method=\"post\" action=\"{action}\" data-password-in-place>", page, StringComparison.Ordinal); // in place (decision 145)
         Assert.Contains(">Make a new one-time password</button>", page, StringComparison.Ordinal);
         Assert.DoesNotContain("Send a new invitation", page, StringComparison.Ordinal);
         Assert.Contains("the app sends no e-mail", window, StringComparison.Ordinal);

@@ -53,11 +53,11 @@ public sealed class UsersTabTests
         Assert.Equal(2, tab.Split("@{ Cells(); }").Length - 1);
         Assert.Contains("<h3>Name and access</h3>", row, StringComparison.Ordinal);
         Assert.Contains("<h3>Clusters</h3>", row, StringComparison.Ordinal);
-        Assert.Contains("<h3>Set a temporary password</h3>", row, StringComparison.Ordinal);
+        Assert.Contains("<h3>Reset password</h3>", row, StringComparison.Ordinal);
         Assert.Equal(2, row.Split("action=\"/admin/clusters/save-user\"").Length - 1);
         Assert.Contains("action=\"/admin/clusters/delete-user\"", row, StringComparison.Ordinal);
         Assert.Contains("action=\"/admin/clusters/assign-user\"", row, StringComparison.Ordinal);
-        Assert.True(row.IndexOf("<div class=\"bp-danger-zone\">", StringComparison.Ordinal) > row.IndexOf("<h3>Set a temporary password</h3>", StringComparison.Ordinal));
+        Assert.True(row.IndexOf("<div class=\"bp-danger-zone\">", StringComparison.Ordinal) > row.IndexOf("<h3>Reset password</h3>", StringComparison.Ordinal));
         Assert.Contains("action=\"/admin/clusters/delete-account\"", row, StringComparison.Ordinal);
         Assert.DoesNotContain("<table", tab, StringComparison.Ordinal);
     }

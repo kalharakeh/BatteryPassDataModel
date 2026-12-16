@@ -509,6 +509,7 @@ public class AdminController : Controller
     public const string LastTeamAccount = "This is the last team account, so it keeps its access.";
 
     [HttpPost("clusters/save-user")]
+    [PasswordInPlace]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SaveUser(CancellationToken cancellationToken)
     {
@@ -788,6 +789,7 @@ public class AdminController : Controller
     /// earlier one, before or after it expired. Only for an account whose person hasn't chosen a password yet.
     /// </summary>
     [HttpPost("clusters/send-invitation")]
+    [PasswordInPlace]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SendInvitation(CancellationToken cancellationToken)
     {

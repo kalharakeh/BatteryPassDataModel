@@ -10,9 +10,9 @@ the only way. (It replaces the Power Automate set-up that used to mail reset and
    helper: subject "Battery Pass: please reset my password", text "Please reset the Battery Pass password for: " and the
    address they typed in the log-in box.
 2. An admin opens the person's row: the team on Admin, Users (anyone); a customer admin on their Users page (only people
-   of their own customers who have no role across the app). Under **Set a temporary password** they type one (at least 12
-   characters) or press **Make one**.
-3. The page shows the temporary password **once**, with a copy button and the line "Give this temporary password to …
+   of their own customers who have no role across the app), presses **Reset password** and confirms ("Reset …'s
+   password? Their current password stops working."). The app makes the temporary password; nobody types one.
+3. The row shows the temporary password **once**, in place, without reloading the page, with a copy button and the line "Give this temporary password to …
    It works until … (UTC); at the next log-in they choose their own." It is never stored as text (only its hash), never
    logged and never shown again; if it gets lost, set a new one.
 4. The person's old password stops working at once, and their open sessions end. The temporary password works for
@@ -27,7 +27,8 @@ password for their own account: their own password is changed on the Account pag
 "Add user" (team or customer admin) and "Give guest access" for a new address make the account with a one-time password
 that works for 7 days. The page shows it once: "Give this one-time password to … It works until … (UTC); at the first
 log-in they choose their own." Until the person logs in, their row offers **Make a new one-time password**, shown the same
-way; the earlier one stops working.
+way; the earlier one stops working. Both show in place: in the add window, or in the person's row, without reloading the
+page (with JavaScript off, the next page shows them once instead).
 
 Giving an account access across the app for the first time makes a new temporary password the same way (someone else
 may know the old one), shown once after saving.

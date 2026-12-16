@@ -256,13 +256,13 @@ public sealed class TemporaryPasswordTests(MongoFixture mongo)
     }
 
     [Fact]
-    public async Task TheRows_ShouldOfferSetATemporaryPassword_WithMakeOne()
+    public async Task TheRows_ShouldOfferResetPassword_ThatMakesOne()
     {
         foreach (var page in new[] { new[] { "Admin", "Clusters.cshtml" }, new[] { "ClusterAdmin", "Users.cshtml" } })
         {
             var view = await File.ReadAllTextAsync(DppTestFiles.RepoFile(["web", "Views", .. page]));
-            Assert.Contains("Set a temporary password", view, StringComparison.Ordinal);
-            Assert.Contains("name=\"make\"", view, StringComparison.Ordinal);
+            Assert.Contains(">Reset password</button>", view, StringComparison.Ordinal); // decision 145
+            Assert.Contains("<input type=\"hidden\" name=\"make\" value=\"1\" />", view, StringComparison.Ordinal);
             Assert.Contains("Make a new one-time password", view, StringComparison.Ordinal);
             Assert.DoesNotContain("Send a new invitation", view, StringComparison.Ordinal);
             Assert.DoesNotContain("passwordConfirmation", view, StringComparison.Ordinal);

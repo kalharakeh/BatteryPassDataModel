@@ -62,7 +62,7 @@ public sealed class AdminDenseConsoleLayoutTests
 
         // Decision 144: the team sets a temporary password, shown once, so there is nothing to type twice on its page.
         Assert.DoesNotContain("name=\"passwordConfirmation\"", clusters);
-        Assert.Contains("_PasswordReveal", clusters);
+        Assert.DoesNotContain("_PasswordReveal", clusters); // decision 145: nothing to type on the team's users page
         Assert.Contains("<svg class=\"bp-action-icon\"", clusters);
         Assert.Contains("name=\"passwordConfirmation\"", account);
         Assert.Contains("Confirm password", account);

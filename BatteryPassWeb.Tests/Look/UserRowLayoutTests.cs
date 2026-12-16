@@ -2,9 +2,9 @@ using BatteryPassWeb.Tests.Dpp;
 
 namespace BatteryPassWeb.Tests.Look;
 
-/// <summary>Package UC and decision 144: a user's row, on the team's page and on a customer admin's, has two cards side by
-/// side and "Set a temporary password" across; its field and buttons are on one line with the hint under them; and "Name and
-/// access" says a new temporary password comes with access across the app only once such an access is picked.</summary>
+/// <summary>Package UC and decisions 144-145: a user's row, on the team's page and on a customer admin's, has two cards side
+/// by side and "Reset password" across, one button whose answer shows in the row; and "Name and access" says a new temporary
+/// password comes with access across the app only once such an access is picked.</summary>
 public sealed class UserRowLayoutTests
 {
     private static string TeamPage => File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "Admin", "Clusters.cshtml"));
@@ -27,28 +27,23 @@ public sealed class UserRowLayoutTests
 
         Assert.Contains("href=\"~/css/bp-user-forms.css\"", page, StringComparison.Ordinal);
         Assert.Contains("<div class=\"bp-row-panel bp-console-form-card bp-user-panel\">", page, StringComparison.Ordinal);
-        Assert.Contains("<section class=\"bp-subcard bp-panel-wide bp-invitation\">", page, StringComparison.Ordinal);
-        Assert.Matches("<section class=\"bp-subcard bp-panel-wide\">\\s*<h3>Set a temporary password</h3>", page);
+        Assert.Contains("<section class=\"bp-subcard bp-panel-wide bp-invitation\" data-password-place>", page, StringComparison.Ordinal);
+        Assert.Matches("<section class=\"bp-subcard bp-panel-wide\" data-password-place>\\s*<h3>Reset password</h3>", page);
         Assert.Contains(".bp-row-panel.bp-user-panel {\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n}", Css, StringComparison.Ordinal);
     }
 
     [Theory]
     [MemberData(nameof(Pages))]
-    public void TheNewPassword_ShouldPutBothFieldsOnOneLine_WithTheHintUnderTheRow(string which)
+    public void ResetPassword_ShouldBeOneButton_WithItsAnswerInTheRow(string which)
     {
         var page = Page(which);
-        var card = page[page.IndexOf("<h3>Set a temporary password</h3>", StringComparison.Ordinal)..];
-        card = card[..card.IndexOf("</form>", StringComparison.Ordinal)];
+        var card = page[page.IndexOf("<h3>Reset password</h3>", StringComparison.Ordinal)..];
+        card = card[..card.IndexOf("</section>", StringComparison.Ordinal)];
 
-        Assert.Contains("class=\"bp-password-pair\" autocomplete=\"off\">", card, StringComparison.Ordinal);
-        // The hint is under both fields, not inside the first one's label, and the field still names it.
-        Assert.Contains("aria-describedby=\"password-hint-@user.Email\"", card, StringComparison.Ordinal);
-        Assert.Matches("</label>\\s*<small id=\"password-hint-@user.Email\" class=\"text-secondary bp-pair-full\">At least 12 characters.</small>", card);
-        Assert.Contains("<div class=\"bp-pair-button\">", card, StringComparison.Ordinal);
-        Assert.Contains(">Set this password</button>", card, StringComparison.Ordinal);
-        Assert.Contains("<button type=\"submit\" name=\"make\" value=\"1\" class=\"bp-secondary-button\" formnovalidate>Make one</button>", card, StringComparison.Ordinal);
+        Assert.Contains("<div><button type=\"submit\" class=\"bp-secondary-button bp-button-compact\" data-confirm-action", card, StringComparison.Ordinal);
+        Assert.Contains("<div class=\"bp-password-answer\" data-password-answer aria-live=\"polite\" hidden></div>", card, StringComparison.Ordinal);
+        Assert.DoesNotContain("bp-password-pair", card, StringComparison.Ordinal);
         Assert.DoesNotContain("passwordConfirmation", card, StringComparison.Ordinal);
-        Assert.Contains(".bp-password-pair .bp-password-reveal {\n  block-size: auto;\n}", Css, StringComparison.Ordinal);
     }
 
     [Fact]

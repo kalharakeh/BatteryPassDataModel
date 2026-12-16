@@ -55,6 +55,14 @@
             confirmModal.querySelector('[role="dialog"]')?.setAttribute('aria-busy', 'true');
         }
 
+        // A password made in place (decision 145): the users pages' script posts it and shows it in the row.
+        if (pendingForm.hasAttribute('data-password-in-place') && typeof window.bpPasswordInPlace === 'function') {
+            confirmModal.hidden = true;
+            window.bpPasswordInPlace(pendingForm, pendingButton);
+            pendingForm = null;
+            return;
+        }
+
         pendingForm.submit();
     });
 })();

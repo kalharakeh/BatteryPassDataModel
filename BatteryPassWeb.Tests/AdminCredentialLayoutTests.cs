@@ -12,8 +12,11 @@ public sealed class AdminCredentialLayoutTests
         Assert.Contains("<h2>API tokens</h2>", clusters);
         Assert.DoesNotContain(">Battery secrets</a>", clusters);
         Assert.DoesNotContain("Battery secrets", clusters);
-        Assert.Contains("_PasswordReveal", clusters);
-        Assert.Contains("_PasswordReveal", clusterUsers);
+        // Decision 145: the users pages type no password any more; the app makes them and shows them in place.
+        Assert.DoesNotContain("_PasswordReveal", clusters);
+        Assert.DoesNotContain("_PasswordReveal", clusterUsers);
+        Assert.Contains(">Reset password</button>", clusters);
+        Assert.Contains(">Reset password</button>", clusterUsers);
         Assert.Contains(".bp-tab-row", css);
         Assert.Contains("flex-wrap: nowrap", css);
     }

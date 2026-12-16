@@ -53,14 +53,14 @@
         </div>
     </section>
 
-    <dialog id="add-user-dialog" class="bp-modal-panel bp-dialog bp-dialog-wide bp-console-form-card bp-user-dialog" aria-labelledby="add-user-title">
-        <form method="post" action="/cluster-admin/users/save" class="bp-dialog-form">
+    <dialog id="add-user-dialog" class="bp-modal-panel bp-dialog bp-dialog-wide bp-console-form-card bp-user-dialog" aria-labelledby="add-user-title" data-password-place>
+        <form method="post" action="/cluster-admin/users/save" class="bp-dialog-form" data-password-in-place data-password-then-list>
             @Html.AntiForgeryToken()
             <div>
                 <h2 id="add-user-title">Add a user</h2>
                 <p class="bp-help-text mb-0">They join one of your customers straight away. The app makes a one-time password and shows it to you once: give it to them yourself (the app sends no e-mail). It works for 7 days, and at their first log-in they choose their own password. If the person already has an account, they are only added to your customer: their name and password stay as they are.</p>
             </div>
-            <div class="bp-field-pairs">
+            <div class="bp-field-pairs" data-password-hide-after>
                 <label>
                     Name
                     <input type="text" name="name" placeholder="Display name" />
@@ -92,9 +92,11 @@
                     </span>
                 </label>
             </div>
+            <div class="bp-password-answer" data-password-answer aria-live="polite" hidden></div>
             <div class="bp-dialog-actions">
-                <button type="submit" formmethod="dialog" formnovalidate class="bp-secondary-button">Cancel</button>
-                <button type="submit" class="bp-primary-button">Add user</button>
+                <button type="submit" formmethod="dialog" formnovalidate class="bp-secondary-button" data-password-hide-after>Cancel</button>
+                <button type="submit" class="bp-primary-button" data-password-hide-after>Add user</button>
+                <button type="button" class="bp-primary-button" data-password-done hidden>Done</button>
             </div>
         </form>
     </dialog>
@@ -180,14 +182,15 @@
                     {
                         if (mayChangeAccount.Contains(user.Email) && user.InvitationOpen)
                         {
-                        <section class="bp-subcard bp-panel-wide bp-invitation">
+                        <section class="bp-subcard bp-panel-wide bp-invitation" data-password-place>
                             <h3>Invitation</h3>
                             <p class="text-secondary mb-0">@(user.Invitation). A new one-time password, shown here once, replaces the earlier one.</p>
-                            <form method="post" action="/cluster-admin/users/send-invitation">
+                            <form method="post" action="/cluster-admin/users/send-invitation" data-password-in-place>
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="email" value="@user.Email" />
                                 <div><button type="submit" class="bp-secondary-button bp-button-compact">Make a new one-time password</button></div>
                             </form>
+                            <div class="bp-password-answer" data-password-answer aria-live="polite" hidden></div>
                         </section>
                         }
                         if (mayChangeAccount.Contains(user.Email))
@@ -263,26 +266,17 @@
                         </section>
                         if (mayChangeAccount.Contains(user.Email))
                         {
-                        <section class="bp-subcard bp-panel-wide">
-                            <h3>Set a temporary password</h3>
-                            <p class="text-secondary small">For someone who forgot their password. Their old password stops working; the temporary one is shown here once, for you to give them. It works for 7 days, and at the next log-in they choose their own.</p>
-                            <form method="post" action="/cluster-admin/users/save" class="bp-password-pair" autocomplete="off">
+                        <section class="bp-subcard bp-panel-wide" data-password-place>
+                            <h3>Reset password</h3>
+                            <p class="text-secondary small">For someone who forgot their password. The app makes a temporary password and shows it here once, for you to give them. Their current password stops working; the temporary one works for 7 days, and at the next log-in they choose their own.</p>
+                            <form method="post" action="/cluster-admin/users/save" data-password-in-place>
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="change" value="password" />
                                 <input type="hidden" name="email" value="@user.Email" />
-                                <label>
-                                    Temporary password
-                                    <span class="bp-password-field">
-                                        <input type="password" name="password" placeholder="Type one, or press 'Make one'" autocomplete="new-password" minlength="12" aria-describedby="password-hint-@user.Email" />
-                                        @await Html.PartialAsync("_PasswordReveal")
-                                    </span>
-                                </label>
-                                <small id="password-hint-@user.Email" class="text-secondary bp-pair-full">At least 12 characters.</small>
-                                <div class="bp-pair-button">
-                                    <button type="submit" class="bp-secondary-button">Set this password</button>
-                                    <button type="submit" name="make" value="1" class="bp-secondary-button" formnovalidate>Make one</button>
-                                </div>
+                                <input type="hidden" name="make" value="1" />
+                                <div><button type="submit" class="bp-secondary-button bp-button-compact" data-confirm-action data-confirm-title="Reset password" data-confirm-message="Reset @(displayName)'s password? Their current password stops working." data-confirm-submit="Reset password">Reset password</button></div>
                             </form>
+                            <div class="bp-password-answer" data-password-answer aria-live="polite" hidden></div>
                         </section>
                         }
                     }
@@ -303,4 +297,5 @@
 @section Scripts {
     <script src="~/js/bp-admin-pages.js" asp-append-version="true"></script>
     <script src="~/js/bp-confirm.js" asp-append-version="true"></script>
+    <script src="~/js/bp-password-in-place.js" asp-append-version="true"></script>
 }

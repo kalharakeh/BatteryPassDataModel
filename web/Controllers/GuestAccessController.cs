@@ -47,6 +47,7 @@ public sealed class GuestAccessController(
 
     /// <summary>"Give guest access": a name, an e-mail address, a customer, its batteries and the last day.</summary>
     [HttpPost("grant")]
+    [PasswordInPlace]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Grant(CancellationToken cancellationToken)
     {
@@ -237,6 +238,7 @@ public sealed class GuestAccessController(
 
     /// <summary>A new one-time password for a guest whose account the grant made, while they haven't chosen a password (G5a); shown once.</summary>
     [HttpPost("send-invitation")]
+    [PasswordInPlace]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SendInvitation(CancellationToken cancellationToken)
     {

@@ -353,6 +353,7 @@ public class ClusterAdminController : Controller
     /// account only joins the cluster, and its name and password change only where the rule allows.
     /// </summary>
     [HttpPost("users/save")]
+    [PasswordInPlace]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SaveUser(CancellationToken cancellationToken)
     {
@@ -521,6 +522,7 @@ public class ClusterAdminController : Controller
     /// password yet, and only where this admin may change the account's name and password (finding R19).
     /// </summary>
     [HttpPost("users/send-invitation")]
+    [PasswordInPlace]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SendInvitation(CancellationToken cancellationToken)
     {

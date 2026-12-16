@@ -130,10 +130,15 @@ public sealed class PasswordRuleTests(MongoFixture mongo)
     [Fact]
     public void EveryNewPasswordField_ShouldSayTheRule()
     {
+        // Decision 145: the users pages type no password any more (Reset password makes one), so only the pages where a
+        // person types their own new password carry the rule; the users pages must not ask for one.
+        foreach (var users in new[] { DppTestFiles.RepoFile("web", "Views", "Admin", "Clusters.cshtml"), DppTestFiles.RepoFile("web", "Views", "ClusterAdmin", "Users.cshtml") })
+        {
+            Assert.DoesNotContain("name=\"password\"", File.ReadAllText(users), StringComparison.Ordinal);
+        }
+
         var pages = new[]
         {
-            DppTestFiles.RepoFile("web", "Views", "Admin", "Clusters.cshtml"),
-            DppTestFiles.RepoFile("web", "Views", "ClusterAdmin", "Users.cshtml"),
             DppTestFiles.RepoFile("web", "Views", "Account", "Index.cshtml"),
             DppTestFiles.RepoFile("web", "Views", "Login", "ChangeTemporaryPassword.cshtml"),
         };
@@ -145,6 +150,6 @@ public sealed class PasswordRuleTests(MongoFixture mongo)
             Assert.DoesNotContain("minlength=\"8\"", text, StringComparison.Ordinal);
         }
 
-        Assert.Contains("name=\"currentPassword\"", File.ReadAllText(pages[2]), StringComparison.Ordinal);
+        Assert.Contains("name=\"currentPassword\"", File.ReadAllText(pages[0]), StringComparison.Ordinal);
     }
 }

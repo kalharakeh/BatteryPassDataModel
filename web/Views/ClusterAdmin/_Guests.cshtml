@@ -19,14 +19,14 @@
     </div>
 </section>
 
-<dialog id="add-guest-dialog" class="bp-modal-panel bp-dialog bp-dialog-wide bp-console-form-card" aria-labelledby="add-guest-title">
-    <form method="post" action="/cluster-admin/guests/grant" class="bp-dialog-form">
+<dialog id="add-guest-dialog" class="bp-modal-panel bp-dialog bp-dialog-wide bp-console-form-card" aria-labelledby="add-guest-title" data-password-place>
+    <form method="post" action="/cluster-admin/guests/grant" class="bp-dialog-form" data-password-in-place data-password-then-list>
         @Html.AntiForgeryToken()
         <div>
             <h2 id="add-guest-title">Give guest access</h2>
             <p class="bp-help-text mb-0">For a new person the app makes a one-time password and shows it to you once: give it to them yourself (the app sends no e-mail). It works for 7 days. If the person already has an account, their name and password stay as they are. Access ends at midnight after the last day.</p>
         </div>
-        <div class="bp-field-pairs">
+        <div class="bp-field-pairs" data-password-hide-after>
             <label>
                 Name
                 <input type="text" name="name" placeholder="Display name" />
@@ -54,7 +54,7 @@
         </div>
         @foreach (var choice in Model.Choices)
         {
-            <fieldset class="bp-subcard">
+            <fieldset class="bp-subcard" data-password-hide-after>
                 <legend>Batteries of @choice.ClusterName</legend>
                 @foreach (var battery in choice.Batteries)
                 {
@@ -62,9 +62,11 @@
                 }
             </fieldset>
         }
+        <div class="bp-password-answer" data-password-answer aria-live="polite" hidden></div>
         <div class="bp-dialog-actions">
-            <button type="submit" formmethod="dialog" formnovalidate class="bp-secondary-button">Cancel</button>
-            <button type="submit" class="bp-primary-button">Give guest access</button>
+            <button type="submit" formmethod="dialog" formnovalidate class="bp-secondary-button" data-password-hide-after>Cancel</button>
+            <button type="submit" class="bp-primary-button" data-password-hide-after>Give guest access</button>
+            <button type="button" class="bp-primary-button" data-password-done hidden>Done</button>
         </div>
     </form>
 </dialog>
@@ -99,14 +101,15 @@
                 {
                     if (row.MayResend)
                     {
-                    <section class="bp-subcard">
+                    <section class="bp-subcard" data-password-place>
                         <h3>Invitation</h3>
                         <p class="text-secondary mb-0">A new one-time password, shown once, replaces the earlier one.</p>
-                        <form method="post" action="/cluster-admin/guests/send-invitation">
+                        <form method="post" action="/cluster-admin/guests/send-invitation" data-password-in-place>
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="id" value="@row.Id" />
                             <div><button type="submit" class="bp-secondary-button bp-button-compact">Make a new one-time password</button></div>
                         </form>
+                        <div class="bp-password-answer" data-password-answer aria-live="polite" hidden></div>
                     </section>
                     }
                     <section class="bp-subcard">

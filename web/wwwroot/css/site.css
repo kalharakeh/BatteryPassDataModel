@@ -936,6 +936,16 @@ a:hover {
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
+/* Decision 145: the answer shown in place, in the row or the add window, under the button that asked for it. */
+.bp-password-answer {
+  margin-top: 12px;
+}
+
+.bp-password-answer-error {
+  color: var(--bs-danger, #b42318);
+  font-weight: 600;
+}
+
 .bp-about-print {
   display: flex;
   flex-direction: column;

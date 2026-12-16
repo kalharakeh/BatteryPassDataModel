@@ -56,7 +56,7 @@ public sealed class AdminFeedbackImplementationTests
         Assert.False(File.Exists(RepoPath("docs", "power-automate-password-reset.md")));
         var docs = File.ReadAllText(RepoPath("docs", "passwords-without-e-mail.md"));
         Assert.Contains("sends **no e-mails at all**", docs);
-        Assert.Contains("Set a temporary password", docs);
+        Assert.Contains("Reset password", docs);
         Assert.Contains("Make a new one-time password", docs);
         Assert.Contains("PASSWORD_HELP_EMAIL", docs);
         Assert.Contains("7 days", docs);

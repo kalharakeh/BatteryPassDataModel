@@ -17,7 +17,7 @@ public sealed class AddUserWindowLayoutTests
     {
         foreach (var page in new[] { TeamPage, CustomerPage })
         {
-            Assert.Contains("bp-dialog-wide bp-console-form-card bp-user-dialog\" aria-labelledby=\"add-user-title\">", page, StringComparison.Ordinal);
+            Assert.Contains("bp-dialog-wide bp-console-form-card bp-user-dialog\" aria-labelledby=\"add-user-title\" data-password-place>", page, StringComparison.Ordinal);
         }
 
         Assert.Contains(".bp-user-dialog input:not([type=\"checkbox\"]) {\n    min-height: 44px;\n  }", Css, StringComparison.Ordinal);
