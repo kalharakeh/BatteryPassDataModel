@@ -33,7 +33,7 @@ public sealed class ClusterHistory(ApplicationAuditService audit, AuditLines lin
         DocumentService.UploadedEvent,
         PublicationService.PublishedEvent,
         PublicationService.InactiveEvent,
-        BatteryPages.ModulesSetEvent,
+        // No module lines (decision 146): modules show on no page; the audit log keeps them.
         PackCreationService.AuditEventType,
     ];
 

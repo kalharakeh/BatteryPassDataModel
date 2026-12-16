@@ -53,7 +53,7 @@ Demo accounts work only on demo batteries and demo clusters: on a battery that i
 
 | Battery | Family and model | Cluster | State | Shows |
 |---|---|---|---|---|
-| DEMO-C7M-0001 | Compact, Compact 7M | demo-north | Published, several versions; status Original | An accident report, a week of live values, 7 modules, an export from the battery system and a file from its cluster admin under "Upload a file" |
+| DEMO-C7M-0001 | Compact, Compact 7M | demo-north | Published, several versions; status Original | An accident report, a week of live values, an export from the battery system and a file from its cluster admin under "Upload a file" |
 | DEMO-C7M-0002 | Compact, Compact 7M | demo-north | Draft, ready to publish | "Ready to publish" and the "Publish passport" action |
 | DEMO-C7M-0003 | Compact, Compact 7M | demo-north | Published, then marked invalid by `demo.msa` | The invalid notice; the reason "Demo: wrong carbon footprint figures", seen only by the team and market surveillance |
 | DEMO-C13M-0001 | Compact, Compact 13M | demo-south | Repurposed, then remanufactured: three linked passports, the two older inactive, the newest active | The passports' chain and their notices |

@@ -46,7 +46,7 @@ Every logged-in account has "Your account" in the account menu (the person's nam
 
 | Battery | Cluster | What it shows |
 |---|---|---|
-| DEMO-C7M-0001 | demo-north | Published, several versions, status Original, an accident report, live values with a week of history, 7 modules, two earlier uploads |
+| DEMO-C7M-0001 | demo-north | Published, several versions, status Original, an accident report, live values with a week of history, two earlier uploads |
 | DEMO-C7M-0002 | demo-north | A draft that is ready to publish: the publication checks pass |
 | DEMO-C7M-0003 | demo-north | Marked invalid by market surveillance ("Demo: wrong carbon footprint figures") |
 | DEMO-C13M-0001 | demo-south | Repurposed, then remanufactured: three linked passports, the two older inactive |

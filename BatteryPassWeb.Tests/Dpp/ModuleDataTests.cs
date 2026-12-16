@@ -148,6 +148,21 @@ public sealed class ModuleDataTests(MongoFixture mongo)
     }
 
     [Fact]
+    public void AnUploadThatOnlySetsTheModules_ShouldNotSayZeroValuesSaved_NorNameTheModules()
+    {
+        // Decision 146: the stored module list may change, but the reader is told no value changed.
+        var report = new BatteryPassWeb.Dpp.Uploads.UploadReport("BMS2_ACO 01.32.07", false,
+            [new BatteryPassWeb.Dpp.Uploads.UploadedBatteryReport(1, "S-1", "S-1", "pack-1", BatteryPassWeb.Dpp.Uploads.UploadService.Saved, null, [], Modules: "the module list was set: 2 modules")],
+            null, "upload-1");
+
+        Assert.Equal(UploadPages.NoNewValues, UploadPages.SavedWords(report));
+        Assert.DoesNotContain("module", UploadPages.SavedWords(report), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("module list wasn't read", File.ReadAllText(DppTestFiles.RepoFile("web", "Dpp", "Uploads", "BmsExportFormat.cs")), StringComparison.Ordinal);
+        // Nor in a customer admin's battery history (the audit log keeps the line).
+        Assert.DoesNotContain("BatteryPages.ModulesSetEvent,", File.ReadAllText(DppTestFiles.RepoFile("web", "Dpp", "Audit", "ClusterHistory.cs")), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ThePages_ShouldOfferNoModuleForms_AfterDecision146()
     {
         var battery = DppTestFiles.BatteryPageSource();

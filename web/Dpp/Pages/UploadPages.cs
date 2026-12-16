@@ -290,6 +290,9 @@ public sealed class UploadPages(UploadService uploads, AttributeForms forms, Att
     /// <summary>How the line after "Save" starts when nothing was saved.</summary>
     public const string NothingSaved = "Nothing was saved";
 
+    /// <summary>What an upload that changed no value says (decision 146: a module list it may have stored isn't named).</summary>
+    public const string NoNewValues = "No values changed: the file had no new values for this battery.";
+
     /// <summary>
     /// The result column of an upload that saved no value: "Nothing saved", or, when its readings were all older than the
     /// saved ones, "1 value kept in the history only" (the shared review's point 2).
@@ -308,14 +311,19 @@ public sealed class UploadPages(UploadService uploads, AttributeForms forms, Att
         }
 
         var saved = battery.Values.Count(value => value.Outcome == KeyOutcome.Saved);
-        // Decision 146: no page shows modules, so the message doesn't name them; an export still stores its module list as data.
-        var modules = string.Empty;
         // The shared review's point 2: readings older than the saved ones are named, not counted as "0 values saved".
         var older = battery.Values.Count(value => value.Outcome == KeyOutcome.HistoryOnly);
         var history = older == 0 ? string.Empty : $"{Words.Count(older, "value")} kept in the history only: older than the saved reading.";
-        if (saved == 0 && modules.Length == 0 && battery.Status is null && older > 0)
+        if (saved == 0 && battery.Status is null && older > 0)
         {
             return history;
+        }
+
+        // Decision 146: no page shows modules, so the message never names them. An export that only changed the stored
+        // module list says so in words a reader can use, not "Saved: 0 values".
+        if (saved == 0 && battery.Status is null)
+        {
+            return NoNewValues;
         }
 
         history = history.Length == 0 ? string.Empty : " " + history;
@@ -328,7 +336,7 @@ public sealed class UploadPages(UploadService uploads, AttributeForms forms, Att
             { Outcome: PublishOutcome.NothingChanged } outcome when onlyLive => $" The passport shows them now and keeps version {outcome.Version}.",
             { } outcome => " " + PublishWords.For(outcome),
         };
-        return battery.Status is { } status ? $"Saved. {status}{history}{passport}" : $"Saved: {Words.Count(saved, "value")}{modules}.{history}{passport}";
+        return battery.Status is { } status ? $"Saved. {status}{history}{passport}" : $"Saved: {Words.Count(saved, "value")}.{history}{passport}";
     }
 
     /// <summary>What "Check before saving" and the upload's report say about one value.</summary>

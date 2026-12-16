@@ -187,10 +187,9 @@ public sealed partial class BmsExportFormat : IUploadAdapter
             (modules, problem) = ModuleList.FromDevice(device);
         }
 
-        if (problem is not null)
-        {
-            notes.Add($"the module list wasn't read: {problem}");
-        }
+        // Decision 146: modules show nowhere, so a module list the export couldn't give gets no note; an empty list never
+        // overwrites the stored one.
+        _ = problem;
 
         return new UploadDocument(format, [new UploadEntry(1, serial, measuredAt, values, Modules: modules, Notes: notes, FillOnly: ["manufacturingDate"], RemainingCapacityAh: remaining, Derived: derived, SoftwareVersion: SoftwareShown(metadata))]);
     }
