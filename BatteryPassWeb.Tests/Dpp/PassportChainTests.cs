@@ -71,7 +71,7 @@ public sealed class PassportChainTests(MongoFixture mongo)
         var chain = File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "Shared", "_PassportChain.cshtml")).Replace("\r\n", "\n", StringComparison.Ordinal);
         var clusterPart = chain[chain.IndexOf("default:", StringComparison.Ordinal)..chain.IndexOf("}\n                    </span>", StringComparison.Ordinal)];
 
-        Assert.Contains("<a href=\"@PassportPages.SummaryHref(link.Identifier)\">Public page</a>", clusterPart, StringComparison.Ordinal);
+        Assert.Contains("<a href=\"@PassportPages.PublicPageHref(link.Identifier)\">Public page</a>", clusterPart, StringComparison.Ordinal);
         Assert.DoesNotContain("audit", clusterPart, StringComparison.Ordinal);
         Assert.DoesNotContain("BatteryHref", clusterPart, StringComparison.Ordinal);
         Assert.DoesNotContain("Cluster", typeof(ChainLink).GetProperties().Select(property => property.Name).Aggregate((a, b) => a + b), StringComparison.Ordinal); // a link knows no cluster at all

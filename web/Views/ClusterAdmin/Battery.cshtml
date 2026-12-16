@@ -127,7 +127,7 @@
                 </div>
             }
             <nav class="bp-bh-open" aria-label="This battery elsewhere">
-                <a class="bp-ilink" href="@PassportPages.SummaryHref(Model.Identifier)" title="The public page, as anyone sees it"><svg class="bp-i" aria-hidden="true"><use href="#i-globe" /></svg>Public page</a>
+                <a class="bp-ilink" href="@PassportPages.PublicPageHref(Model.Identifier)" title="The public page, as anyone sees it"><svg class="bp-i" aria-hidden="true"><use href="#i-globe" /></svg>Public page</a>
                 <a class="bp-ilink" href="@PassportPages.DetailHref(Model.Identifier)" title="Everything you see"><svg class="bp-i" aria-hidden="true"><use href="#i-doc" /></svg>Detail page</a>
                 @* U12: the accident reports card says how many there are and opens the page; this link stays only where the card
                    isn't shown (a read-only battery, whose overview points here). *@

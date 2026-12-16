@@ -260,7 +260,7 @@
             <nav class="bp-bh-open" aria-label="This battery elsewhere">
                 @if (publication.IsPublished)
                 {
-                    <a class="bp-ilink" href="@PassportPages.SummaryHref(Model.Identifier)" title="The public page, as anyone sees it"><svg class="bp-i" aria-hidden="true"><use href="#i-globe" /></svg>Public page</a>
+                    <a class="bp-ilink" href="@PassportPages.PublicPageHref(Model.Identifier)" title="The public page, as anyone sees it"><svg class="bp-i" aria-hidden="true"><use href="#i-globe" /></svg>Public page</a>
                     <a class="bp-ilink" href="@PassportPages.DetailHref(Model.Identifier)" title="Everything its readers see, by who they are"><svg class="bp-i" aria-hidden="true"><use href="#i-doc" /></svg>Detail page</a>
                 }
                 <a class="bp-ilink" href="@PassportPages.QrHref(Model.Identifier)" target="_blank" rel="noreferrer" title="@(publication.IsPublished ? "Opens the public page" : "Opens the public page once the passport is published")"><svg class="bp-i" aria-hidden="true"><use href="#i-qr" /></svg>QR code</a>

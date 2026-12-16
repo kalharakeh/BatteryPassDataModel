@@ -19,7 +19,7 @@ public sealed record RowActions(string Serial, string? Manage, string? Public, s
         return new RowActions(
             row.SerialNumber,
             manage,
-            published ? PassportPages.SummaryHref(row.Identifier) : null,
+            published ? PassportPages.PublicPageHref(row.Identifier) : null, // "Public page": not sent on to the full page (decision 145)
             published ? PassportPages.DetailHref(row.Identifier) : null,
             team ? $"/admin/audit?q={Uri.EscapeDataString(row.PackId)}" : null);
     }

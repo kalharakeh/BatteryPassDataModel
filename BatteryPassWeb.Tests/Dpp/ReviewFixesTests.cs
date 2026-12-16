@@ -59,7 +59,7 @@ public sealed class ReviewFixesTests
     {
         var page = DppTestFiles.BatteryPageSource();
 
-        Assert.Contains("href=\"@PassportPages.SummaryHref(Model.Identifier)\"", page);
+        Assert.Contains("href=\"@PassportPages.PublicPageHref(Model.Identifier)\"", page); // the public page on purpose (decision 145)
         Assert.Contains("href=\"@PassportPages.DetailHref(Model.Identifier)\"", page);
         Assert.Contains("href=\"@PassportPages.QrHref(Model.Identifier)\"", page);
         Assert.Contains("href=\"@PassportPages.QrDownloadHref(Model.Identifier)\"", page);

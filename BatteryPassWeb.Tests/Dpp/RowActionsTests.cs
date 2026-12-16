@@ -30,7 +30,7 @@ public sealed class RowActionsTests(MongoFixture mongo)
         var reader = RowActions.For(row, null, team: false);
 
         Assert.Equal(BatteryPages.BatteryHref(row.PackId), team.Manage);
-        Assert.Equal($"/dpp/{key}", team.Public);
+        Assert.Equal($"/dpp/{key}?public=1", team.Public); // asked for on purpose: not sent on to the full page (decision 145)
         Assert.Equal($"/dpp/{key}/detail", team.Detail);
         Assert.Equal($"/admin/audit?q={Uri.EscapeDataString(row.PackId)}", team.History);
         Assert.Null(reader.Manage);
