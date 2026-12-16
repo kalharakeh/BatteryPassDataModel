@@ -241,6 +241,21 @@ public sealed class TemporaryPasswordTests(MongoFixture mongo)
     }
 
     [Fact]
+    public async Task AccessAcrossTheApp_ShouldNotBeSaved_WhenNoTemporaryPasswordCanBeMade()
+    {
+        using var rig = await AccountRig.StartAsync(mongo);
+        var page = rig.TeamMember(withoutPasswords: true);
+        AccountRig.Form(page, ("change", "access"), ("email", AccountRig.NorthUser), ("name", "North User"), ("systemRole", AccessControlService.RoleCommission));
+
+        await page.SaveUser(CancellationToken.None);
+
+        Assert.Equal(AdminController.TemporaryPasswordNotMade, page.TempData["ErrorMessage"]);
+        Assert.Null(page.TempData["StatusMessage"]);
+        Assert.Equal([AccessControlService.RoleNormalUser], await rig.RolesOfAsync(AccountRig.NorthUser));
+        Assert.True(await rig.SignsInAsync(AccountRig.NorthUser, AccountRig.Password));
+    }
+
+    [Fact]
     public async Task TheRows_ShouldOfferSetATemporaryPassword_WithMakeOne()
     {
         foreach (var page in new[] { new[] { "Admin", "Clusters.cshtml" }, new[] { "ClusterAdmin", "Users.cshtml" } })

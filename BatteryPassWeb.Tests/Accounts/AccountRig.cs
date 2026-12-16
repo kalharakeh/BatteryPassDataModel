@@ -152,8 +152,8 @@ internal sealed class AccountRig(ServiceProvider services, IMongoDatabase databa
             Auth),
             Person(email, AccessControlService.RoleNormalUser, AccessControlService.RoleClusterAdmin));
 
-    /// <summary>The team's Users tab, as <paramref name="email"/>.</summary>
-    public AdminController TeamMember(string email = Team) =>
+    /// <summary>The team's Users tab, as <paramref name="email"/>; <paramref name="withoutPasswords"/> leaves out what makes temporary passwords.</summary>
+    public AdminController TeamMember(string email = Team, bool withoutPasswords = false) =>
         With(new AdminController(
             Clusters,
             Services.GetRequiredService<ExternalApiRepository>(),
@@ -161,7 +161,7 @@ internal sealed class AccountRig(ServiceProvider services, IMongoDatabase databa
             Services.GetRequiredService<ApplicationSettingsService>(),
             Services.GetRequiredService<DppStore>(),
             Services.GetRequiredService<DemoDataService>(),
-            Auth),
+            withoutPasswords ? null : Auth),
             Person(email, AccessControlService.RoleAdmin));
 
     /// <summary>The account page, as <paramref name="email"/>.</summary>

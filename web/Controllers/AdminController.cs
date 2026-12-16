@@ -605,6 +605,17 @@ public class AdminController : Controller
         // one, shown once, and the old one stops working.
         var needsNewPassword = !AccessControlService.HasAppWideRole(AccessControlService.RolesOf(existingUser))
             && AccessControlService.HasAppWideRole(roles);
+        if (needsNewPassword)
+        {
+            // The old password goes before the access is written: the account never holds the access with a password
+            // someone else may know, even if what follows fails.
+            if (_auth is null || !await _clusterRepository.RemovePasswordAsync(email, cancellationToken))
+            {
+                TempData["ErrorMessage"] = TemporaryPasswordNotMade;
+                return Redirect(back);
+            }
+        }
+
         if (!await _clusterRepository.UpsertUserAsync(email, displayName, roles.ToList(), passwordHash: null, cancellationToken))
         {
             // The unique index refused a second account for this address in other capitals (decision 138): nothing was made.
@@ -635,14 +646,28 @@ public class AdminController : Controller
             cancellationToken);
 
         TempData["StatusMessage"] = "Saved.";
-        if (needsNewPassword && await GiveTemporaryPasswordAsync(email, null, cancellationToken) is { } given)
+        if (needsNewPassword)
         {
-            TempData["StatusMessage"] = $"Saved. {AccessControlService.NewPasswordForAppWideRole}";
-            PasswordShownOnce.Put(TempData, given, Invitations.GiveTemporaryLine(given));
+            if (await GiveTemporaryPasswordAsync(email, null, cancellationToken) is { } given)
+            {
+                TempData["StatusMessage"] = $"Saved. {AccessControlService.NewPasswordForAppWideRole}";
+                PasswordShownOnce.Put(TempData, given, Invitations.GiveTemporaryLine(given));
+            }
+            else
+            {
+                TempData.Remove("StatusMessage");
+                TempData["ErrorMessage"] = AccessWithoutTemporaryPassword;
+            }
         }
 
         return Redirect(back);
     }
+
+    /// <summary>The access across the app was not given: its new temporary password could not be made.</summary>
+    public const string TemporaryPasswordNotMade = "Nothing was saved: the new temporary password that comes with access across the app could not be made. Try again.";
+
+    /// <summary>The access was saved but its temporary password could not be made: the account has no password that works.</summary>
+    public const string AccessWithoutTemporaryPassword = "The access was saved, but its temporary password could not be made: the old password no longer works. Use 'Set a temporary password' on the row.";
 
     /// <summary>Your own password is changed on the Account page, with your current one (decision 144).</summary>
     public const string OwnPasswordOnAccountPage = "Change your own password on the Account page.";
