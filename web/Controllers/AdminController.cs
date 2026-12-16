@@ -123,7 +123,7 @@ public class AdminController : Controller
     }
 
     [HttpGet("clusters")]
-    public async Task<IActionResult> Clusters([FromQuery] string? tab, [FromQuery] string? q, CancellationToken cancellationToken)
+    public async Task<IActionResult> Clusters([FromQuery] string? tab, [FromQuery] string? q, CancellationToken cancellationToken, [FromServices] BatteryPassWeb.Dpp.Pages.GuestPages? guests = null)
     {
         // The batteries and their cluster assignments moved to the batteries pages (plan 2d-2).
         if (NormalizeTab(tab) is "batteries" or "battery")
@@ -233,6 +233,14 @@ public class AdminController : Controller
         };
 
         ViewData[DemoDataSwitch.ViewDataKey] = _demoData.Enabled;
+        // Decision 145, item 5: the guests of every customer on the team's Users tab, with the customer admin's actions.
+        if (selectedTab == "users" && guests is not null)
+        {
+            var everyCustomer = clusters.Select(cluster => BsonHelpers.GetString(cluster, "clusterId")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            ViewData[BatteryPassWeb.Dpp.Pages.GuestPages.ViewKey] = await guests.ForAsync(everyCustomer, team: true, cancellationToken);
+            ViewData[GuestAccessController.ReturnToField] = GuestAccessController.ReturnToTeam;
+        }
+
         return View(model);
     }
 

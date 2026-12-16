@@ -305,7 +305,7 @@
             </div>
             <div class="bp-tab-intro-actions">
                 <span class="bp-counts">@Count(Model.Users.Count, "user", "users")</span>
-                <a class="bp-secondary-button" href="/cluster-admin/users#guests">Guests</a>
+                <a class="bp-secondary-button" href="#guests" data-guests-link>Guests</a>
                 <button type="button" class="bp-primary-button" data-open-dialog="add-user-dialog">Add user</button>
             </div>
         </section>
@@ -553,6 +553,12 @@
             }
             @await Html.PartialAsync("_Pager", new PagerView(shown.Number, shown.Pages, number => ListPages.Href(find.Home, ("q", ask.Query), ("page", number > 1 ? number.ToString(System.Globalization.CultureInfo.InvariantCulture) : null))))
         </section>
+
+        @* Decision 145, item 5: every customer's guests, with the same actions as on a customer admin's page. *@
+        @if (ViewData[BatteryPassWeb.Dpp.Pages.GuestPages.ViewKey] is BatteryPassWeb.Dpp.Pages.GuestsView guests)
+        {
+            @await Html.PartialAsync("~/Views/ClusterAdmin/_Guests.cshtml", guests)
+        }
 
         <section class="bp-card bp-console-form-card bp-setting-card mt-4">
             <div>

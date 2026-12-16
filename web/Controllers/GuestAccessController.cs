@@ -43,7 +43,18 @@ public sealed class GuestAccessController(
     public const string Ended = "Guest access ended. They no longer see these batteries.";
     public const string NotOpen = "This guest access has already ended.";
 
-    private const string Back = "/cluster-admin/users#guests";
+    private const string CustomerBack = "/cluster-admin/users#guests";
+
+    /// <summary>The form field that sends the team back to its own Users tab (decision 145); one fixed value, no address.</summary>
+    public const string ReturnToField = "returnTo";
+
+    public const string ReturnToTeam = "team";
+
+    public const string TeamBack = "/admin/clusters?tab=users#guests";
+
+    /// <summary>Where an action sends the browser: the team's Users tab for the team's forms, else the customer admin's page.</summary>
+    private string Back =>
+        AccessControlService.IsAdmin(User) && Request.HasFormContentType && Request.Form[ReturnToField] == ReturnToTeam ? TeamBack : CustomerBack;
 
     /// <summary>"Give guest access": a name, an e-mail address, a customer, its batteries and the last day.</summary>
     [HttpPost("grant")]

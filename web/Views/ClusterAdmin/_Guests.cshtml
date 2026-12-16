@@ -6,6 +6,8 @@
     // R13 (decision 77): guests read named batteries of a customer until an end date, as its users do; they join no customer.
     string Batteries(IEnumerable<BatteryPassWeb.Dpp.Pages.GuestBattery> batteries) =>
         batteries.Any() ? string.Join(", ", batteries.Select(battery => battery.Serial)) : "No batteries";
+    // Decision 145, item 5: on the team's Users tab the actions come back there.
+    var returnTo = ViewData[BatteryPassWeb.Controllers.GuestAccessController.ReturnToField] as string;
 }
 
 <section class="bp-card bp-console-form-card bp-tab-intro mt-4" id="guests">
@@ -22,6 +24,7 @@
 <dialog id="add-guest-dialog" class="bp-modal-panel bp-dialog bp-dialog-wide bp-console-form-card" aria-labelledby="add-guest-title" data-password-place>
     <form method="post" action="/cluster-admin/guests/grant" class="bp-dialog-form" data-password-in-place data-password-then-list>
         @Html.AntiForgeryToken()
+        @if (returnTo is not null) { <input type="hidden" name="returnTo" value="@returnTo" /> }
         <div>
             <h2 id="add-guest-title">Give guest access</h2>
             <p class="bp-help-text mb-0">For a new person the app makes a one-time password and shows it to you once: give it to them yourself (the app sends no e-mail). It works for 7 days. If the person already has an account, their name and password stay as they are. Access ends at midnight after the last day.</p>
@@ -106,6 +109,7 @@
                         <p class="text-secondary mb-0">A new one-time password, shown once, replaces the earlier one.</p>
                         <form method="post" action="/cluster-admin/guests/send-invitation" data-password-in-place>
                             @Html.AntiForgeryToken()
+                            @if (returnTo is not null) { <input type="hidden" name="returnTo" value="@returnTo" /> }
                             <input type="hidden" name="id" value="@row.Id" />
                             <div><button type="submit" class="bp-secondary-button bp-button-compact">Make a new one-time password</button></div>
                         </form>
@@ -116,6 +120,7 @@
                         <h3>Batteries and last day</h3>
                         <form method="post" action="/cluster-admin/guests/change">
                             @Html.AntiForgeryToken()
+                            @if (returnTo is not null) { <input type="hidden" name="returnTo" value="@returnTo" /> }
                             <input type="hidden" name="id" value="@row.Id" />
                             @foreach (var battery in Model.ChangeChoices(row))
                             {
@@ -132,6 +137,7 @@
                         <h3>End access</h3>
                         <form method="post" action="/cluster-admin/guests/end">
                             @Html.AntiForgeryToken()
+                            @if (returnTo is not null) { <input type="hidden" name="returnTo" value="@returnTo" /> }
                             <input type="hidden" name="id" value="@row.Id" />
                             <div><button type="submit" class="bp-danger-button bp-button-compact" data-confirm-action data-confirm-title="End guest access" data-confirm-message="End @row.Name's access now? They no longer see these batteries." data-confirm-submit="End access">End access now</button></div>
                         </form>

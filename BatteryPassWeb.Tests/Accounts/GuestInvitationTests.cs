@@ -203,7 +203,7 @@ public sealed class GuestInvitationTests(MongoFixture mongo)
         Assert.Equal(4, System.Text.RegularExpressions.Regex.Matches(guests, "@Html.AntiForgeryToken\\(\\)").Count);
         Assert.Contains("Model.ChangeChoices(row)", guests, StringComparison.Ordinal);
         var team = File.ReadAllText(BatteryPassWeb.Tests.Dpp.DppTestFiles.RepoFile("web", "Views", "Admin", "Clusters.cshtml"));
-        Assert.Contains("href=\"/cluster-admin/users#guests\"", team, StringComparison.Ordinal); // the team's way to any customer's guests
+        Assert.Contains("href=\"#guests\" data-guests-link", team, StringComparison.Ordinal); // the team's own Guests section (decision 145, item 5)
     }
 
     [Fact]
