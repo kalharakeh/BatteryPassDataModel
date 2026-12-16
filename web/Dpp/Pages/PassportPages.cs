@@ -223,6 +223,9 @@ public sealed class PassportPages(DppStore store, DemoBoundary demo, PassportRea
     public static string SummaryHref(string id) => $"/dpp/{Identifiers.IdentifierForms.PagePath(id)}";
 
     /// <summary>The detail page's address.</summary>
+    /// <summary>The public page for a reader who would otherwise be sent to the full page (decision 145).</summary>
+    public static string PublicPageHref(string id) => $"{SummaryHref(id)}?public=1";
+
     public static string DetailHref(string id) => $"/dpp/{Identifiers.IdentifierForms.PagePath(id)}/detail";
 
     /// <summary>The QR code's picture of a battery, and the same picture as a file to save.</summary>

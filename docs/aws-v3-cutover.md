@@ -185,7 +185,7 @@ The file is a JSON list: whichever lines you leave out, **the last line you keep
 2. `https://www.sib-scania-eubp.eu/` shows the new home page. `http://www…` and the address without www lead to it.
 3. Sign in with the team's account (accounts in `battery_pass_v3` keep their passwords). On a new database, use the first team account (section 2.11): the temporary password from `FIRST_TEAM_ACCOUNT_PASSWORD`, then a password of your own (at least 12 characters).
 4. **Signatures:**
-   - Open a published passport's detail page (Registry, then a battery, "View more about this passport"). The hero card's "Signature" says **Verified**.
+   - Open a published passport's detail page (Registry, then a battery: signed in as the team it opens on the detail page). The hero card's "Signature" says **Verified**.
    - That shows the passport wasn't changed since it was signed and that it was signed with a key this site knows: the PC's key, which is the site's key now. A passport whose key the site doesn't know says "Not verified: signed with a key this site doesn't know".
    - **That the live site signs with the PC's key**, check in Atlas (read-only):
      - Before the switch, in Data Explorer, `battery_pass_v3`, `dpp_passport_versions`, note the field `Proof.PublicKeyX` of one version published on the PC.

@@ -68,6 +68,14 @@ public sealed class PassportController(DppReaders readers, PassportPages pages) 
 
         var reader = await readers.ForAsync(User, cancellationToken);
         var page = await pages.SummaryAsync(reader, Uri.UnescapeDataString(id), cancellationToken);
+        if (page is not null && OpensTheFullPage(User, page, Request.Query))
+        {
+            // Decision 145: a signed-in reader who may see more goes straight to the full page; "See the public page" there
+            // asks for this page with ?public=1, which never sends them back. The full page never sends anyone here: no loop.
+            Response.Headers[HeaderNames.CacheControl] = "no-store";
+            return Redirect(PassportPages.DetailHref(page.Address));
+        }
+
         if (page is not null)
         {
             // The same passport as data (finding R07), for programs that read the page's headers.
@@ -80,6 +88,16 @@ public sealed class PassportController(DppReaders readers, PassportPages pages) 
             ? NotPublishedYet(released)
             : NotFoundPage();
     }
+
+    /// <summary>The query that shows the public page to a reader who would otherwise go to the full page (decision 145).</summary>
+    public const string PublicPageQuery = "public";
+
+    /// <summary>
+    /// Decision 145: whether the public page sends this reader to the full page: signed in, may see more of this battery,
+    /// and not asking for the public page on purpose (<c>?public=1</c>, the full page's "See the public page").
+    /// </summary>
+    public static bool OpensTheFullPage(System.Security.Claims.ClaimsPrincipal user, PassportPage page, IQueryCollection query) =>
+        user.Identity?.IsAuthenticated == true && page.ReaderSeesMore && !query.ContainsKey(PublicPageQuery);
 
     /// <summary>
     /// The public part as data (finding R07), at the page's own address unless the request asks for the page. No token: the

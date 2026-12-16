@@ -161,7 +161,8 @@
             <div class="bp-hero-ctas">
                 @if (detail)
                 {
-                    <a class="bp-report-hero-cta is-secondary" href="@PassportPages.SummaryHref(Model.Address)"><svg class="bp-i" aria-hidden="true"><use href="#i-back" /></svg>Back to the public page</a>
+                    @* Decision 145: readers who may see more open this page directly; this link shows them what everyone sees. *@
+                    <a class="bp-report-hero-cta is-secondary" href="@PassportPages.PublicPageHref(Model.Address)" data-public-page-link><svg class="bp-i" aria-hidden="true"><use href="#i-globe" /></svg>See the public page</a>
                     @if (ViewData["ManageHref"] is string manageHref)
                     {
                         <a class="bp-report-hero-cta" href="@manageHref">Open the battery page<svg class="bp-i" aria-hidden="true"><use href="#i-arrow" /></svg></a>

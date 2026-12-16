@@ -63,8 +63,8 @@ public sealed class PassportTidyUpTests
         var icons = Read("web", "Views", "Shared", "_Icons.cshtml");
         var css = Read("web", "wwwroot", "css", "bp-status.css");
 
-        Assert.Contains("<a class=\"bp-report-hero-cta is-secondary\" href=\"@PassportPages.SummaryHref(Model.Address)\"><svg class=\"bp-i\" aria-hidden=\"true\"><use href=\"#i-back\" />", hero, StringComparison.Ordinal);
-        Assert.Contains("<symbol id=\"i-back\"", icons, StringComparison.Ordinal); // the arrow was missing: an empty gap
+        Assert.Contains("<a class=\"bp-report-hero-cta is-secondary\" href=\"@PassportPages.PublicPageHref(Model.Address)\" data-public-page-link><svg class=\"bp-i\" aria-hidden=\"true\"><use href=\"#i-globe\" />", hero, StringComparison.Ordinal);
+        Assert.Contains("<symbol id=\"i-globe\"", icons, StringComparison.Ordinal); // decision 145: "See the public page" has a globe that exists
         Assert.Contains(".bp-hero-compact .bp-hero-ctas .bp-report-hero-cta.is-secondary {\n  background: #fff;", css, StringComparison.Ordinal);
     }
 

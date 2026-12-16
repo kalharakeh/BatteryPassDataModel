@@ -25,7 +25,7 @@ public sealed class PublicPageNameTests
             Assert.DoesNotContain("Back to summary", visible, StringComparison.Ordinal);
         }
 
-        Assert.Contains("<use href=\"#i-back\" /></svg>Back to the public page</a>", File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "Passport", "_PassportHero.cshtml")), StringComparison.Ordinal);
+        Assert.Contains("<use href=\"#i-globe\" /></svg>See the public page</a>", File.ReadAllText(DppTestFiles.RepoFile("web", "Views", "Passport", "_PassportHero.cshtml")), StringComparison.Ordinal);
         Assert.Contains("Its batteries' public page shows it", File.ReadAllText(DppTestFiles.RepoFile("web", "Controllers", "ProductDataController.cs")), StringComparison.Ordinal);
     }
 }
