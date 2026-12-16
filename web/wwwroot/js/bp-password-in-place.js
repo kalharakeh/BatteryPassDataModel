@@ -112,7 +112,12 @@
             }
             const dialog = form.closest('dialog');
             const next = answer.next;
-            const go = () => window.location.assign(next);
+            // The list comes back fresh. The same page with only another #part would just jump, not reload: reload it then.
+            const go = () => {
+                const target = new URL(next, window.location.href);
+                if (target.pathname === window.location.pathname && target.search === window.location.search) window.location.reload();
+                else window.location.assign(next);
+            };
             done?.addEventListener('click', go, { once: true });
             dialog?.addEventListener('close', go, { once: true });
         }
