@@ -924,6 +924,18 @@ a:hover {
   margin-top: 8px;
 }
 
+/* A password shown once to the admin (decision 144): the box and its copy button on one line. */
+.bp-password-shown-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 440px;
+}
+
+.bp-password-shown-input {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
 .bp-about-print {
   display: flex;
   flex-direction: column;
