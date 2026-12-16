@@ -16,12 +16,12 @@ public sealed class PassportTabScrollTests
         Assert.Contains("const row = document.querySelector('#passport-tabs');", part, StringComparison.Ordinal);
         Assert.Contains("document.addEventListener('DOMContentLoaded', bpTabScroll);", part, StringComparison.Ordinal); // the script sits above the tabs
         Assert.Contains("row.addEventListener('shown.bs.tab'", part, StringComparison.Ordinal); // a click and the keyboard both end here
-        Assert.Contains("row.addEventListener('click', note);", part, StringComparison.Ordinal);
+        Assert.Contains("row.addEventListener('pointerdown', note, true);", part, StringComparison.Ordinal); // before Bootstrap shows the tab
         Assert.Contains("row.addEventListener('keydown'", part, StringComparison.Ordinal);
         Assert.Contains("if (Date.now() - asked > 1500) return;", part, StringComparison.Ordinal); // not on the first load
         Assert.Contains(".bp-topbar", part, StringComparison.Ordinal); // below the header that stays in place
         Assert.Contains("prefers-reduced-motion: reduce", part, StringComparison.Ordinal);
-        Assert.Contains("behavior: still ? 'auto' : 'smooth'", part, StringComparison.Ordinal);
+        Assert.Contains("behavior: still ? 'instant' : 'smooth'", part, StringComparison.Ordinal); // the page's CSS makes 'auto' smooth
     }
 
     [Fact]

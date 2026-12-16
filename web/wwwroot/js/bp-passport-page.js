@@ -50,10 +50,12 @@ const bpTabScroll = () => {
   if (!row) return;
   let asked = 0;
   const note = () => { asked = Date.now(); };
-  row.addEventListener('click', note);
+  // Bootstrap shows the tab before a click bubbles up to the row, so the reader's press is noted on the way down
+  // (capture): the pointer goes down, or a key is pressed, before the tab is shown.
+  row.addEventListener('pointerdown', note, true);
   row.addEventListener('keydown', (event) => {
     if (['Enter', ' ', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) note();
-  });
+  }, true);
   const headerBottom = () => {
     let bottom = 0;
     for (const bar of document.querySelectorAll('body > header, .navbar, .bp-topbar')) {
@@ -69,7 +71,7 @@ const bpTabScroll = () => {
     const top = row.getBoundingClientRect().top;
     if (top >= gap && top <= gap + 48) return; // already where it should be
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({ top: Math.max(0, window.scrollY + top - gap), behavior: still ? 'auto' : 'smooth' });
+    window.scrollTo({ top: Math.max(0, window.scrollY + top - gap), behavior: still ? 'instant' : 'smooth' });
   });
 };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bpTabScroll);
