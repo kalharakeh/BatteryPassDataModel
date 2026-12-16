@@ -3380,8 +3380,9 @@ main .bp-field-marker.is-published {
   font-size: 0.76rem;
 }
 
-/* The overview's "Nothing needs you" or what needs doing. */
-.bp-todo {
+/* The overview's "Nothing needs you" or what needs doing: its own class (decision 145), as site.css's .bp-todo is the home
+   page's to-do card (236 px tall), which made this one line a big empty box. */
+.bp-needs-list {
   display: grid;
   gap: 6px;
   margin: 14px 0 0;
@@ -3389,14 +3390,14 @@ main .bp-field-marker.is-published {
   list-style: none;
 }
 
-.bp-todo li {
+.bp-needs-list li {
   padding: 8px 12px;
   border-left: 3px solid #f59e0b;
   border-radius: 0 8px 8px 0;
   background: rgba(245, 158, 11, 0.08);
 }
 
-.bp-todo li.is-none {
+.bp-needs-list li.is-none {
   border-left-color: #22c55e;
   background: rgba(34, 197, 94, 0.07);
 }

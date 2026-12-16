@@ -77,9 +77,16 @@ public sealed record LiveTile(string Title, string Property, decimal? Value, str
     /// <summary>The battery sent no reading in the last 7 days, so the line shows the 7 days up to its last one (R7).</summary>
     public bool Older { get; init; }
 
+    /// <summary>
+    /// Whether there is a line to draw (decision 145): readings at two or more different times, and a value that changes.
+    /// The same export read twice, or readings that never move, would draw a stray dot; the words say it instead.
+    /// </summary>
+    public bool HasLine => Points.Select(point => point.AtUtc).Distinct().Count() >= 2
+        && Points.Select(point => point.Value).Distinct().Count() >= 2;
+
     /// <summary>The trend in words, for readers who can't see the line.</summary>
-    public string TrendWords => Points.Count < 2
-        ? Value is null && Latest is null ? string.Empty // never measured: "Not measured yet" says it (W06)
+    public string TrendWords => !HasLine && Points.Select(point => point.Value).Distinct().Count() < 2
+        ? Value is null && Latest is null && Points.Count == 0 ? string.Empty // never measured: "Not measured yet" says it (W06)
         : Period.Length == 0 ? "No change" : $"No change in {Period}"
         : $"From {ValueWords.Number(Points[0].Value)} to {ValueWords.Number(Points[^1].Value)}{(Period.Length == 0 ? string.Empty : $" over {Period}")}";
 
@@ -89,7 +96,7 @@ public sealed record LiveTile(string Title, string Property, decimal? Value, str
     /// </summary>
     public string? Line(int width, int height)
     {
-        if (Points.Count < 2)
+        if (!HasLine)
         {
             return null;
         }

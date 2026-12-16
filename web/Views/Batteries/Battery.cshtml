@@ -333,7 +333,7 @@
 
                     @if (Model.NeedsYou == 0 && publication.IsPublished)
                     {
-                        <ul class="bp-todo"><li class="is-none">Nothing needs you.</li></ul>
+                        <ul class="bp-needs-list"><li class="is-none">Nothing needs you.</li></ul>
                     }
                     @if (publication.Missing.Count > 0 || publication.QuestionsHref is not null)
                     {

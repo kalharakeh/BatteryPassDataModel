@@ -52,7 +52,27 @@ public sealed class LiveTrendsTests(MongoFixture mongo)
         var tile = new LiveTile("State of charge", "stateOfChargeSoC", 80m, "%", "Measured …", [new(start, 20m), new(start.AddHours(12), 80m), new(start.AddHours(24), 50m)]);
 
         Assert.Equal("0,34 70,2 140,18", tile.Line(140, 36));
-        Assert.Equal("0,18 140,18", new LiveTile("Full cycles", "x", 5m, "", "", [new(start, 5m), new(start.AddHours(1), 5m)]).Line(140, 36)); // flat in the middle
+    }
+
+    [Fact]
+    public void ALineThatWouldBeAStrayDot_ShouldBeWordsInstead()
+    {
+        // Decision 145: a line needs two or more measurement times and a value that changes.
+        var start = new DateTime(2026, 11, 30, 8, 0, 0, DateTimeKind.Utc);
+        var flat = new LiveTile("Full cycles", "x", 5m, "", "", [new(start, 5m), new(start.AddHours(1), 5m)]);
+        var twice = new LiveTile("State of charge", "x", 0m, "%", "", [new(start, 0m), new(start, 0m)]); // one export uploaded twice
+        var oneTime = new LiveTile("State of charge", "x", 60m, "%", "", [new(start, 40m), new(start, 60m)]);
+
+        foreach (var tile in new[] { flat, twice, oneTime })
+        {
+            Assert.False(tile.HasLine);
+            Assert.Null(tile.Line(140, 36));
+        }
+
+        Assert.Equal("No change", flat.TrendWords);
+        Assert.Equal("No change", twice.TrendWords);
+        Assert.DoesNotContain("From 0 to 0", twice.TrendWords, StringComparison.Ordinal);
+        Assert.True(new LiveTile("State of charge", "x", 60m, "%", "", [new(start, 40m), new(start.AddHours(1), 60m)]).HasLine);
     }
 
     [Fact]
