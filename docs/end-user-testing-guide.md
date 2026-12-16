@@ -101,7 +101,7 @@ Log in.
    **Expected:**
    - the app shows "Demo South Operations" to confirm, and says their admins find it at the top of their Admin page;
    - after confirming, the battery waits and stays demo-north's until demo-south's admin accepts;
-   - the receiving customer's admins get an e-mail (only where the mail flow is set up; otherwise the page says the e-mail to their admins couldn't be sent, and they still see the hand-over on their Admin page);
+   - no e-mail goes out (decision 144): the page says the receiving customer's admins see it in their battery list when they log in;
    - a waiting hand-over is cancelled by itself when the battery's passport stops being active (for example when a new passport replaces it).
    - (Cancel it, or have `demo.south.admin` decline, to keep the demo as it was.)
 9. On Admin, Batteries, on the "Waiting for you" card, press Accept for DEMO-CORE-0001.
@@ -109,8 +109,8 @@ Log in.
 10. Admin, Users and API tokens.
     **Expected:**
     - "Give guest access" with a new address, one battery and a last day next week: the "Guests" list shows "Invited, not logged in yet"; logged in as the guest, the Registry shows only that battery and nothing else of demo-north; "End access" on the row makes it "Ended on …" and the guest's Registry empty;
-    - "Add user" with a new address (no password field) makes an account in demo-north and sends an invitation; the row says "Invited, not logged in yet (until …)"; the invitation's one-time password leads to "Change temporary password", and the person's own password then works; where the mail flow isn't set up the row says "Invitation not sent";
-    - "Forgot password" for a person who was invited and has not chosen a password: the e-mailed password works until the invitation ends, and the invitation's end date stays (needs the mail flow);
+    - "Add user" with a new address (no password field) makes an account in demo-north and shows its one-time password once, with a copy button ("Give this one-time password to … It works until … (UTC) …"); reloading the page doesn't show it again; the row says "Invited, not logged in yet (until …)"; the one-time password leads to "Change temporary password", and the person's own password then works;
+    - "Set a temporary password" on a user's row (typed, or "Make one"): it is shown once; the person's old password stops working; logging in with it leads to "Change temporary password"; "Forgot password?" on the log-in page opens your mail program with a ready request to the password helper;
     - "Add user" with an address that already has an account, even in other capitals, is refused: "This address already has an account. Change it from its row in the list.";
     - "Add user" with `demo.msa@example.test` and a typed password gives "This person already has an account. They were added to your customer; …", and the name and password stay as they were;
     - a person from another customer, a team account or your own account can't be changed: "You can't change this person's account here. Ask the Scania team.";
@@ -303,10 +303,10 @@ Use the tokens copied after the reset, on `/help/api`'s workbench or with any HT
 
 The team's own account, on a site with `ENABLE_DEMO_DATA=false`. Trial batteries are test IDs on the real product families. Don't press "Clear demo data" while real test batteries are there that you want to keep: it removes test IDs and test batteries too.
 
-1. **The first log-in on a new database.** With `FIRST_TEAM_ACCOUNT_EMAIL` set to your address, open the log-in page, press "Forgot password", type the address.
-   **Expected:** "If an account exists, a temporary password has been sent." The e-mail arrives; its temporary password logs in to the "set a new password" step; after you choose a password of at least 12 characters you are on the team's pages.
+1. **The first log-in on a new database.** With `FIRST_TEAM_ACCOUNT_EMAIL` set to your address and `FIRST_TEAM_ACCOUNT_PASSWORD` to a temporary password (at least 12 characters), open the log-in page and log in with them.
+   **Expected:** the temporary password logs in to the "set a new password" step; after you choose a password of at least 12 characters you are on the team's pages. Then delete `FIRST_TEAM_ACCOUNT_PASSWORD`.
 2. **The lock.** Type a wrong password for a test account, 11 times, from one network.
-   **Expected:** the right password is then refused from that network with "Invalid email or password. Try again later.", but logs in from another network (a phone on mobile data). "Forgot password" works while the lock is on: its temporary password logs in, and choosing a new password unlocks the account at once.
+   **Expected:** the right password is then refused from that network with "Invalid email or password. Try again later.", but logs in from another network (a phone on mobile data). A temporary password set by an admin works while the lock is on: it logs in, and choosing a new password unlocks the account at once.
 3. **Load the product data.** Battery families, "Load product data from Excel". Choose the filled workbook and its files, press **Check**.
    **Expected:** a list of what would be saved, and every problem by sheet, row and column. Nothing is saved yet. A problem names the workbook's own row, which can differ from the page's name ("Models, Battery mass, …" is "Battery weight" on a model's page).
 4. **Fix and load.** Correct the workbook until the check says "No problems", then press **Load**.

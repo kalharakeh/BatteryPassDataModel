@@ -134,7 +134,7 @@ DPP_ID_BASE_URL=<the same site, https://…>
 
 In Production the app doesn't start without the signing key (a value that isn't a P-256 key stops it too), or when `APP_BASE_URL` or `DPP_ID_BASE_URL` isn't a whole `http://` or `https://` address, or when the two aren't the same site (scheme, host and port); the message says which. Make the key once and keep it (never put it in Git or a chat): with another key, every earlier passport shows "Not verified". **Before changing it**, copy the current public key from the start-up log line "After a key change, add this public key to …" into `BATTERY_PASS_SIGNING_TRUSTED_PUBLIC_KEYS` (comma-separated; an entry that isn't a P-256 public key stops the app). The site's key list is `/.well-known/did.json` on the site's address: it must reach the app.
 
-There is no fallback admin in Production: the app doesn't start if `ENABLE_DEMO_ADMIN_FALLBACK` is on, and `DEMO_ADMIN_PASSWORD` has no default. A new live database has no account at all: set `FIRST_TEAM_ACCOUNT_EMAIL` (one address) before the first start, then open the sign-in page and press "Forgot password" (the reset mail's webhook, below, must work). When the database already has a team account the setting does nothing. The database must be MongoDB with collation support (Atlas has it; Amazon DocumentDB does not).
+There is no fallback admin in Production: the app doesn't start if `ENABLE_DEMO_ADMIN_FALLBACK` is on, and `DEMO_ADMIN_PASSWORD` has no default. A new live database has no account at all: set `FIRST_TEAM_ACCOUNT_EMAIL` (one address) and `FIRST_TEAM_ACCOUNT_PASSWORD` (a temporary password, at least 12 characters) before the first start, sign in with them, choose your own password, then delete `FIRST_TEAM_ACCOUNT_PASSWORD`. When the database already has a team account the address setting does nothing; a lone team admin who forgot their password uses `TEAM_ACCOUNT_RECOVERY=true` with the same two settings ([passwords-without-e-mail.md](passwords-without-e-mail.md)). The database must be MongoDB with collation support (Atlas has it; Amazon DocumentDB does not).
 
 Demo data, demo accounts and demo tokens are off in Production unless `ENABLE_DEMO_DATA=true` is set; set `ENABLE_DEMO_DATA=false` on the live site anyway (decision 82: the live database holds real product data only). `HEALTH_DIAGNOSTICS=true` stops the start in Production. File uploads (including the team's and cluster admins' file actions) are limited by `FILE_UPLOAD_RATE_LIMIT_PER_WINDOW` (10 per window by default) while rate limiting is on; the limit counts per signed-in person, and per address for a caller who isn't signed in. The public reads (a passport's public data, the home search and the home page with a search text) share `EXTERNAL_API_READ_RATE_LIMIT_PER_WINDOW` (120 per window by default) per address; the window is `RATE_LIMIT_WINDOW_SECONDS` (60). Over a limit a page shows a short sentence, and the API, the `.json` addresses and a passport address asked for data answer `{"error": "Too many requests."}` with 429. The largest file is `MAX_UPLOAD_BYTES` (10 MB). An unknown address shows the "not found" page with 404, except under `/api` and for files; an error in an `/api` call answers `{"error": …}` with 500. The cut-over runbook, section 3 and check 18, has the detail.
 
@@ -146,13 +146,16 @@ The app keeps three more collections, made at start-up: `dataProtectionKeys` (si
 
 The app also checks every published passport against its saved data shortly after it starts and every hour; `DPP_PASSPORT_CHECK=off` turns that off (leave it on). A collection `dpp_removed_passports` is made with its index at start-up.
 
-Optional if you use password reset emails:
+The app sends no e-mails (decision 144); passwords are handled by hand, see
+[passwords-without-e-mail.md](passwords-without-e-mail.md). Optional: the address "Forgot password?" on the log-in page
+writes to (the default in `appsettings.json` is the owner's work address):
 
 ```text
-POWER_AUTOMATE_RESET_WEBHOOK_URL=<your existing webhook URL>
-POWER_AUTOMATE_RESET_WEBHOOK_SECRET=<your existing webhook secret>
-PASSWORD_RESET_APP_NAME=Battery Pass
+PASSWORD_HELP_EMAIL=<the password helper's e-mail address>
 ```
+
+The older `POWER_AUTOMATE_RESET_WEBHOOK_URL`, `POWER_AUTOMATE_RESET_WEBHOOK_SECRET` and `PASSWORD_RESET_APP_NAME` are no
+longer read; delete them from the environment properties (left there, they are simply ignored).
 
 Do not upload `.env.local`. Do not put secrets in Git.
 
