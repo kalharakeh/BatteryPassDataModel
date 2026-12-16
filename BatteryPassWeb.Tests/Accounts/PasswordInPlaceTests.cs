@@ -183,6 +183,7 @@ public sealed class PasswordInPlaceTests(MongoFixture mongo)
         Assert.Contains("field.value = answer.password;", script, StringComparison.Ordinal);
         // Done brings the list back fresh, also when the next address only adds #guests to this one (found in the local check).
         Assert.Contains("target.search === window.location.search) window.location.reload();", script, StringComparison.Ordinal);
+        Assert.Contains("if (sending.has(form)) return;", script, StringComparison.Ordinal); // a double press makes one password
         foreach (var leak in new[] { "console.", "localStorage", "sessionStorage", "history.", "location.hash", "innerHTML = answer", "?password" })
         {
             Assert.DoesNotContain(leak, script, StringComparison.Ordinal);

@@ -60,6 +60,8 @@
         return box;
     }
 
+    const sending = new WeakSet();
+
     async function send(form, submitter) {
         const target = place(form);
         if (!target) {
@@ -67,6 +69,8 @@
             return;
         }
 
+        if (sending.has(form)) return; // a second press while the first is on its way makes no second password
+        sending.add(form);
         const buttons = [...form.querySelectorAll('button[type="submit"], button:not([type])')];
         buttons.forEach((button) => { button.disabled = true; });
         target.replaceChildren(words('Working…', false));
@@ -87,6 +91,7 @@
             answer = null;
         }
 
+        sending.delete(form);
         buttons.forEach((button) => { button.disabled = false; });
         if (!answer || typeof answer.next !== 'string') {
             target.replaceChildren();
