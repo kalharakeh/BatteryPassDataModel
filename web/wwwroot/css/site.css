@@ -902,7 +902,7 @@ a:hover {
   font-size: 0.75rem;
 }
 
-/* The About page's parts: what the app does, who sees what, what it is built with, help; then the small print. */
+/* The About page's parts: the reader's view, what a passport holds, its life, help; then the small print. */
 .bp-about-page h2 {
   margin: 0 0 8px;
   font-size: 18px;
@@ -917,11 +917,21 @@ a:hover {
   padding-left: 20px;
 }
 
-.bp-about-part ul.bp-about-parts {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 4px 16px;
-  margin-top: 8px;
+/* Decision 147: the reader's own view first, marked; the open-source list folded in the small print. */
+.bp-about-you {
+  border-left: 4px solid var(--bp-primary);
+}
+
+.bp-about-parts-list summary {
+  color: var(--bp-muted);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.bp-about-parts-list p {
+  margin: 4px 0 0;
+  color: var(--bp-muted);
+  font-size: 0.75rem;
 }
 
 /* A password shown once to the admin (decision 144): the box and its copy button on one line. */

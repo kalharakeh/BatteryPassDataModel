@@ -32,9 +32,12 @@ public sealed class OwnershipRenderedCreditTests
         Assert.Contains("<p class=\"bp-credit-line\">Version: 3.24.0</p>", html, StringComparison.Ordinal);
         Assert.Contains(Developed, html, StringComparison.Ordinal);
         Assert.Contains("<p class=\"bp-credit-line\">Licensed to Scania Industrial Batteries AB for internal use. See LICENSE.</p>", html, StringComparison.Ordinal);
-        Assert.Contains("<h2 id=\"about-does\">What it does</h2>", html, StringComparison.Ordinal);
-        Assert.Contains("<h2 id=\"about-who\">Who sees what</h2>", html, StringComparison.Ordinal);
-        Assert.Contains("<h2 id=\"about-built\">Built with</h2>", html, StringComparison.Ordinal);
+        Assert.Contains("<h2 id=\"about-holds\">What a passport holds</h2>", html, StringComparison.Ordinal);
+        Assert.Contains("<h2 id=\"about-life\">Over the battery's life</h2>", html, StringComparison.Ordinal);
+        // Decision 147: plain words for every role; no technology or its version on the page, the open-source list folded.
+        Assert.DoesNotContain("ASP.NET", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Built with", html, StringComparison.Ordinal);
+        Assert.Contains("<details class=\"bp-about-parts-list\">", html, StringComparison.Ordinal);
         Assert.Contains("<a href=\"/help\">guide</a>", html, StringComparison.Ordinal);
         Assert.DoesNotContain("@", html.Replace("@media", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
     }
