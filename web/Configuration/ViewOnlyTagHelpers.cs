@@ -10,15 +10,24 @@ using Microsoft.AspNetCore.Razor.TagHelpers;
 namespace BatteryPassWeb.Configuration;
 
 /// <summary>
-/// The team's pages for "Team (view only)" (decision 149): every form that sends a change is turned off, its values still
-/// shown; the dialogs that only change something, and the buttons that open them, are left out; and so are the links to
-/// pages only the team opens. The server refuses the changes anyway (<see cref="TeamPolicies"/>); this keeps the pages honest.
+/// The team's pages for "Team (view only)" (decision 149). A form that sends a change is left out, unless the page marks it
+/// <see cref="Keep"/> because it shows values (an editor, the live values, a model's answers): then its fields are shown
+/// disabled and its buttons and file pickers are left out. The dialogs that only change something, and the buttons that
+/// open them, are left out; and so are the links to pages only the team opens. The server refuses the changes anyway (<see cref="TeamPolicies"/>); this keeps the pages honest.
 /// </summary>
 public static class ViewOnlyPages
 {
     // Decision 149 (Battery Pass) - Kassem Al-Harakeh.
     /// <summary>The mark on a form that was turned off, inside which nothing can be typed or sent.</summary>
     public const string Mark = "data-view-only";
+
+    /// <summary>The attribute that keeps a form for "Team (view only)", read-only, because it shows values.</summary>
+    public const string Keep = "data-view-only-keep";
+
+    /// <summary>How many forms the page left out so far, so a dialog knows whether its forms went.</summary>
+    internal const string LeftOutKey = "bp-view-only-left-out";
+
+    internal static int LeftOut(ViewContext view) => view.HttpContext.Items[LeftOutKey] as int? ?? 0;
 
     /// <summary>The forms anyone signed in may still send: the light or dark look, logging out and their own account.</summary>
     public static IReadOnlyList<string> OwnForms { get; } = ["/theme", "/login/logout", "/account"];
@@ -58,7 +67,10 @@ public static class ViewOnlyPages
     }
 }
 
-/// <summary>A form that sends a change, turned off for "Team (view only)": no address to send to, every field and button disabled.</summary>
+/// <summary>
+/// A form that sends a change, for "Team (view only)": left out, or, marked <see cref="ViewOnlyPages.Keep"/>, kept with no
+/// address to send to and every field disabled (<see cref="ViewOnlyControlTagHelper"/>).
+/// </summary>
 [HtmlTargetElement("form")]
 public sealed class ViewOnlyFormTagHelper : TagHelper
 {
@@ -70,7 +82,7 @@ public sealed class ViewOnlyFormTagHelper : TagHelper
     /// <summary>After the framework's own form helper, which adds the antiforgery field.</summary>
     public override int Order => 1000;
 
-    public override void Process(TagHelperContext context, TagHelperOutput output)
+    public override async Task ProcessAsync(TagHelperContext context, TagHelperOutput output)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(output);
@@ -81,12 +93,32 @@ public sealed class ViewOnlyFormTagHelper : TagHelper
             return;
         }
 
+        if (!context.AllAttributes.ContainsName(ViewOnlyPages.Keep))
+        {
+            ViewContext.HttpContext.Items[ViewOnlyPages.LeftOutKey] = ViewOnlyPages.LeftOut(ViewContext) + 1;
+            output.SuppressOutput();
+            return;
+        }
+
         output.Attributes.RemoveAll("method");
         output.Attributes.RemoveAll("action");
         output.Attributes.RemoveAll("enctype");
         output.Attributes.SetAttribute(ViewOnlyPages.Mark, string.Empty);
-        output.PreContent.AppendHtml("<fieldset class=\"bp-view-only\" disabled>");
-        output.PostContent.AppendHtml("</fieldset>");
+        // Its fields, partial views' too, are drawn now, while the page says they are in a kept form: shown disabled.
+        var items = ViewContext.HttpContext.Items;
+        items[ViewOnlyPages.Mark] = (items[ViewOnlyPages.Mark] as int? ?? 0) + 1;
+        try
+        {
+            // Not the cached content: the framework's end-of-form helper drew it already, before this flag was set.
+            output.Content.SetHtmlContent(await output.GetChildContentAsync(useCachedResult: false));
+        }
+        finally
+        {
+            items[ViewOnlyPages.Mark] = (items[ViewOnlyPages.Mark] as int? ?? 1) - 1;
+        }
+
+        var classes = ViewOnlyPages.Text(context, "class");
+        output.Attributes.SetAttribute("class", string.IsNullOrEmpty(classes) ? "bp-view-only" : classes + " bp-view-only");
     }
 }
 
@@ -115,10 +147,88 @@ public sealed class ViewOnlyDialogTagHelper : TagHelper
             return;
         }
 
+        var before = ViewOnlyPages.LeftOut(ViewContext);
         var content = await output.GetChildContentAsync();
-        if (content.GetContent().Contains(ViewOnlyPages.Mark, StringComparison.Ordinal))
+        if (ViewOnlyPages.LeftOut(ViewContext) > before || content.GetContent().Contains(ViewOnlyPages.Mark, StringComparison.Ordinal))
         {
             output.SuppressOutput();
+        }
+    }
+}
+
+/// <summary>
+/// For "Team (view only)": a field of a kept form (inside it, or tied to it with form="…") is shown disabled, and its
+/// buttons and file pickers are left out. Fields of the search and filter forms, and of the person's own forms, stay.
+/// </summary>
+[HtmlTargetElement("input")]
+[HtmlTargetElement("select")]
+[HtmlTargetElement("textarea")]
+[HtmlTargetElement("button")]
+[HtmlTargetElement("label", Attributes = "class")]
+[HtmlTargetElement("button", Attributes = "data-void-id")]
+[HtmlTargetElement("button", Attributes = "data-void-unused")]
+public sealed class ViewOnlyControlTagHelper : TagHelper
+{
+    // Battery Pass (Kassem Al-Harakeh): the values stay, nothing can be typed, chosen, uploaded or sent.
+    private static readonly string[] Actions = ["submit", "button", "reset", "file", "image"];
+
+    [ViewContext]
+    [HtmlAttributeNotBound]
+    public ViewContext ViewContext { get; set; } = default!;
+
+    /// <summary>After the framework's own field helpers.</summary>
+    public override int Order => 1000;
+
+    public override void Process(TagHelperContext context, TagHelperOutput output)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(output);
+        if (!ViewOnlyPages.IsOn(ViewContext))
+        {
+            return;
+        }
+
+        // The buttons that start voiding battery IDs only change something, wherever they are.
+        if (output.TagName == "button" && (context.AllAttributes.ContainsName("data-void-id") || context.AllAttributes.ContainsName("data-void-unused")))
+        {
+            output.SuppressOutput();
+            return;
+        }
+
+        var inKeptForm = ViewContext.HttpContext.Items[ViewOnlyPages.Mark] is > 0;
+        if (!(inKeptForm || context.AllAttributes.ContainsName("form")))
+        {
+            return;
+        }
+
+        // The "Choose file" label around a file picker.
+        if (output.TagName == "label")
+        {
+            if (!(ViewOnlyPages.Text(context, "class") ?? string.Empty).Contains("bp-document-smart-upload", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            output.SuppressOutput();
+            return;
+        }
+
+        var type = ViewOnlyPages.Text(context, "type")?.Trim().ToLowerInvariant();
+        // The buttons that move between an editor's sections only show something: they stay.
+        if (output.TagName == "button" && context.AllAttributes.ContainsName("data-section-target"))
+        {
+            return;
+        }
+
+        if (output.TagName == "button" || (output.TagName == "input" && Actions.Contains(type)))
+        {
+            output.SuppressOutput();
+            return;
+        }
+
+        if (type != "hidden")
+        {
+            output.Attributes.SetAttribute("disabled", "disabled");
         }
     }
 }

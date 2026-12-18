@@ -49,7 +49,7 @@
     }
     else
     {
-    <form method="post" action="@Model.Live.SaveAction" class="bp-live-form">
+    <form method="post" action="@Model.Live.SaveAction" class="bp-live-form" data-view-only-keep>
         @Html.AntiForgeryToken()
         <input type="hidden" name="@ProductDataController.StampField" value="@Model.Live.Stamp" />
         <div class="bp-attr-list">

@@ -75,7 +75,7 @@
                             </p>
                         </div>
                         <div class="bp-family-identity">
-                            <form method="post" action="/admin/families/@familyId/name" class="bp-family-identity-field">
+                            <form method="post" action="/admin/families/@familyId/name" class="bp-family-identity-field" data-view-only-keep>
                                 @Html.AntiForgeryToken()
                                 <label for="family-name">Family name <em class="bp-field-marker">Not passport data</em></label>
                                 <div class="d-flex gap-2">
@@ -83,7 +83,7 @@
                                     <button type="submit" class="bp-secondary-button bp-button-compact text-nowrap">Rename</button>
                                 </div>
                             </form>
-                            <form method="post" action="/admin/families/@familyId/picture" enctype="multipart/form-data" class="bp-family-identity-field" data-upload-row>
+                            <form method="post" action="/admin/families/@familyId/picture" enctype="multipart/form-data" class="bp-family-identity-field" data-upload-row data-view-only-keep>
                                 @Html.AntiForgeryToken()
                                 <span>Picture, shown on the public page (PNG or JPEG)</span>
                                 <div class="d-flex gap-2">
@@ -257,7 +257,7 @@
                                 <a href="@nav.Href(FamilySections.Questions)" class="ms-2">Cancel</a>
                             </form>
                         }
-                        <form method="post" action="/admin/models/@Uri.EscapeDataString(selected.Id)/questions">
+                        <form method="post" action="/admin/models/@Uri.EscapeDataString(selected.Id)/questions" data-view-only-keep>
                             @Html.AntiForgeryToken()
                             @foreach (var question in ModelQuestions.All)
                             {
@@ -284,7 +284,7 @@
                             </div>
                         </div>
                         @* The model's own picture, shown instead of the family's (redesign R2, owner's point 8). *@
-                        <form method="post" action="/admin/models/@selected.Id/picture" enctype="multipart/form-data" class="bp-model-picture" data-upload-row>
+                        <form method="post" action="/admin/models/@selected.Id/picture" enctype="multipart/form-data" class="bp-model-picture" data-upload-row data-view-only-keep>
                             @Html.AntiForgeryToken()
                             <div class="bp-model-picture-preview">
                                 @if (selected.PictureFileId is not null)
@@ -336,7 +336,7 @@
                                     <a href="@nav.Href(FamilySections.Modules)" class="ms-2">Cancel</a>
                                 </form>
                             }
-                            <form method="post" action="/admin/models/@Uri.EscapeDataString(selected.Id)/serial-format" class="bp-module-description">
+                            <form method="post" action="/admin/models/@Uri.EscapeDataString(selected.Id)/serial-format" class="bp-module-description" data-view-only-keep>
                                 @Html.AntiForgeryToken()
                                 <label for="serial-format-field">Serial number format of @selected.Name <em class="bp-field-marker">Not passport data</em></label>
                                 <input type="text" id="serial-format-field" name="format" value="@typedFormat" maxlength="60" placeholder="e.g. VPC8C05s-#####" autocomplete="off" autocapitalize="off" spellcheck="false" />

@@ -77,6 +77,10 @@ public sealed class TeamViewerTests(MongoFixture mongo, ITestOutputHelper output
             }
 
             problems.AddRange(EditControls(answer.Body).Select(control => $"GET {page}: {control}"));
+            if (!answer.Body.Contains("data-view-only-banner><span class=\"bp-view-only-note ms-0 me-2\">View only</span>", StringComparison.Ordinal))
+            {
+                problems.Add($"GET {page}: doesn't say \"View only\"");
+            }
         }
 
         // Turned off, not left out: the view-only team still reads every value.
@@ -303,6 +307,8 @@ public sealed class TeamViewerTests(MongoFixture mongo, ITestOutputHelper output
         Assert.False(rights.MayChangeNameAndPassword);
     }
 
+    private static readonly Regex Control = new("<form\\b[^>]*>|</form>|<(input|select|textarea|button)\\b[^>]*>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     /// <summary>The edit controls in a page: forms that send a change, and buttons that open a dialog the page doesn't have.</summary>
     private static IEnumerable<string> EditControls(string html)
     {
@@ -320,32 +326,49 @@ public sealed class TeamViewerTests(MongoFixture mongo, ITestOutputHelper output
             yield return $"a button that opens \"{dialog}\"";
         }
 
-        // A file field or a second address to send to, outside a form that was turned off.
-        var depth = 0;
-        var off = new Stack<int>();
-        foreach (Match tag in Regex.Matches(html, "<fieldset\\b[^>]*>|</fieldset>|<input\\b[^>]*type=\"file\"[^>]*>|\\bformaction=", RegexOptions.IgnoreCase))
+        // A file field or a second address to send to, anywhere.
+        foreach (Match tag in Regex.Matches(html, "<input\\b[^>]*type=\"file\"[^>]*>|\\bformaction=", RegexOptions.IgnoreCase))
         {
-            if (tag.Value.StartsWith("<fieldset", StringComparison.OrdinalIgnoreCase))
-            {
-                depth++;
-                if (tag.Value.Contains("bp-view-only", StringComparison.Ordinal))
-                {
-                    off.Push(depth);
-                }
-            }
-            else if (tag.Value.StartsWith("</fieldset", StringComparison.OrdinalIgnoreCase))
-            {
-                if (off.Count > 0 && off.Peek() == depth)
-                {
-                    off.Pop();
-                }
+            yield return $"an edit field: {tag.Value}";
+        }
 
-                depth--;
-            }
-            else if (off.Count == 0)
+        // In the page's main part: no field anyone can type in, choose or send, outside the search and filter forms (GET) and the
+        // person's own forms. A field of a kept form is there, disabled, with its value; its buttons are left out.
+        var start = html.IndexOf("<main", StringComparison.Ordinal);
+        var end = html.IndexOf("</main>", StringComparison.Ordinal);
+        if (start < 0 || end < start)
+        {
+            yield return "no main part";
+            yield break;
+        }
+
+        var free = false; // inside a GET form or one of the person's own forms
+        foreach (Match tag in Control.Matches(html[start..end]))
+        {
+            var element = tag.Value;
+            if (element.StartsWith("</form", StringComparison.OrdinalIgnoreCase))
             {
-                yield return $"an edit field: {tag.Value}";
+                free = false;
+                continue;
             }
+
+            if (element.StartsWith("<form", StringComparison.OrdinalIgnoreCase))
+            {
+                var action = Action.Match(element) is { Success: true } found ? WebUtility.HtmlDecode(found.Groups[1].Value) : string.Empty;
+                free = !Regex.IsMatch(element, "\\bmethod=\"post\"", RegexOptions.IgnoreCase) && !element.Contains(ViewOnlyPages.Mark, StringComparison.Ordinal)
+                    || OwnForms.Any(own => action.StartsWith(own, StringComparison.OrdinalIgnoreCase));
+                continue;
+            }
+
+            var type = Regex.Match(element, "\\btype=\"([^\"]*)\"", RegexOptions.IgnoreCase) is { Success: true } typed ? typed.Groups[1].Value.ToLowerInvariant() : null;
+            var isButton = element.StartsWith("<button", StringComparison.OrdinalIgnoreCase);
+            if (free || type == "hidden" || Regex.IsMatch(element, "\\sdisabled(=|\\s|>|/)", RegexOptions.IgnoreCase)
+                || (isButton && type is "button" or "reset") || element.Contains("data-editor-search-input", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            yield return isButton || type is "submit" or "image" ? $"a button that sends: {element}" : $"a field that can be changed: {element}";
         }
 
         foreach (var link in new[] { "/admin/batteries/new", "/admin/product-data-load", "/admin/batteries/registry-ids", "/admin/clusters?tab=api-token", "/cluster-admin", "/help/samples/" })

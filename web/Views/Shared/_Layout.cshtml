@@ -135,6 +135,11 @@
             <script src="~/js/bp-topbar.js" asp-append-version="true" defer></script>
         </header>
 
+        @if (BatteryPassWeb.Services.AccessControlService.IsTeamViewer(User))
+        {
+            @* "Team (view only)" (decision 149): said on every page, above its heading. *@
+            <p class="bp-view-only-banner" data-view-only-banner><span class="bp-view-only-note ms-0 me-2">View only</span>You see everything the team sees, but you can't change anything.</p>
+        }
         <main id="main-content" tabindex="-1" class="bp-main @mainClass">
             @if (BatteryPassWeb.Configuration.AuthorshipCheck.ShowNotice(authorship, User, requestPath))
             {

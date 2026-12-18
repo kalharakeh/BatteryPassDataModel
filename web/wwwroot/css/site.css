@@ -9970,14 +9970,9 @@ a.bp-id-value.is-full,
   display: inline;
 }
 
-/* "Team (view only)" (decision 149): a form that sends a change is turned off; its values stay, its buttons go. */
-fieldset.bp-view-only {
-  display: contents;
-}
-fieldset.bp-view-only button,
-fieldset.bp-view-only input[type="submit"],
-fieldset.bp-view-only input[type="file"] {
-  display: none;
+/* "Team (view only)" (decision 149): a kept form shows its values in disabled fields; the server left its buttons out. */
+form.bp-view-only :disabled {
+  cursor: default;
 }
 .bp-view-only-note {
   display: inline-block;
@@ -9987,4 +9982,15 @@ fieldset.bp-view-only input[type="file"] {
   font-size: 0.75rem;
   background: var(--bs-secondary-bg, #eef0f3);
   color: var(--bs-secondary-color, #555);
+}
+.bp-view-only-banner {
+  /* Above the page's main part, lined up with it. */
+  width: calc(100% - 32px);
+  max-width: 1208px;
+  margin: 16px auto -8px;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--bs-secondary-bg, #eef0f3);
+  color: var(--bs-body-color, #222);
+  font-size: 0.9rem;
 }

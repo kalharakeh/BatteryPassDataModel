@@ -450,7 +450,7 @@
                         }
                         <section class="bp-subcard">
                             <h3>Name and access</h3>
-                            <form method="post" action="/admin/clusters/save-user">
+                            <form method="post" action="/admin/clusters/save-user" data-view-only-keep>
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="change" value="access" />
                                 <input type="hidden" name="email" value="@user.Email" />
@@ -576,7 +576,7 @@
                 <h2>Logging out</h2>
                 <p>Everyone is logged out after this long without activity.</p>
             </div>
-            <form method="post" action="/admin/clusters/session-timeout">
+            <form method="post" action="/admin/clusters/session-timeout" data-view-only-keep>
                 @Html.AntiForgeryToken()
                 <span class="bp-select-shell">
                     <select name="sessionTimeoutMinutes" aria-label="Log out after">
