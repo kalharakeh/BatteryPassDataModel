@@ -1,0 +1,67 @@
+Battery Pass - Proprietary Software Licence
+
+Copyright (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. All rights reserved.
+
+1. OWNERSHIP
+
+The Battery Pass software in this repository - the web application in web/,
+the tools in tools/, the scripts in scripts/, the tests in
+BatteryPassWeb.Tests/ and their documentation, in source and in compiled
+form (together "the Software") - is the property of Kassem Al-Harakeh
+("the Owner"). The Software is licensed, not sold. The Owner keeps all
+rights, title and interest in it, including all copyright.
+
+2. WHAT THIS LICENCE COVERS
+
+This licence covers the Software only. It does not cover the third-party work
+listed in NOTICE: the libraries in web/wwwroot/lib/ and the EU's and the
+BatteryPass-Ready schemas in web/Dpp/Schemas/. Each of those stays under its
+own licence, and nothing in this licence limits the rights those licences
+give. Earlier versions of this repository contained the BatteryPass Data
+Model (CC-BY-4.0); it is no longer part of this app.
+
+3. GRANT
+
+The Owner grants Scania Industrial Batteries AB ("the Licensee") a
+non-exclusive, non-transferable right to install and run the Software for its
+own internal use, including making the copies needed to install, run and back
+up the Software for that use.
+
+4. RESTRICTIONS
+
+Without the Owner's prior written permission, the Licensee may not, and may
+not allow anyone else to:
+
+  (a) copy the Software, except as section 3 allows;
+  (b) distribute, sell, rent, lend, sublicense, publish or otherwise make the
+      Software available to any third party;
+  (c) modify the Software or make derivative works of it;
+  (d) reverse engineer, decompile or disassemble the Software, except to the
+      extent the applicable law allows despite this restriction;
+  (e) remove, alter or hide any copyright, authorship or licence notice of
+      the Software, wherever it appears: in the source files, the compiled
+      program and its details, the response headers, the pages, this LICENSE
+      or the NOTICE file, or the watermark that identifies this copy.
+
+5. NO WARRANTY
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT.
+
+6. LIMITATION OF LIABILITY
+
+TO THE EXTENT THE APPLICABLE LAW ALLOWS, THE OWNER SHALL NOT BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.
+
+7. TERMINATION
+
+This licence ends automatically if the Licensee breaks any of its terms. When
+it ends, the Licensee must stop using the Software and destroy every copy it
+holds. Sections 1, 2, 4, 5, 6 and 7 survive the end of this licence.
+
+8. CONTACT
+
+For permission, questions or a different licence, contact the Owner:
+Kassem Al-Harakeh <kassem.elharakeh@gmail.com>.

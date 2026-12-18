@@ -1,0 +1,15 @@
+@* Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved. *@
+@* Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE. *@
+@* Part of Battery Pass (Kassem Al-Harakeh, 2026). *@
+@using BatteryPassWeb.Dpp.Editing
+@{
+    ViewData["Title"] = "Passport removed";
+}
+@* Finding R08: every address of a passport the team removed after the battery was recycled or exported (status 410). *@
+<div class="bp-page">
+    <section class="bp-card bp-report-wide-section" data-removed-passport>
+        <span class="bp-summary-title">Battery passport</span>
+        <h1 class="h5 mt-2 mb-1">@PassportRemoval.Gone</h1>
+        <p class="text-secondary mb-0"><a href="/">Search</a> for another battery's passport.</p>
+    </section>
+</div>

@@ -1,0 +1,27 @@
+@* Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved. *@
+@* Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE. *@
+@* Author: Kassem Al-Harakeh (Battery Pass). *@
+@using BatteryPassWeb.Dpp.Pages
+@model RegistryPage
+@{
+    // The customer admin's area opens here (finding U14): their batteries, inside the area's tabs, with the Registry's
+    // list, search and icons. Each row's pencil opens the battery's page. For a customer admin it is their one battery
+    // list (decision 124): the Registry's hand-overs and use notice are here too.
+    ViewData["Title"] = "Batteries";
+}
+<div class="bp-page bp-admin-page">
+    <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
+    @await Html.PartialAsync("_ClusterAdminTabs", "batteries")
+    @await Html.PartialAsync("~/Views/ProductData/_Messages.cshtml")
+    @* A customer admin's one battery list (decision 124): the hand-overs waiting for them and the use notice, as on the Registry. *@
+    @await Html.PartialAsync("_WaitingForYou", Model.Waiting)
+
+    <partial name="_RestrictedNotice" />
+    @await Html.PartialAsync("_BatteryList", new BatteryListView("/cluster-admin/batteries", Model.Query, Model.Rows, Model.ShowClusters,
+        Model.OpenHref, Model.Actions, row => Model.BatteryStatusShown.Contains(row.PackId))
+    {
+        Empty = Model.Scope,
+        ClusterWord = Model.Team ? "Cluster" : "Customer",
+        Filtering = Model.Filtering,
+    })
+</div>

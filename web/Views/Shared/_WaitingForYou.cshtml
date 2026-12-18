@@ -1,0 +1,50 @@
+@* Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved. *@
+@* Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE. *@
+@* Author: Kassem Al-Harakeh (Battery Pass). *@
+@using BatteryPassWeb.Dpp.Editing
+@using BatteryPassWeb.Dpp.Pages
+@model IReadOnlyList<WaitingHandOver>
+@* The hand-overs waiting for a cluster admin's answer (step 4d): on the Registry, and on a customer admin's Admin →
+   Batteries, their one battery list (decision 124). Accept and Decline post to the one answer address. *@
+@if (Model.Count > 0)
+{
+    @* Waiting for you stands out from the list (redesign R3, owner's point 12). *@
+    <section class="bp-card bp-console-form-card bp-product-editor-section bp-wait mt-4" id="waiting">
+        <div class="bp-wait-head">
+            <span class="bp-wait-bell"><svg class="bp-i" aria-hidden="true"><use href="#i-bell" /></svg></span>
+            <div>
+                <span class="bp-summary-title">Waiting for you</span>
+                <h2 class="h5 mb-0">@Words.Count(Model.Count, "battery", "batteries") handed over to you</h2>
+            </div>
+        </div>
+        <p class="bp-help-text mt-2 mb-2">Accept it to see its purchaser data and manage it. Until then it stays with the sending customer.</p>
+        @foreach (var waiting in Model)
+        {
+            <div class="bp-handover-row">
+                <div>
+                    <strong>@waiting.SerialNumber</strong>@(waiting.ModelName.Length > 0 ? $" · {waiting.ModelName}" : null)
+                    <small class="d-block text-secondary">From @waiting.FromName, asked @ValueWords.Time(waiting.HandOver.AskedAtUtc)@(waiting.AskedByName is { } askedBy ? $" by {askedBy}" : null)</small>
+                </div>
+                <form method="post" action="/registry/handovers/@Uri.EscapeDataString(waiting.HandOver.Id)">
+                    @Html.AntiForgeryToken()
+                    <div class="bp-dialog-actions">
+                        @if (waiting.CannotAccept is { } cannotAccept)
+                        {
+                            @* Finding R20: unavailable, with the one line; Decline stays open. *@
+                            <button type="button" class="bp-primary-button" disabled aria-describedby="cannot-accept-@waiting.HandOver.Id">Accept</button>
+                        }
+                        else
+                        {
+                            <button type="submit" name="accept" value="true" class="bp-primary-button">Accept</button>
+                        }
+                        <button type="submit" name="accept" value="false" class="bp-secondary-button">Decline</button>
+                    </div>
+                    @if (waiting.CannotAccept is { } why)
+                    {
+                        <p class="bp-help-text mb-0" id="cannot-accept-@waiting.HandOver.Id" data-cannot-accept>@why</p>
+                    }
+                </form>
+            </div>
+        }
+    </section>
+}

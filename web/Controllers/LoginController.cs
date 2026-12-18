@@ -1,3 +1,5 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 using System.Security.Claims;
 using BatteryPassWeb.Configuration;
 using BatteryPassWeb.Models.ViewModels;
@@ -6,6 +8,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 using MongoDB.Bson;
 
 namespace BatteryPassWeb.Controllers;
@@ -13,18 +16,22 @@ namespace BatteryPassWeb.Controllers;
 [Route("login")]
 public class LoginController : Controller
 {
+    // Battery Pass · Kassem Al-Harakeh
     private readonly AuthService _authService;
     private readonly ApplicationAuditService _applicationAuditService;
     private readonly AuthenticationSessionService _authenticationSessionService;
+    private readonly string _passwordHelpEmail;
 
     public LoginController(
         AuthService authService,
         ApplicationAuditService applicationAuditService,
-        AuthenticationSessionService authenticationSessionService)
+        AuthenticationSessionService authenticationSessionService,
+        IOptions<BatteryPassOptions>? options = null)
     {
         _authService = authService;
         _applicationAuditService = applicationAuditService;
         _authenticationSessionService = authenticationSessionService;
+        _passwordHelpEmail = options?.Value.PasswordHelpEmail ?? string.Empty;
     }
 
     [HttpGet("")]
@@ -33,10 +40,10 @@ public class LoginController : Controller
         var safeReturnUrl = SafeInteractiveReturnUrl(next) ?? SafeInteractiveReturnUrl(returnUrl);
         if (User.Identity?.IsAuthenticated == true && !switchAccount)
         {
-            return Redirect(safeReturnUrl ?? "/admin");
+            return Redirect(safeReturnUrl ?? StartPage(User));
         }
 
-        return View(new LoginViewModel { ReturnUrl = safeReturnUrl ?? string.Empty });
+        return View(new LoginViewModel { ReturnUrl = safeReturnUrl ?? string.Empty, PasswordHelpEmail = _passwordHelpEmail });
     }
 
     [HttpPost("")]
@@ -44,7 +51,7 @@ public class LoginController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Index(LoginViewModel model, CancellationToken cancellationToken)
     {
-        var loginResult = await _authService.AuthenticateLoginAsync(model.Email, model.Password, cancellationToken);
+        var loginResult = await _authService.AuthenticateLoginAsync(model.Email, model.Password, Sender(HttpContext), cancellationToken);
         if (loginResult.Status == LoginAuthenticationStatus.RequiresTemporaryPasswordChange)
         {
             return View("ChangeTemporaryPassword", new TemporaryPasswordChangeViewModel
@@ -56,7 +63,8 @@ public class LoginController : Controller
 
         if (loginResult.Status != LoginAuthenticationStatus.Authenticated || loginResult.Principal == null)
         {
-            model.ErrorMessage = "Invalid email or password.";
+            model.ErrorMessage = SignInAttempts.Words; // the same words for every refusal (H1 round two)
+            model.PasswordHelpEmail = _passwordHelpEmail;
             return View(model);
         }
 
@@ -69,42 +77,11 @@ public class LoginController : Controller
             return Redirect(safeReturnUrl);
         }
 
-        if (principal.IsInRole("admin"))
-        {
-            return Redirect("/admin");
-        }
-
-        return Redirect("/");
+        return Redirect(StartPage(principal));
     }
 
-    [HttpPost("forgot-password")]
-    [EnableRateLimiting(SecurityRateLimitPolicyNames.Login)]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ForgotPassword([FromForm] string email, CancellationToken cancellationToken)
-    {
-        var remoteIp = HttpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty;
-        await _authService.CreatePasswordResetAsync(
-            email,
-            remoteIp,
-            RequestBaseUrl(),
-            cancellationToken);
-        await _applicationAuditService.AppendApplicationAuditEventAsync(
-            "security.passwordReset.requested",
-            string.IsNullOrWhiteSpace(email) ? "anonymous" : email.Trim().ToLowerInvariant(),
-            "anonymous",
-            "login",
-            "Password reset requested.",
-            new BsonDocument
-            {
-                ["email"] = string.IsNullOrWhiteSpace(email) ? string.Empty : email.Trim().ToLowerInvariant(),
-                ["remoteIp"] = remoteIp
-            },
-            "account",
-            string.IsNullOrWhiteSpace(email) ? "anonymous" : email.Trim().ToLowerInvariant(),
-            cancellationToken: cancellationToken);
-        TempData["ForgotPasswordMessage"] = "If an account exists, a temporary password has been sent.";
-        return Redirect("/login");
-    }
+    // Decision 144: there is no "Forgot password" request any more (its POST address is gone): the app sends no
+    // e-mail. The log-in page's link opens the person's own mail program instead, and an admin sets a temporary password.
 
     [HttpGet("change-temporary-password")]
     public IActionResult ChangeTemporaryPassword()
@@ -125,12 +102,20 @@ public class LoginController : Controller
             return View(model);
         }
 
-        var success = await _authService.ConsumeTemporaryPasswordAsync(
+        if (AuthService.NewPasswordProblem(model.Password) is { } problem)
+        {
+            model.ErrorMessage = problem;
+            model.Password = string.Empty;
+            model.PasswordConfirmation = string.Empty;
+            return View(model);
+        }
+
+        var use = await _authService.ConsumeOneTimePasswordAsync(
             model.Email,
             model.TemporaryPassword,
             model.Password,
             cancellationToken);
-        if (!success)
+        if (use == OneTimePasswordUse.Refused)
         {
             model.ErrorMessage = "The temporary password is invalid or expired.";
             model.TemporaryPassword = string.Empty;
@@ -139,7 +124,7 @@ public class LoginController : Controller
             return View(model);
         }
 
-        TempData["ForgotPasswordMessage"] = "Password changed. Sign in with your new password.";
+        TempData["PasswordChangedMessage"] = "Password changed. Log in with your new password.";
         await _applicationAuditService.AppendApplicationAuditEventAsync(
             "security.password.changed",
             model.Email.Trim().ToLowerInvariant(),
@@ -150,6 +135,21 @@ public class LoginController : Controller
             "account",
             model.Email.Trim().ToLowerInvariant(),
             cancellationToken: cancellationToken);
+        if (use == OneTimePasswordUse.FirstPasswordChosen)
+        {
+            // G5a: the invited person signed in for the first time and chose their own password.
+            await _applicationAuditService.AppendApplicationAuditEventAsync(
+                Invitations.AcceptedEvent,
+                model.Email.Trim().ToLowerInvariant(),
+                "account",
+                "login",
+                "Logged in for the first time and chose a password.",
+                new BsonDocument { ["email"] = model.Email.Trim().ToLowerInvariant() },
+                "account",
+                model.Email.Trim().ToLowerInvariant(),
+                cancellationToken: cancellationToken);
+        }
+
         return Redirect("/login");
     }
 
@@ -161,7 +161,17 @@ public class LoginController : Controller
         return Redirect("/");
     }
 
-    private string RequestBaseUrl() => $"{Request.Scheme}://{Request.Host}";
+    /// <summary>
+    /// Where signing in leads when no page was asked for (finding U31): the team's "To do" page (U05), a customer admin's
+    /// Admin → Batteries (decision 124), the Registry for everyone else signed in (U01), the home page's search for a visitor.
+    /// </summary>
+    public static string StartPage(ClaimsPrincipal user) =>
+        user.Identity?.IsAuthenticated != true ? "/"
+        : AccessControlService.SeesTeamPages(user) ? "/admin/start"
+        : AccessControlService.BatteryListFor(user);
+
+    /// <summary>The sender a sign-in counts against: the client address exactly as the sign-in rate limiter takes it (H1 round two).</summary>
+    public static string Sender(HttpContext context) => context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
     private string? SafeInteractiveReturnUrl(string? returnUrl)
     {

@@ -1,0 +1,12 @@
+@* Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved. *@
+@* Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE. *@
+@* Part of Battery Pass (Kassem Al-Harakeh, 2026). *@
+@using BatteryPassWeb.Dpp.Pages
+@model StatusBadge
+@* One status as a badge (redesign R3, decision 36): a square Battery tag (#22) or a round Passport pill (#2). *@
+<span class="bp-badge is-@Model.Kind @Model.Css"><svg class="bp-i" aria-hidden="true"><use href="#i-@Model.Icon" /></svg><span class="bp-badge-kind">@(Model.Kind == StatusBadge.BatteryKind ? "Battery" : "Passport")</span>@Model.Words
+    @if (Model.Detail is { } detail)
+    {
+        <small>@detail</small>
+    }
+</span>

@@ -1,0 +1,98 @@
+/* Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved. */
+/* Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE. */
+/* Author: Kassem Al Harakeh. */
+/* The search box of the editors (package PS): its look, and what a search puts away. */
+
+/* On the tools line, between the name and the "Show only missing values" switch; on a phone it takes the whole line. */
+.bp-editor-card .bp-editor-search {
+  display: grid;
+  flex: 1 1 320px;
+  gap: 6px;
+  max-width: 560px;
+  margin: 0;
+}
+
+/* A small record (a battery's 1 to 4 values, a site, an operator) gets a smaller box, so that it doesn't dwarf what it searches. */
+.bp-editor-card .bp-editor-search.is-compact {
+  flex: 0 1 340px;
+}
+
+.bp-editor-card .bp-editor-search[hidden] {
+  display: none;
+}
+
+.bp-editor-search > label {
+  margin: 0;
+  color: #405367;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.bp-editor-search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bp-editor-search-box input[type="search"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 42px;
+  font-size: 1rem;
+}
+
+/* The Clear button is the one way to empty the box with the mouse; the browser's own little cross would be a second one. */
+.bp-editor-search-box input[type="search"]::-webkit-search-cancel-button {
+  display: none;
+  -webkit-appearance: none;
+}
+
+.bp-editor-search-box .bp-secondary-button {
+  flex: none;
+  min-height: 42px;
+}
+
+/* The count sits in its own line; an empty one takes no room. */
+.bp-editor-search-count {
+  margin: 0;
+  color: #52637a;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.bp-editor-search-count:empty {
+  display: none;
+}
+
+/* What a search puts away. A value is only hidden, never removed: it is still in the form and is saved with it. */
+.bp-edit-form .bp-attr-row.is-search-miss,
+.bp-edit-nav .bp-edit-nav-button.is-search-empty {
+  display: none !important;
+}
+
+.bp-edit-form .bp-edit-section.is-search-empty {
+  display: none !important;
+}
+
+/* While searching, every section that has a match shows, one under the other, even if the side menu had one open. */
+.bp-editor-body.is-searching .bp-edit-section[hidden]:not(.is-search-empty) {
+  display: block !important;
+}
+
+/* With the sections stacked, the first row of each no longer sits right under the heading's border. */
+.bp-editor-body.is-searching .bp-edit-section + .bp-edit-section:not(.is-search-empty) {
+  margin-top: 20px;
+}
+
+[data-theme="dark"] .bp-editor-search > label,
+[data-theme="dark"] .bp-editor-search-count {
+  color: var(--bp-muted);
+}
+
+@media (max-width: 640px) {
+  .bp-editor-card .bp-editor-search,
+  .bp-editor-card .bp-editor-search.is-compact {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+}

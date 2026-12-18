@@ -17,3 +17,6 @@ artifacts/
 
 # Local logs
 *.log
+
+# Test run output
+TestResults/

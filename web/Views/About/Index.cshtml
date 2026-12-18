@@ -1,0 +1,85 @@
+@* Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved. *@
+@* Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE. *@
+@model BatteryPassWeb.Controllers.AboutPage
+@{
+    // "About Battery Pass" (decisions 142c and 147): what a battery passport is, what it holds, what this reader sees in
+    // it, and this copy's version, maker and licence. Plain words for every role; the open-source list is folded.
+    ViewData["Title"] = "About Battery Pass";
+}
+<div class="bp-page bp-message-page bp-about-page">
+    <h1>About Battery Pass</h1>
+    @if (Model.Altered)
+    {
+        <p class="bp-warning bp-authorship-notice" role="status">@BatteryPassWeb.Configuration.AuthorshipState.Notice</p>
+    }
+    <p>A battery passport is the digital record of one battery: what it is, what it is made of, how it performs, and what happens to it over its life. The EU Battery Regulation (EU) 2023/1542 asks for one for every industrial battery above 2 kWh from February 2027. Battery Pass keeps the passports of Scania Industrial Batteries; the QR code on each battery's label opens its passport.</p>
+
+    @if (Model.Reader is { } reader)
+    {
+        <section class="bp-card bp-about-part bp-about-you" aria-labelledby="about-you">
+            <h2 id="about-you">Your view</h2>
+            <p>You are signed in as @reader.Role. In a passport you see:</p>
+            <ul>
+                @foreach (var line in reader.Sees)
+                {
+                    <li>@line</li>
+                }
+            </ul>
+            @if (reader.Does.Count > 0)
+            {
+                <p class="mb-1">You can also:</p>
+                <ul>
+                    @foreach (var line in reader.Does)
+                    {
+                        <li>@line</li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+
+    <section class="bp-card bp-about-part" aria-labelledby="about-holds">
+        <h2 id="about-holds">What a passport holds</h2>
+        <p>The <strong>public part</strong>, for anyone who scans the QR code:</p>
+        <ul>
+            <li><strong>Identifiers and product data:</strong> the model, the maker, where and when the battery was made, its weight and category.</li>
+            <li><strong>Symbols, labels and conformity:</strong> the battery's symbols and its EU declaration of conformity.</li>
+            <li><strong>Carbon footprint:</strong> per kWh and per stage of the battery's life.</li>
+            <li><strong>Due diligence:</strong> how the raw materials were sourced responsibly.</li>
+            <li><strong>Materials:</strong> the chemistry, critical raw materials and hazardous substances.</li>
+            <li><strong>Circularity:</strong> recycled content, and how to return the battery at the end of its life.</li>
+            <li><strong>Performance:</strong> capacity, voltage, power, efficiency and expected lifetime.</li>
+        </ul>
+        <p>Three more parts, only for the readers the regulation names (Annex XIII):</p>
+        <ul>
+            <li><strong>Condition and use:</strong> the battery's live values (state of charge, full cycles, time at each temperature) and any accident reports. For the battery's customer and market surveillance.</li>
+            <li><strong>Dismantling and safety:</strong> detailed composition, part numbers, dismantling and safety information. For the battery's customer, notified bodies, market surveillance, the Commission, and repairers, recyclers and treatment facilities with a legitimate interest.</li>
+            <li><strong>Test reports:</strong> the results of the tests behind the values. For notified bodies, market surveillance and the Commission.</li>
+        </ul>
+    </section>
+
+    <section class="bp-card bp-about-part" aria-labelledby="about-life">
+        <h2 id="about-life">Over the battery's life</h2>
+        <ul>
+            <li><strong>Versions.</strong> When a value is corrected, a new version is published; earlier versions stay readable.</li>
+            <li><strong>Status.</strong> A battery is original, re-used, remanufactured, repurposed or waste. A re-used, remanufactured or repurposed battery gets a new passport linked to the old one; waste is the last status.</li>
+            <li><strong>Live values</strong> are added as the battery is used, from the battery's own records.</li>
+            <li><strong>Every change</strong> is recorded with who made it and when.</li>
+        </ul>
+    </section>
+
+    <section class="bp-card bp-about-part" aria-labelledby="about-help">
+        <h2 id="about-help">Help</h2>
+        <p>The <a href="/help">guide</a> explains each page step by step. For your account or what you may see, ask your Battery Pass administrator.</p>
+    </section>
+
+    <div class="bp-about-print">
+        <p class="bp-credit-line">Version: @Model.Version</p>
+        <p class="bp-credit-line">Developed by Kassem Al-Harakeh</p>
+        <p class="bp-credit-line">Licensed to Scania Industrial Batteries AB for internal use. See LICENSE.</p>
+        <details class="bp-about-parts-list">
+            <summary>Open-source parts</summary>
+            <p>Battery Pass uses these open-source parts, each under its own licence: MongoDB .NET Driver (Apache 2.0), QRCoder (MIT), jsQR (Apache 2.0), Bootstrap (MIT), BCrypt.Net-Next (MIT), JsonSchema.Net (MIT), Microsoft IdentityModel (MIT) and Snappier (BSD 3-Clause).</p>
+        </details>
+    </div>
+</div>

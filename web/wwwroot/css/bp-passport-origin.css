@@ -1,0 +1,101 @@
+/* Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved. */
+/* Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE. */
+/* Battery Pass styles by Kassem Al-Harakeh. */
+/* A calmer source line under the passport's values (decision 129). A value that changes keeps a short date; the full
+   line (how it got in, when exactly) sits behind a small ⓘ that shows only while the mouse is over the value, or the
+   value has focus (keyboard, or a tap on a phone). Screen readers read the full line where it stands. */
+.bp-origin {
+    display: block;
+    position: relative;
+    font-size: .8125rem;
+    color: var(--bs-secondary-color);
+}
+
+.bp-origin.bp-origin-inline {
+    display: inline;
+}
+
+.bp-origin-info {
+    display: inline-block;
+    margin-left: .3rem;
+    opacity: 0;
+    cursor: help;
+    font-size: .875rem;
+    line-height: 1;
+    color: var(--bs-secondary-color);
+    transition: opacity .12s ease-in-out;
+}
+
+[data-origin-value]:hover .bp-origin-info,
+[data-origin-value]:focus .bp-origin-info,
+[data-origin-value]:focus-within .bp-origin-info {
+    opacity: 1;
+}
+
+[data-origin-value]:focus {
+    outline: none;
+}
+
+[data-origin-value]:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: 2px;
+    border-radius: .25rem;
+}
+
+/* Hidden from sight, not from screen readers, until shown. */
+.bp-origin-detail {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+[data-origin-value] .bp-origin-info:hover + .bp-origin-detail,
+[data-origin-value]:focus .bp-origin-detail,
+[data-origin-value]:focus-within .bp-origin-detail {
+    left: 0;
+    top: calc(100% + .25rem);
+    z-index: 20;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+    clip-path: none;
+    padding: .3rem .55rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: .375rem;
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .12);
+    font-size: .8125rem;
+}
+
+/* Under the ⓘ: the source line (if any), then the regulation's reference, "#79 · <the V3 file's name>" (G1 item 2). */
+.bp-origin-detail > .bp-origin-line,
+.bp-origin-detail > .bp-origin-reference {
+    display: block;
+}
+
+/* Plain labels on the passport tabs only (G1 item 2, decision 138a): the attribute's name in sentence case, not
+   capitals. Other pages that use .bp-field-grid (the header card, the accident page, the team pages) keep theirs. */
+.bp-plain-labels .bp-field-grid dt {
+    font-size: .8125rem;
+    text-transform: none;
+}
+
+/* #23: the crossed-out wheeled bin, drawn in the app (decision 126). */
+.bp-collection-symbol-body {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+}
+
+.bp-collection-symbol-body img {
+    flex: none;
+    width: 72px;
+    height: auto;
+    border-radius: .25rem;
+}

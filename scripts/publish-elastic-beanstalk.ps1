@@ -32,11 +32,22 @@ if (-not (Test-Path $releaseDir)) {
 
 Write-Host "Publishing Elastic Beanstalk bundle..."
 dotnet publish $projectFullPath -c $Configuration -o $publishDir --self-contained false
+if ($LASTEXITCODE -ne 0) {
+    throw "dotnet publish failed (exit code $LASTEXITCODE). If the Battery Pass ownership guard stopped it, put back the file it names; see LICENSE."
+}
 
 $procfilePath = Join-Path $publishDir "Procfile"
 "web: dotnet BatteryPassWeb.dll --urls http://localhost:5000" | Set-Content -Path $procfilePath -Encoding ascii
 
 Get-ChildItem -Path $publishDir -Force -Filter ".env*" | Remove-Item -Force
+
+# On Amazon Linux 2023 nginx sits in front of the app and refuses a body over 1 MB with its own 413 page. This file lifts that
+# limit for the whole site (105 MB, a little over the Excel load's 100 MB); the app enforces the real limits behind it.
+# Elastic Beanstalk copies .platform/nginx/conf.d/*.conf into nginx's http block. nginx reads the file on Linux: LF line ends, no BOM.
+$nginxConfDir = Join-Path $publishDir ".platform/nginx/conf.d"
+New-Item -Path $nginxConfDir -ItemType Directory -Force | Out-Null
+$nginxLimitPath = Join-Path $nginxConfDir "upload-limits.conf"
+[System.IO.File]::WriteAllText($nginxLimitPath, "client_max_body_size 105M;`n", [System.Text.UTF8Encoding]::new($false))
 
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $zipPath = Join-Path $releaseDir "BatteryPassWeb-elastic-beanstalk-$timestamp.zip"

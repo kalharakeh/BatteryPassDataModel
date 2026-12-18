@@ -1,0 +1,186 @@
+@* Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved. *@
+@* Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE. *@
+@* Battery Pass view by Kassem Al-Harakeh. *@
+@using System.Globalization
+@using BatteryPassWeb.Dpp.Assembly
+@using BatteryPassWeb.Dpp.Forms
+@using BatteryPassWeb.Dpp.Pages
+@inject AttributeForms Forms
+@model LiveTab
+@{
+    // The Live values tab (decision 134, the owner's choice of the manager's mock-up): the latest values as three tiles,
+    // the two histograms as short column charts, and the history of readings as a list, newest first, 5 at first.
+    // Only for readers of live values.
+    const int SparkWidth = 120;
+    const int SparkHeight = 40;
+    string Reading(BatteryPassWeb.Dpp.Api.LiveHistoryEntry entry) => string.Join(", ", ValueWords.Lines(Forms.For(entry.Attribute), entry.Value).Select(line => line.Text));
+    var rows = LatestValues.Rows(Model.History, Reading);
+    var cards = LatestValues.Cards(Model.Latest, rows); // from the same readings as the list: they never disagree
+    var histograms = LatestValues.Histograms(Model.Latest);
+    var columns = LatestValues.ColumnsOf(rows);
+    var shown = Math.Min(Model.ReadingsShown, rows.Count);
+    // The header's ⓘ names how the latest reading came when the list's newest row is that reading (to the minute).
+    var latestSource = Model.LatestReadingUtc is { } latestUtc && rows.Count > 0 && Math.Abs((rows[0].MeasuredAtUtc - latestUtc).TotalMinutes) < 1 ? rows[0].Source : string.Empty;
+    static string Capital(string words) => words.Length == 0 ? words : char.ToUpperInvariant(words[0]) + words[1..];
+    // "Show all N readings" / "Show 20 more" keeps the page's other query values (a guest's or a version's).
+    var more = Microsoft.AspNetCore.Http.QueryString.Create(Context.Request.Query
+        .Where(pair => pair.Key != "readings")
+        .SelectMany(pair => pair.Value.Select(value => new KeyValuePair<string, string?>(pair.Key, value)))
+        .Append(new KeyValuePair<string, string?>("readings", LatestValues.NextShown(shown, rows.Count).ToString(CultureInfo.InvariantCulture))));
+
+    // A value's short date with the ⓘ: when and how it came in, never who (decision 130).
+    void Origin(ValueOrigin origin, string date)
+    {
+        <span class="bp-origin">
+            <span class="bp-origin-date">@date</span>
+            <span class="bp-origin-info" aria-hidden="true">ⓘ</span>
+            <span class="bp-origin-detail">@(origin.Measured ? "Measured" : "Entered") @ValueWords.Time(origin.GeneratedAtUtc)@(origin.Source.Length == 0 ? string.Empty : $" · {PassportPages.SourceWord(origin.Source)}")</span>
+        </span>
+    }
+
+    // A histogram's short column chart: each column's band and hours on hover or focus.
+    void Columns(IReadOnlyList<HistogramColumn> bands, int every)
+    {
+        <div class="bp-cols" role="list">
+            @for (var index = 0; index < bands.Count; index++)
+            {
+                var band = bands[index];
+                <div class="bp-col@(band.Most ? " bp-col-most" : string.Empty)" role="listitem" tabindex="0" aria-label="@band.Label: @band.Hours">
+                    <span class="bp-col-bar" style="height:@band.Height.ToString("0.#", CultureInfo.InvariantCulture)%"></span>
+                    <span class="bp-col-tip" aria-hidden="true">@band.Label: @band.Hours</span>
+                    @if (index % every == 0)
+                    {
+                        <span class="bp-col-label" aria-hidden="true">@band.Short</span>
+                    }
+                </div>
+            }
+        </div>
+    }
+}
+<div class="bp-live-head">
+    <h2 class="bp-section-title"><span class="bp-title-icon"><svg class="bp-i" aria-hidden="true"><use href="#i-live" /></svg></span>Latest values</h2>
+    @if (Model.LatestReadingUtc is { } latest)
+    {
+        <span class="bp-live-latest" tabindex="0" data-origin-value>
+            @{ Origin(new ValueOrigin(latest, latestSource, true), $"Latest reading {ValueWords.Time(latest)}"); }
+        </span>
+    }
+</div>
+@* On paper, each value's latest reading instead of the tiles (step 6a-2, the owner's P3). *@
+<table class="bp-print-live d-none d-print-table">
+    <thead><tr><th>Value</th><th>Latest reading</th><th>When and from where</th></tr></thead>
+    <tbody>
+        @foreach (var card in cards)
+        {
+            <tr><td>@card.Title</td><td>@card.Shown</td><td>@(card.Origin is { } origin ? $"{(origin.Measured ? "Measured" : "Entered")} {ValueWords.Time(origin.GeneratedAtUtc)} · {PassportPages.SourceWord(origin.Source)}" : string.Empty)</td></tr>
+        }
+    </tbody>
+</table>
+@if (cards.Count > 0)
+{
+<div class="bp-live-charts bp-live-tiles">
+    @foreach (var card in cards)
+    {
+        <figure class="bp-live-tile" tabindex="0" data-origin-value>
+            <div class="bp-live-tile-main">
+                <figcaption>@card.Title</figcaption>
+                <strong class="bp-live-tile-value">@card.Shown</strong>
+                @if (card.Combined)
+                {
+                    <small class="bp-live-tile-note">combined count</small>
+                }
+                @if (card.Origin is { } origin)
+                {
+                    Origin(origin, ValueWords.Date(origin.GeneratedAtUtc));
+                }
+            </div>
+            @if (card.Trend is { } trend && trend.Line(SparkWidth, SparkHeight) is { } line)
+            {
+                var end = line.Split(' ')[^1].Split(',');
+                <div class="bp-live-tile-side">
+                    <svg class="bp-live-spark" viewBox="-4 -4 @(SparkWidth + 8) @(SparkHeight + 8)" role="img" aria-label="@trend.TrendWords">
+                        <polyline points="@line" />
+                        <circle cx="@end[0]" cy="@end[1]" r="3" />
+                    </svg>
+                    <small>last 7 days</small>
+                </div>
+            }
+            else if (card.Change is { } change)
+            {
+                <div class="bp-live-tile-side"><small>@change</small></div>
+            }
+        </figure>
+    }
+</div>
+}
+@if (histograms.Count > 0)
+{
+<div class="bp-live-hists">
+    @foreach (var histogram in histograms)
+    {
+        <section class="bp-live-card bp-live-hist">
+            <div class="bp-live-card-head">
+                <h3 class="bp-live-card-title">@histogram.Title</h3>
+                @if (histogram.Origin is { } origin)
+                {
+                    <span tabindex="0" data-origin-value>@{ Origin(origin, ValueWords.Date(origin.GeneratedAtUtc)); }</span>
+                }
+            </div>
+            <p class="bp-live-card-sub">@histogram.Summary</p>
+            <div class="d-print-none">@{ Columns(histogram.Shown, histogram.LabelEvery); }</div>
+            @* On paper, the bands with time in them, exactly. *@
+            <table class="bp-print-live d-none d-print-table">
+                <thead><tr><th>Band</th><th>Time</th></tr></thead>
+                <tbody>
+                    @foreach (var band in histogram.Shown)
+                    {
+                        <tr><td>@band.Label</td><td>@band.Hours</td></tr>
+                    }
+                </tbody>
+            </table>
+            <div class="bp-live-card-foot">
+                <span>@histogram.Empty</span>
+                <details class="bp-live-hist-all d-print-none">
+                    <summary><span class="bp-when-closed">Show all @histogram.All.Count bands</span><span class="bp-when-open">Show fewer bands</span></summary>
+                    @{ Columns(histogram.All, histogram.AllLabelEvery); }
+                </details>
+            </div>
+        </section>
+    }
+</div>
+}
+@if (rows.Count > 0)
+{
+<section class="bp-live-card bp-live-all" id="live-readings">
+    <div class="bp-live-card-head">
+        <h3 class="bp-live-card-title">History of readings</h3>
+        <span class="bp-live-card-sub">@Words.Count(LatestValues.InLastWeek(rows), "reading") in the last 7 days · first reading @ValueWords.Date(rows[^1].MeasuredAtUtc)</span>
+    </div>
+    <div class="bp-table-scroll">
+        <table class="table align-middle bp-console-table bp-mobile-card-table mb-0 bp-live-readings">
+            <thead><tr><th>Reading</th>@foreach (var column in columns) {<th class="text-end">@column</th>}<th>Came from</th></tr></thead>
+            <tbody>
+                @for (var index = 0; index < shown; index++)
+                {
+                    var row = rows[index];
+                    <tr class="@(index == 0 ? "bp-live-newest" : null)">
+                        <td data-label="Reading">@ValueWords.Time(row.MeasuredAtUtc)</td>
+                        @foreach (var column in columns)
+                        {
+                            <td data-label="@column" class="text-end">@(row.Cells.TryGetValue(column, out var cell) ? cell : "—")@if (LatestValues.Step(rows, index, column) is { } step) {<span class="bp-live-step">@step</span>}</td>
+                        }
+                        <td data-label="Came from" class="text-secondary">@Capital(PassportPages.SourceWord(row.Source))</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="bp-live-card-foot">
+        <span>Newest first · @shown of @rows.Count shown@(rows.Any(row => row.Cells.Values.Any(cell => cell.EndsWith(LatestValues.CombinedMark, StringComparison.Ordinal))) ? " · \"combined\": a reading with only the combined cycle count" : string.Empty)</span>
+        @if (rows.Count > shown)
+        {
+            <a href="@(more)#tab-live">@LatestValues.MoreWords(shown, rows.Count)</a>
+        }
+    </div>
+</section>
+}

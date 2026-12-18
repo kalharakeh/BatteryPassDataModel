@@ -13,6 +13,9 @@ $projectName = [System.IO.Path]::GetFileNameWithoutExtension($projectFullPath)
 
 Write-Host "Publishing $projectName with profile '$PublishProfile'..."
 dotnet publish $projectFullPath -c Release -p:PublishProfile=$PublishProfile
+if ($LASTEXITCODE -ne 0) {
+    throw "dotnet publish failed (exit code $LASTEXITCODE). If the Battery Pass ownership guard stopped it, put back the file it names; see LICENSE."
+}
 
 $publishDir = Join-Path $projectDir "..\artifacts\publish\portable-win-x64"
 $publishDir = (Resolve-Path $publishDir).Path
@@ -39,16 +42,6 @@ if (Test-Path $envExampleSource) {
     Copy-Item -Path $envExampleSource -Destination $envExampleTarget -Force
 }
 
-$batteryPassSource = Join-Path $repoRoot "BatteryPass"
-$batteryPassTarget = Join-Path $publishDir "BatteryPass"
-if (Test-Path $batteryPassSource) {
-    if (Test-Path $batteryPassTarget) {
-        Remove-Item -Path $batteryPassTarget -Recurse -Force
-    }
-
-    Copy-Item -Path $batteryPassSource -Destination $batteryPassTarget -Recurse -Force
-}
-
 $readmePath = Join-Path $publishDir "README-PORTABLE.txt"
 @"
 BatteryPass portable package (Windows x64)
@@ -60,9 +53,14 @@ BatteryPass portable package (Windows x64)
    - SESSION_SECRET
    - EXTERNAL_API_ENCRYPTION_KEY
    - ID_GENERATION_SECRET
+   - APP_BASE_URL and DPP_ID_BASE_URL: the site's address, both the same site (scheme, host and port)
+   - BATTERY_PASS_SIGNING_PRIVATE_KEY_BASE64: the site's signing key; .env.local.example says how to make one. Keep it.
    - (optional) DEMO_ADMIN_EMAIL, DEMO_ADMIN_PASSWORD
+   - ENABLE_DEMO_ADMIN_FALLBACK=false (the example's true is for a developer's PC)
+   - Note: run-batterypass.cmd starts the app in Production, which doesn't start without the signing key,
+     with an address that isn't a whole http(s) address, or with ENABLE_DEMO_ADMIN_FALLBACK=true
    - Note: app startup requires a reachable MongoDB database
-3. Keep the BatteryPass folder next to BatteryPassWeb.exe; reset uses those schema/demo payload files.
+3. Keep LICENSE and NOTICE next to BatteryPassWeb.exe.
 4. Run: run-batterypass.cmd
 5. Open: http://localhost:5186
 "@ | Set-Content -Path $readmePath -Encoding ascii

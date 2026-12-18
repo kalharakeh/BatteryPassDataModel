@@ -1,7 +1,10 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 namespace BatteryPassWeb.Configuration;
 
 public static class DotEnvLoader
 {
+    // This type belongs to Battery Pass (Kassem Al Harakeh).
     public static void Load(string path)
     {
         if (!File.Exists(path))

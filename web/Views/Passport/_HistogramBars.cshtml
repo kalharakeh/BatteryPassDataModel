@@ -1,0 +1,20 @@
+@* Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved. *@
+@* Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE. *@
+@* Part of Battery Pass (Kassem Al-Harakeh, 2026). *@
+@using BatteryPassWeb.Dpp.Pages
+@model HistogramChart
+@* One histogram's bands as plain bars (package HI): on the Live values tab, and under #87 on its tab, which shows the
+   temperature histogram (E21) since decision 120. *@
+<table class="table table-sm table-borderless align-middle mb-0">
+    <thead class="visually-hidden"><tr><th scope="col">Band</th><th scope="col">Time spent</th><th scope="col">Hours</th></tr></thead>
+    <tbody>
+        @foreach (var bar in Model.Bars)
+        {
+            <tr>
+                <th scope="row" class="bp-fact-label fw-normal text-secondary text-nowrap">@bar.Label</th>
+                <td class="w-100"><span class="d-block bg-primary rounded-1 py-1" style="width:@bar.Width.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></span></td>
+                <td class="text-end text-nowrap">@bar.Hours</td>
+            </tr>
+        }
+    </tbody>
+</table>

@@ -1,24 +1,34 @@
-@model BatteryPassWeb.Models.ViewModels.BatteryTablePageViewModel
+@* Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved. *@
+@* Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE. *@
+@* Battery Pass - K. Al-Harakeh *@
+@using BatteryPassWeb.Dpp.Pages
+@model RegistryPage
 @{
-    ViewData["Title"] = "Scania Passport Registry";
+    ViewData["Title"] = "Registry";
 }
-<main class="bp-page bp-admin-page bp-registry-page">
+<div class="bp-page bp-admin-page bp-registry-page">
+    <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
     <header class="bp-console-header">
         <div>
-            <h1>Scania Passport Registry</h1>
-            <p class="text-secondary mb-0">@Model.ScopeLabel</p>
+            <h1>Registry</h1>
+            <p class="text-secondary mb-0">@Model.Scope</p>
+            @* A customer's admin's own ID, which a hand-over to them asks for (finding U30). *@
+            @await Html.PartialAsync("_CustomerId", Model.ManagedClusterIds.Order(StringComparer.OrdinalIgnoreCase).ToArray())
         </div>
     </header>
 
-    <section class="bp-console-toolbar bp-battery-table-toolbar">
-        <form action="@Model.SearchAction" class="bp-search-form">
-            <input
-                name="q"
-                value="@Model.Query"
-                placeholder="@Model.SearchPlaceholder" />
-            <button type="submit">Search</button>
-        </form>
-    </section>
+    @await Html.PartialAsync("~/Views/ProductData/_Messages.cshtml")
+    @* Waiting for you stands out from the list (redesign R3, owner's point 12); the same card on a customer admin's Admin → Batteries (decision 124). *@
+    @await Html.PartialAsync("_WaitingForYou", Model.Waiting)
 
-    @await Html.PartialAsync("_BatteryTable", Model)
-</main>
+    @* The shared list (redesign R7, the owner's choice "One shared list"): the same search, columns and icons as the
+       team's Batteries page; each reader's rows, clusters and battery statuses as before. *@
+    <partial name="_RestrictedNotice" />
+    @await Html.PartialAsync("_BatteryList", new BatteryListView("/registry", Model.Query, Model.Rows, Model.ShowClusters,
+        Model.OpenHref, Model.Actions, row => Model.BatteryStatusShown.Contains(row.PackId))
+    {
+        Empty = Model.Scope,
+        ClusterWord = Model.Team ? "Cluster" : "Customer",
+        Filtering = Model.Filtering,
+    })
+</div>

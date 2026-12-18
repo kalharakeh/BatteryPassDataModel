@@ -1,19 +1,21 @@
+@* Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved. *@
+@* Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE. *@
 @model BatteryPassWeb.Models.ViewModels.LoginViewModel
 @{
-    ViewData["Title"] = "Login";
+    ViewData["Title"] = "Log in";
 }
 <div class="row justify-content-center">
     <div class="col-md-6 col-lg-5">
         <div class="card shadow-sm">
             <div class="card-body p-4">
-                <h1 class="h4 mb-3">Login</h1>
+                <h1 class="h4 mb-3">Log in</h1>
                 @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
                 {
                     <div class="alert alert-danger">@Model.ErrorMessage</div>
                 }
-                @if (TempData["ForgotPasswordMessage"] is string forgotMessage && !string.IsNullOrWhiteSpace(forgotMessage))
+                @if (TempData["PasswordChangedMessage"] is string changedMessage && !string.IsNullOrWhiteSpace(changedMessage))
                 {
-                    <div class="alert alert-info">@forgotMessage</div>
+                    <div class="alert alert-info">@changedMessage</div>
                 }
                 <form method="post" action="/login">
                     @Html.AntiForgeryToken()
@@ -26,18 +28,22 @@
                         <label class="form-label" for="Password">Password</label>
                         <input class="form-control" type="password" id="Password" name="Password" required />
                     </div>
-                    <button type="submit" class="btn btn-success w-100">Sign in</button>
+                    <button type="submit" class="btn btn-success w-100">Log in</button>
                 </form>
-                <form method="post" action="/login/forgot-password" class="mt-3">
-                    @Html.AntiForgeryToken()
-                    <label class="form-label" for="ForgotEmail">Forgot password?</label>
-                    <div class="input-group">
-                        <input class="form-control" type="email" id="ForgotEmail" name="email" aria-label="Email" required />
-                        <button class="btn btn-outline-secondary" type="submit">Request reset</button>
-                    </div>
-                    <p class="small text-secondary mt-2 mb-0">If an account exists, a temporary password has been sent.</p>
-                </form>
+                <p class="small text-secondary mt-2 mb-0">No account yet? Ask your contact at Scania.</p>
+                @* Decision 144: the app sends no e-mail. The link opens the person's own mail program with a ready request. *@
+                @if (BatteryPassWeb.Services.PasswordHelp.MailTo(Model.PasswordHelpEmail, Model.Email) is { } mailTo)
+                {
+                    var mailToStart = mailTo[..(mailTo.IndexOf("&body=", StringComparison.Ordinal) + "&body=".Length)];
+                    <p class="small mt-3 mb-0" data-password-help>@BatteryPassWeb.Services.PasswordHelp.Line <a href="@mailTo" data-password-help-link data-mailto-start="@mailToStart" data-body-start="@BatteryPassWeb.Services.PasswordHelp.BodyStart">@BatteryPassWeb.Services.PasswordHelp.LinkText</a></p>
+                    <script src="~/js/bp-login.js" asp-append-version="true" defer></script>
+                }
+                else
+                {
+                    <p class="small mt-3 mb-0" data-password-help>@BatteryPassWeb.Services.PasswordHelp.NoHelper</p>
+                }
             </div>
         </div>
+        <p class="bp-login-credit">Developed by Kassem Al-Harakeh</p>
     </div>
 </div>

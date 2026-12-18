@@ -1,3 +1,5 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 using System.Security.Cryptography;
 using System.Text;
 using BatteryPassWeb.Configuration;
@@ -7,6 +9,7 @@ namespace BatteryPassWeb.Services;
 
 public sealed class ExternalApiSecurityService
 {
+    // Original work of Kassem Al-Harakeh.
     private static readonly char[] TokenAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".ToCharArray();
     private readonly byte[] _encryptionKey;
 

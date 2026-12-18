@@ -1,0 +1,75 @@
+@* Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved. *@
+@* Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE. *@
+@* Written by Kassem Al-Harakeh. *@
+@using System.Globalization
+@model BatteryPassWeb.Dpp.Documents.LeftoverFilesReport
+@{
+    // Decision 138, point 5: what is stored but no longer shown. A report only: nothing here deletes.
+    ViewData["Title"] = "Leftover files";
+    static string Size(long bytes) => bytes < 1024
+        ? $"{bytes} bytes"
+        : bytes < 1048576 ? $"{(bytes / 1024.0).ToString("0.#", CultureInfo.InvariantCulture)} KB" : $"{(bytes / 1048576.0).ToString("0.#", CultureInfo.InvariantCulture)} MB";
+    static string When(DateTime utc) => utc == DateTime.MinValue ? "unknown" : utc.ToString("d MMM yyyy HH:mm 'UTC'", CultureInfo.GetCultureInfo("en-GB"));
+}
+
+<div class="bp-page bp-admin-page">
+    <link rel="stylesheet" href="~/css/bp-product-data.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/bp-lists.css" asp-append-version="true" />
+    @await Html.PartialAsync("_AdminTabs", string.Empty)
+
+    <section class="bp-card bp-console-form-card mt-4">
+        <h2>Leftover files</h2>
+        <p class="mb-2">
+            Files the database still stores but nothing in the app points to any more. This page only lists them; it deletes
+            nothing. A file uploaded a moment ago may not be linked yet, so look at its date. @Model.StoredFiles stored
+            @(Model.StoredFiles == 1 ? "file" : "files") in all.
+        </p>
+
+        @if (Model.Files.Count == 0)
+        {
+            <p class="mb-0" data-leftover-files="0">No leftover files.</p>
+        }
+        else
+        {
+            <div class="bp-table-scroll">
+                <table class="table align-middle mb-0 bp-console-table" data-leftover-files="@Model.Files.Count">
+                    <thead><tr><th scope="col">File</th><th scope="col">Size</th><th scope="col">Stored</th><th scope="col">ID</th></tr></thead>
+                    <tbody>
+                        @foreach (var file in Model.Files)
+                        {
+                            <tr><td>@(file.FileName.Length == 0 ? "(no name)" : file.FileName)</td><td>@Size(file.Length)</td><td>@When(file.UploadedAtUtc)</td><td><code>@file.FileId</code></td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="mt-2 mb-0">Together @Size(Model.Files.Sum(file => file.Length)).</p>
+        }
+    </section>
+
+    <section class="bp-card bp-console-form-card mt-4">
+        <h2>Documents whose record is gone</h2>
+        <p class="mb-2">
+            A document's record stays when the model, batch, site, operator, battery or software version it belonged to is
+            gone, for example after a copy that stopped part way. Nothing shows it, but it keeps its file.
+        </p>
+
+        @if (Model.Records.Count == 0)
+        {
+            <p class="mb-0" data-ownerless-documents="0">None.</p>
+        }
+        else
+        {
+            <div class="bp-table-scroll">
+                <table class="table align-middle mb-0 bp-console-table" data-ownerless-documents="@Model.Records.Count">
+                    <thead><tr><th scope="col">File</th><th scope="col">Size</th><th scope="col">Uploaded</th><th scope="col">Belonged to</th><th scope="col">Document ID</th></tr></thead>
+                    <tbody>
+                        @foreach (var record in Model.Records)
+                        {
+                            <tr><td>@record.FileName</td><td>@Size(record.Length)</td><td>@When(record.UploadedAtUtc)</td><td>@record.OwnerKind <code>@record.OwnerId</code></td><td><code>@record.DocumentId</code></td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>

@@ -1,9 +1,12 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 using MongoDB.Bson;
 
 namespace BatteryPassWeb.Services;
 
 public static class BsonHelpers
 {
+    // Original work of Kassem Al-Harakeh.
     public static string GetString(BsonDocument document, params string[] path)
     {
         var value = GetValue(document, path);

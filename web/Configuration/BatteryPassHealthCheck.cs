@@ -1,3 +1,5 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 using System.Text;
 
 namespace BatteryPassWeb.Configuration;
@@ -19,6 +21,7 @@ namespace BatteryPassWeb.Configuration;
 /// </summary>
 public static class BatteryPassHealthCheck
 {
+    // Kassem Al-Harakeh, Battery Pass, 2026.
     public const string Path = "/health";
 
     public const string ResponseBody = "ok";
@@ -32,6 +35,15 @@ public static class BatteryPassHealthCheck
     /// which makes it impossible to tell "never sent" apart from "sent and applied".
     /// </summary>
     public const string RawForwardedHeadersKey = "BatteryPass.RawForwardedHeaders";
+
+    /// <summary>
+    /// Why the app can't start, or null (finding W20): the anonymous /health page must not show proxy headers and addresses
+    /// in Production, so HEALTH_DIAGNOSTICS=true stops it there, as the fallback admin does.
+    /// </summary>
+    public static string? ProductionRefusal(bool isProduction, string? configuredValue) =>
+        isProduction && DiagnosticsEnabled(configuredValue)
+            ? "HEALTH_DIAGNOSTICS is on. In Production the anonymous /health page never shows proxy headers and addresses. Set HEALTH_DIAGNOSTICS=false (or remove it) and start again."
+            : null;
 
     public static bool DiagnosticsEnabled(string? configuredValue) =>
         string.Equals(configuredValue?.Trim(), "true", StringComparison.OrdinalIgnoreCase);

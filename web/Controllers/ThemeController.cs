@@ -1,3 +1,5 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 using Microsoft.AspNetCore.Mvc;
 
 namespace BatteryPassWeb.Controllers;
@@ -5,6 +7,7 @@ namespace BatteryPassWeb.Controllers;
 [Route("theme")]
 public sealed class ThemeController : Controller
 {
+    // (Battery Pass; K. Al-Harakeh)
     public const string ThemeCookieName = "battery-pass-theme";
 
     [HttpPost("")]

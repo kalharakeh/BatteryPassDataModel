@@ -1,0 +1,36 @@
+@* Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved. *@
+@* Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE. *@
+@* Part of Battery Pass (Kassem Al-Harakeh, 2026). *@
+@using BatteryPassWeb.Dpp.Pages
+@model IReadOnlyList<LiveTile>
+@* The overview's tiles (redesign R4, the owner's improvement 4): each value now, with a small line of the 7 days up to
+   the battery's latest reading, named by their dates (package ET, item 9; R7 when the battery stopped reporting). *@
+@if (Model.Count > 0)
+{
+    @if (Model[0].Older)
+    {
+        <p class="bp-help-text mb-2">No reading in the last 7 days: the lines show the last 7 days of readings, @Model[0].Period.</p>
+    }
+    else if (Model[0].Period.Length > 0)
+    {
+        <p class="bp-help-text mb-2">The lines show @Model[0].Period.</p>
+    }
+    <div class="bp-tiles">
+        @foreach (var tile in Model)
+        {
+            <div class="bp-tile">
+                <span class="bp-tile-title">@tile.Title</span>
+                <strong class="bp-tile-value">@tile.Shown</strong>
+                @if (tile.Line(140, 36) is { } line)
+                {
+                    <svg class="bp-spark" viewBox="0 0 140 36" preserveAspectRatio="none" role="img" aria-label="@tile.TrendWords"><polyline points="@line" /></svg>
+                }
+                else if (tile.TrendWords.Length > 0)
+                {
+                    <span class="bp-tile-flat">@tile.TrendWords</span>
+                }
+                <small>@tile.Note</small>
+            </div>
+        }
+    </div>
+}

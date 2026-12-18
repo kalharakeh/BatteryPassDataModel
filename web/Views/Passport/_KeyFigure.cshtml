@@ -1,0 +1,17 @@
+@* Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved. *@
+@* Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE. *@
+@* Part of Battery Pass (Kassem Al-Harakeh, 2026). *@
+@using BatteryPassWeb.Dpp.Pages
+@model KeyFigure
+@* One key figure's tile (redesign R5): what it is, its value, and a line under it. *@
+<div class="bp-kf@(ViewData["Wide"] is true ? " is-wide" : null)">
+    @await Html.PartialAsync("_KeyFigureLabel", (Model.Icon, Model.Label, Model.Anchor))
+    <div class="bp-kf-value">@Model.Value@if (Model.Small is { } small)
+        {
+            <small> @small</small>
+        }</div>
+    @if (Model.Under is { } under)
+    {
+        <p class="bp-kf-sub">@under</p>
+    }
+</div>

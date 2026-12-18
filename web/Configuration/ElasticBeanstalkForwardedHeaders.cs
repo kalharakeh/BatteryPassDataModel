@@ -1,3 +1,5 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 using Microsoft.AspNetCore.HttpOverrides;
 using System.Net;
 using NetIPNetwork = System.Net.IPNetwork;
@@ -6,6 +8,7 @@ namespace BatteryPassWeb.Configuration;
 
 public static class ElasticBeanstalkForwardedHeaders
 {
+    // Battery Pass · Kassem Al-Harakeh
     /// <summary>
     /// Elastic Beanstalk places two proxies in front of the application: the load
     /// balancer, and then nginx on the instance. Each one appends to X-Forwarded-For,

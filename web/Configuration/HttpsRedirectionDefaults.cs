@@ -1,3 +1,5 @@
+// Battery Pass - (c) 2026 Kassem Al-Harakeh <kassem.elharakeh@gmail.com>. Proprietary - all rights reserved.
+// Unauthorised copying, modification, reverse engineering or redistribution is prohibited. See LICENSE.
 namespace BatteryPassWeb.Configuration;
 
 /// <summary>
@@ -10,5 +12,6 @@ namespace BatteryPassWeb.Configuration;
 /// </summary>
 public static class HttpsRedirectionDefaults
 {
+    // Part of Battery Pass, by Kassem Al-Harakeh.
     public const int PublicHttpsPort = 443;
 }
