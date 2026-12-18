@@ -47,7 +47,7 @@ public sealed class ProductDataLoadControllerTests(MongoFixture mongo)
     public void ThePage_ShouldBeForTheTeamOnly_AndEveryPostProtectedAgainstForgery()
     {
         var type = typeof(ProductDataLoadController);
-        Assert.Equal("AdminOnly", type.GetCustomAttribute<AuthorizeAttribute>()?.Policy);
+        Assert.Equal(["AdminOnly", TeamPolicies.TeamChanges], type.GetCustomAttributes<AuthorizeAttribute>().Select(attribute => attribute.Policy).Order(StringComparer.Ordinal)); // not "Team (view only)" (decision 149)
         var actions = type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Where(action => action.ReturnType == typeof(Task<IActionResult>)).ToArray();
         Assert.Equal(4, actions.Length);
         Assert.DoesNotContain(actions, action => action.GetCustomAttribute<AllowAnonymousAttribute>() is not null);

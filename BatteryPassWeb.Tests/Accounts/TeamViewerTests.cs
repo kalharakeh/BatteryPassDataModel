@@ -117,7 +117,8 @@ public sealed class TeamViewerTests(MongoFixture mongo, ITestOutputHelper output
         var batteries = (await site.CallAsync("GET", "/admin/batteries", Viewer)).Body;
 
         Assert.Contains(AccessControlService.TeamViewerLabel, batteries, StringComparison.Ordinal);
-        Assert.Contains("View only", batteries, StringComparison.Ordinal);
+        Assert.Contains("data-view-only-note>View only</span>", batteries, StringComparison.Ordinal); // in the account menu
+        Assert.DoesNotContain("@if", batteries, StringComparison.Ordinal);
         Assert.Contains("href=\"/admin/start\"", batteries, StringComparison.Ordinal);
         Assert.Contains("href=\"/registry\"", batteries, StringComparison.Ordinal);
         Assert.DoesNotContain("View only", (await site.CallAsync("GET", "/admin/batteries", Team)).Body, StringComparison.Ordinal);
