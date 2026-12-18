@@ -97,11 +97,7 @@ internal sealed class ShellSite : IAsyncDisposable
             limiter.OnRejected = TooManyRequests.WriteAsync;
             PublicDataRateLimit.Add(limiter, readLimit ?? 100000, 60);
         });
-        services.AddAuthorization(authorization =>
-        {
-            authorization.AddPolicy("AdminOnly", policy => policy.RequireRole("admin"));
-            authorization.AddPolicy("ClusterAdminOrAdmin", policy => policy.RequireRole("clusterAdmin", "admin"));
-        });
+        services.AddAuthorization(BatteryPassWeb.Services.TeamPolicies.Add); // the app's own policies (decision 149)
 
         var app = builder.Build();
         app.UseErrorPages();

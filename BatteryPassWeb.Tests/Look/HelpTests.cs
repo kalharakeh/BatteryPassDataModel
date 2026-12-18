@@ -23,7 +23,7 @@ public sealed class HelpTests(MongoFixture mongo)
     [Fact]
     public void TheContents_ShouldShowOnlyTheReadersParts()
     {
-        Assert.Contains("var isTeam = User.IsInRole(AccessControlService.RoleAdmin);", Contents, StringComparison.Ordinal);
+        Assert.Contains("var isTeam = AccessControlService.SeesTeamPages(User);", Contents, StringComparison.Ordinal); // and "Team (view only)" (decision 149)
         Assert.Contains("var runsACluster = isTeam || User.IsInRole(AccessControlService.RoleClusterAdmin);", Contents, StringComparison.Ordinal);
         Assert.True(Contents.IndexOf("@if (runsACluster)", StringComparison.Ordinal) < Contents.IndexOf("Part(\"cluster\")", StringComparison.Ordinal));
         Assert.True(Contents.IndexOf("@if (isTeam)", StringComparison.Ordinal) < Contents.IndexOf("Part(\"workflow\")", StringComparison.Ordinal));

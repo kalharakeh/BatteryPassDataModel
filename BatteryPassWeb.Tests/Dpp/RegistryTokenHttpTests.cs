@@ -521,11 +521,7 @@ public sealed class RegistryTokenHttpTests(MongoFixture mongo) : IDisposable
         services.AddAuthentication(Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme).AddCookie().AddRegistryToken();
         services.AddRegistryToken(settings);
         services.AddSingleton<IHttpClientFactory>(keys); // the EU's key set, served by the test
-        services.AddAuthorization(authorization =>
-        {
-            authorization.AddPolicy("AdminOnly", policy => policy.RequireRole("admin"));
-            authorization.AddPolicy("ClusterAdminOrAdmin", policy => policy.RequireRole("clusterAdmin", "admin"));
-        });
+        services.AddAuthorization(BatteryPassWeb.Services.TeamPolicies.Add); // the app's own policies (decision 149)
         services.AddRateLimiter(limiter =>
         {
             limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;

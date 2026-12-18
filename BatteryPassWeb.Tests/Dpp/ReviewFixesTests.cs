@@ -43,7 +43,7 @@ public sealed class ReviewFixesTests
         var help = Read("web", "Controllers", "HelpController.cs");
 
         Assert.Contains("<a href=\"/help/api\"", contents);
-        Assert.Contains("User.IsInRole(AccessControlService.RoleAdmin)", contents); // the team's parts only for the team (step 3e)
+        Assert.Contains("AccessControlService.SeesTeamPages(User)", contents); // the team's parts only for the team and "Team (view only)" (step 3e, decision 149)
         Assert.Contains("[HttpGet(\"api\")]", help);
         Assert.Contains("public IActionResult Guide() => View(\"Guide\");", help);
         foreach (var page in new[] { Read("web", "Views", "Help", "Guide.cshtml"), Read("web", "Views", "Help", "Index.cshtml") })
