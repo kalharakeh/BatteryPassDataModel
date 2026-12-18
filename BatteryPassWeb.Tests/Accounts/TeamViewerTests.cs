@@ -414,6 +414,46 @@ public sealed class TeamViewerTests(MongoFixture mongo, ITestOutputHelper output
     }
 
     [Fact]
+    public async Task TheCustomerAdminPages_ShouldKeepATeamMemberOnThem()
+    {
+        await using var site = await Site.StartAsync(mongo);
+        var pages = site.Routes()
+            .Where(route => route.Method == "GET" && route.Path.StartsWith("/cluster-admin", StringComparison.Ordinal))
+            .Select(route => route.Path)
+            .Append($"/cluster-admin/users?openUser={Uri.EscapeDataString("customer.user@example.test")}")
+            .Distinct()
+            .ToList();
+        var problems = new List<string>();
+        var batteryLinks = 0;
+        foreach (var page in pages)
+        {
+            var answer = await site.CallAsync("GET", page, Member);
+            if (answer.Status != HttpStatusCode.OK)
+            {
+                continue; // a redirect, or a page about a record the test didn't make
+            }
+
+            // Decision 149a: what the member does here it does as a customer admin, on these pages: no link in the page's
+            // main part leads to the team's twin of a customer admin's page, which it only reads.
+            var main = answer.Body[answer.Body.IndexOf("<main", StringComparison.Ordinal)..answer.Body.IndexOf("</main>", StringComparison.Ordinal)];
+            foreach (Match link in Regex.Matches(main, "href=\"(/admin/[^\"]*)\""))
+            {
+                problems.Add($"GET {page}: a link to the team's {WebUtility.HtmlDecode(link.Groups[1].Value)}");
+            }
+
+            batteryLinks += Regex.Matches(main, $"href=\"/cluster-admin/batteries/{Regex.Escape(site.PackId)}\"").Count;
+        }
+
+        foreach (var problem in problems)
+        {
+            output.WriteLine(problem);
+        }
+
+        Assert.True(problems.Count == 0, $"{problems.Count} problems:\n" + string.Join("\n", problems.Take(60)));
+        Assert.True(batteryLinks > 0, "no row opens the customer admin's battery page");
+    }
+
+    [Fact]
     public async Task ATeamAccount_ShouldBeOutOfReachOfCustomerAdmins_AndTeamMembers()
     {
         await using var site = await Site.StartAsync(mongo);

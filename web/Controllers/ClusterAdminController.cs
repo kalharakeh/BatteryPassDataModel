@@ -80,7 +80,15 @@ public class ClusterAdminController : Controller
             .Select(cluster => BsonHelpers.GetString(cluster, "name"))
             .ToArray();
         ViewData["ClusterAdminScope"] = names.Length == 1 ? names[0] : null;
-        var batteryList = BatteryPassWeb.Dpp.Pages.RegistryList.Build(reader, list, editor).Filtered(new BatteryPassWeb.Dpp.Pages.BatteryPick(status, customer, model, page)); // finding U10
+        var built = BatteryPassWeb.Dpp.Pages.RegistryList.Build(reader, list, editor);
+        if (AccessControlService.IsTeamMember(User))
+        {
+            // Decision 149a: here a team member is a customer admin of every customer, so its rows open the customer admin's
+            // battery page, as a cluster admin's do, not the team's page it only reads; the audit log stays on the team's pages.
+            built = built with { Team = false };
+        }
+
+        var batteryList = built.Filtered(new BatteryPassWeb.Dpp.Pages.BatteryPick(status, customer, model, page)); // finding U10
         if (!customerAdmin)
         {
             return View(batteryList);
