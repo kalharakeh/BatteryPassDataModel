@@ -62,7 +62,7 @@ public sealed class SharedBatteryListTests(MongoFixture mongo)
         var list = View("Shared", "_BatteryList.cshtml");
 
         Assert.Contains("new BatteryListView(\"/admin/batteries\", Model.Query, Model.Rows, ShowClusters: true,", team, StringComparison.Ordinal);
-        Assert.Contains("CreateHref = BatteryPassWeb.Services.AccessControlService.IsTeamViewer(User) ? null : \"/admin/batteries/new\",", team, StringComparison.Ordinal); // none for "Team (view only)" (decision 149)
+        Assert.Contains("CreateHref = BatteryPassWeb.Services.AccessControlService.ReadsTeamPagesOnly(User) ? null : \"/admin/batteries/new\",", team, StringComparison.Ordinal); // none for "Team (view only)" (decision 149)
         Assert.Contains("new BatteryListView(\"/registry\", Model.Query, Model.Rows, Model.ShowClusters,\n        Model.OpenHref, Model.Actions, row => Model.BatteryStatusShown.Contains(row.PackId))", registry, StringComparison.Ordinal);
         Assert.True(registry.IndexOf("id=\"waiting\"", StringComparison.Ordinal) < registry.IndexOf("_BatteryList", StringComparison.Ordinal)); // the hand-overs stay first
         Assert.DoesNotContain("<table", team, StringComparison.Ordinal);

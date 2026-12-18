@@ -21,7 +21,7 @@ public sealed class AboutReaderTests
             Assert.Contains(view.Sees, line => line.StartsWith("Every part of every passport", StringComparison.Ordinal));
         }
 
-        Assert.Equal("the Scania team", For(ReaderRole.Team).Role);
+        Assert.Equal("the Scania team admin", For(ReaderRole.Team).Role); // decision 149a
         Assert.Contains(For(ReaderRole.MarketSurveillance).Does, line => line.Contains("invalid", StringComparison.Ordinal));
     }
 
@@ -90,7 +90,7 @@ public sealed class AboutReaderTests
         var html = await OwnershipViews.RenderAsync("/Views/About/Index.cshtml", new AboutPage("3.29.0", Reader: For(ReaderRole.Team)), OwnershipViews.SignedIn(AccessControlService.RoleAdmin), "/about");
 
         Assert.Contains("<h2 id=\"about-you\">Your view</h2>", html, StringComparison.Ordinal);
-        Assert.Contains("You are signed in as the Scania team.", html, StringComparison.Ordinal);
+        Assert.Contains("You are signed in as the Scania team admin.", html, StringComparison.Ordinal);
         Assert.True(html.IndexOf("about-you", StringComparison.Ordinal) < html.IndexOf("about-holds", StringComparison.Ordinal));
     }
 }

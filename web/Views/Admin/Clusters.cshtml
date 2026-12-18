@@ -7,7 +7,7 @@
 @{
     ViewData["Title"] = "Admin";
     var selectedTab = Model.SelectedTab;
-    var viewOnly = BatteryPassWeb.Services.AccessControlService.IsTeamViewer(User); // decision 149: to read, no API tokens
+    var viewOnly = BatteryPassWeb.Services.AccessControlService.ReadsTeamPagesOnly(User); // decision 149: to read, no API tokens
     var clustersById = Model.Clusters.ToDictionary(cluster => cluster.ClusterId, cluster => cluster, StringComparer.OrdinalIgnoreCase);
     var clusterCreateName = TempData["ClusterCreateName"]?.ToString() ?? string.Empty;
     var clusterCreateId = TempData["ClusterCreateId"]?.ToString() ?? string.Empty;
@@ -16,7 +16,8 @@
     var globalAccessOptions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
         ["member"] = "Only their clusters' batteries",
-        ["admin"] = "Global admin (the team)",
+        ["admin"] = "Team admin: changes everything, gives every role",
+        ["teamMember"] = "Team member: reads the team's pages, acts as every customer's admin", // decision 149a
         ["teamViewer"] = "Team (view only): sees what the team sees, changes nothing", // decision 149
         ["notifiedBody"] = "Notified body",
         ["marketSurveillanceAuthority"] = "Market surveillance authority",
@@ -48,7 +49,8 @@
     // The short access tag on a user's row.
     string AccessTag(string access) => access switch
     {
-        "admin" => "Global admin",
+        "admin" => "Team admin",
+        "teamMember" => "Team member",
         "teamViewer" => "Team (view only)",
         "notifiedBody" => "Notified body",
         "marketSurveillanceAuthority" => "Market surveillance",
@@ -65,7 +67,8 @@
         var role = roles.FirstOrDefault() ?? string.Empty;
         return role switch
         {
-            "Global Admin" => "admin",
+            "Team admin" => "admin",
+            "Team member" => "teamMember",
             "Team (view only)" => "teamViewer",
             "Notified Body" => "notifiedBody",
             "Market Surveillance Authorities" => "marketSurveillanceAuthority",

@@ -25,6 +25,9 @@ public sealed record AboutReader(string Role, IReadOnlyList<string> Sees, IReadO
     /// <summary>"Team (view only)" on About → "Your view" (decision 149).</summary>
     public const string ViewOnlySentence = "See everything the Scania team sees: the batteries, the battery IDs, the families, the clusters, the users and the audit log. You can't change anything.";
 
+    /// <summary>"Team member" on About → "Your view" (decision 149a).</summary>
+    public const string TeamMemberSentence = "Read everything the Scania team sees: the batteries, the battery IDs, the families, the clusters, the users and the audit log. Act for any customer on the customer admin pages: its batteries, users and API tokens.";
+
     public static AboutReader For(Reader reader)
     {
         ArgumentNullException.ThrowIfNull(reader);
@@ -36,9 +39,15 @@ public sealed record AboutReader(string Role, IReadOnlyList<string> Sees, IReadO
                 [ViewOnlySentence]);
         }
 
+        if (roles.Contains(ReaderRole.Team) && reader.TeamMember)
+        {
+            return new("a Scania team member", ["Every part of every passport: the public part, Condition and use (with the live values), Dismantling and safety, and Test reports."],
+                [TeamMemberSentence]);
+        }
+
         if (roles.Contains(ReaderRole.Team))
         {
-            return new("the Scania team", ["Every part of every passport: the public part, Condition and use (with the live values), Dismantling and safety, and Test reports."],
+            return new("the Scania team admin", ["Every part of every passport: the public part, Condition and use (with the live values), Dismantling and safety, and Test reports."],
                 ["Create batteries and publish their passports, correct values and change a battery's status.", "Look after the families, the customers, the users and the guests.", "Read the audit log of every change."]);
         }
 

@@ -18,6 +18,7 @@ public sealed class DppReaders(ClusterRepository clusters, GuestGrants? guests =
     {
         [AccessControlService.RoleAdmin] = ReaderRole.Team,
         [AccessControlService.RoleTeamViewer] = ReaderRole.Team, // reads like the team, changes nothing (decision 149)
+        [AccessControlService.RoleTeamMember] = ReaderRole.Team, // reads like the team (decision 149a)
         [AccessControlService.RoleNotifiedBody] = ReaderRole.NotifiedBody,
         [AccessControlService.RoleMarketSurveillanceAuthority] = ReaderRole.MarketSurveillance,
         [AccessControlService.RoleCommission] = ReaderRole.Commission,
@@ -72,6 +73,7 @@ public sealed class DppReaders(ClusterRepository clusters, GuestGrants? guests =
             DemoOnly = ClusterRepository.IsDemo(account),
             Guest = guests is null ? null : await guests.ReachForAsync(email, cancellationToken),
             ViewOnly = AccessControlService.IsTeamViewer(user),
+            TeamMember = AccessControlService.IsTeamMember(user),
         };
     }
 
@@ -105,6 +107,18 @@ public sealed class DppReaders(ClusterRepository clusters, GuestGrants? guests =
 
         // A demo account changes only demo batteries (finding R03, DemoScope).
         var demo = ClusterRepository.IsDemo(account);
+
+        // "Team member" (decision 149a): changes what a cluster admin of every customer changes, never what only the team admin does.
+        if (AccessControlService.IsTeamMember(user) && !demo)
+        {
+            var every = (await clusters.ListClustersAsync(cancellationToken))
+                .Select(cluster => BsonHelpers.GetString(cluster, "clusterId"))
+                .Where(clusterId => clusterId.Length > 0)
+                .Select(ClusterRepository.NormalizeClusterId)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            return every.Length == 0 ? null : ChangeSender.ClusterAdmin(email, every);
+        }
         if (user.FindAll(ClaimTypes.Role).Any(claim => claim.Value.Equals(AccessControlService.RoleAdmin, StringComparison.OrdinalIgnoreCase)))
         {
             return ChangeSender.Team(email) with { DemoOnly = demo };

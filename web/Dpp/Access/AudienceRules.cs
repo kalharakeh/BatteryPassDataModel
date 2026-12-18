@@ -38,6 +38,9 @@ public sealed record Reader(IReadOnlySet<ReaderRole> Roles, IReadOnlySet<string>
     /// <summary>"Team (view only)" (decision 149): reads like the team, changes nothing.</summary>
     public bool ViewOnly { get; init; }
 
+    /// <summary>A "Team member" (decision 149a): reads like the team, changes what a customer admin of every customer does.</summary>
+    public bool TeamMember { get; init; }
+
     public static Reader Anonymous { get; } = new(new HashSet<ReaderRole>(), new HashSet<string>(StringComparer.OrdinalIgnoreCase), "anonymous");
 
     public static Reader With(string who, ReaderRole role, params string[] clusterIds) =>

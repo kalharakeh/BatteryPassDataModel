@@ -10,7 +10,7 @@
     bool IsSelected(string tab) => activeTab.Equals(tab, StringComparison.OrdinalIgnoreCase);
     var scope = ViewData["ClusterAdminScope"] as string;
     // The customer's own ID, which a hand-over asks for (finding U30); the team runs no customer of its own.
-    var customerIds = BatteryPassWeb.Services.AccessControlService.IsAdmin(User)
+    var customerIds = BatteryPassWeb.Services.AccessControlService.IsAdmin(User) || BatteryPassWeb.Services.AccessControlService.IsTeamMember(User)
         ? (IReadOnlyCollection<string>)[]
         : (await Access.GetAdministeredClusterIdsForUserAsync(User)).Order(StringComparer.OrdinalIgnoreCase).ToArray();
 }

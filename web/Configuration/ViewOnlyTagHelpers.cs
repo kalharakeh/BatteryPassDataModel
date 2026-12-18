@@ -3,6 +3,7 @@
 using System.Text.Encodings.Web;
 using BatteryPassWeb.Services;
 using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.Razor.TagHelpers;
@@ -36,7 +37,33 @@ public static class ViewOnlyPages
     public static IReadOnlyList<string> TeamOnlyPages { get; } =
         ["/admin/batteries/new", "/admin/batteries/registry-ids", "/admin/product-data-load", "/admin/clusters?tab=api-token-management", "/admin/clusters?tab=api-tokens", "/cluster-admin", "/help/samples/"];
 
-    public static bool IsOn(ViewContext? view) => AccessControlService.IsTeamViewer(view?.HttpContext.User);
+    public static bool IsOn(ViewContext? view)
+    {
+        var user = view?.HttpContext.User;
+        if (AccessControlService.IsTeamViewer(user))
+        {
+            return true;
+        }
+
+        if (view is null || !AccessControlService.IsTeamMember(user))
+        {
+            return false;
+        }
+
+        // A "Team member" (decision 149a) reads the team's pages only, and acts on the customer admins' pages: the page's own
+        // rule tells which. A page with no such rule counts as a team page, so the member is held back when in doubt.
+        return !IsCustomerAdminPage(view.HttpContext);
+    }
+
+    /// <summary>A page under the cluster admins' rule (<see cref="TeamPolicies.ClusterAdminOrAdmin"/>).</summary>
+    public static bool IsCustomerAdminPage(HttpContext http) =>
+        http.GetEndpoint()?.Metadata.GetOrderedMetadata<Microsoft.AspNetCore.Authorization.IAuthorizeData>()
+            .Any(data => data.Policy == TeamPolicies.ClusterAdminOrAdmin) == true;
+
+    /// <summary>A link left out for this person: a team-only page, but the customer admins' pages stay for a team member (decision 149a).</summary>
+    public static bool HidesLink(ViewContext view, string? href) =>
+        IsTeamOnlyPage(href)
+        && !(AccessControlService.IsTeamMember(view.HttpContext.User) && href!.StartsWith("/cluster-admin", StringComparison.OrdinalIgnoreCase));
 
     public static bool IsOwnForm(string? action) =>
         action is { Length: > 0 } && OwnForms.Any(own => action.Equals(own, StringComparison.OrdinalIgnoreCase) || action.StartsWith(own + "/", StringComparison.OrdinalIgnoreCase) || action.StartsWith(own + "?", StringComparison.OrdinalIgnoreCase));
@@ -251,7 +278,7 @@ public sealed class ViewOnlyLinkTagHelper : TagHelper
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(output);
-        if (!ViewOnlyPages.IsOn(ViewContext) || !ViewOnlyPages.IsTeamOnlyPage(ViewOnlyPages.Text(context, "href")))
+        if (!ViewOnlyPages.IsOn(ViewContext) || !ViewOnlyPages.HidesLink(ViewContext, ViewOnlyPages.Text(context, "href")))
         {
             return;
         }

@@ -26,7 +26,7 @@ public sealed class AppRolesTests
         var users = View("Admin", "Clusters.cshtml");
 
         Assert.Equal(
-            ["member", "admin", "teamViewer", "notifiedBody", "marketSurveillanceAuthority", "commission", "liRepair", "liRecycling", "liTreatment"],
+            ["member", "admin", "teamMember", "teamViewer", "notifiedBody", "marketSurveillanceAuthority", "commission", "liRepair", "liRecycling", "liTreatment"],
             Keys(users, "globalAccessOptions"));
         Assert.Equal(["member", "clusterAdmin"], Keys(users, "clusterMembershipRoleOptions"));
         Assert.DoesNotContain("legitimateInterest", users, StringComparison.Ordinal);

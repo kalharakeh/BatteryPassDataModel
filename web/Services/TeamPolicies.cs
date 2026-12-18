@@ -9,7 +9,8 @@ namespace BatteryPassWeb.Services;
 /// <summary>
 /// Who passes the team's pages (decision 149). The team passes everything; "Team (view only)" passes only a read (GET or
 /// HEAD) of the team's pages, and nothing at all on an address marked <see cref="TeamChanges"/>. A view-only member who is
-/// also a cluster admin opens none of the cluster admins' pages, which are for changing a customer's things.
+/// also a cluster admin opens none of the cluster admins' pages, which are for changing a customer's things. A "Team member"
+/// (decision 149a) reads the team's pages the same way, and opens the cluster admins' pages as a cluster admin of every customer.
 /// </summary>
 public static class TeamPolicies
 {
@@ -30,13 +31,14 @@ public static class TeamPolicies
         options.AddPolicy(AdminOnly, policy => policy.RequireAssertion(context => MayOpenTeamPage(context.User, context.Resource)));
         options.AddPolicy(ClusterAdminOrAdmin, policy => policy.RequireAssertion(context =>
             AccessControlService.IsAdmin(context.User)
+            || AccessControlService.IsTeamMember(context.User) // a customer admin of every customer (decision 149a)
             || (context.User.IsInRole(AccessControlService.RoleClusterAdmin) && !AccessControlService.IsTeamViewer(context.User))));
         options.AddPolicy(TeamChanges, policy => policy.RequireRole(AccessControlService.RoleAdmin));
     }
 
     /// <summary>Whether the person may open a team page with this request: the team always, "Team (view only)" only to read.</summary>
     public static bool MayOpenTeamPage(ClaimsPrincipal user, object? resource) =>
-        AccessControlService.IsAdmin(user) || (AccessControlService.IsTeamViewer(user) && IsRead(resource));
+        AccessControlService.IsAdmin(user) || (AccessControlService.ReadsTeamPagesOnly(user) && IsRead(resource));
 
     /// <summary>
     /// A request that only reads: GET or HEAD. Anything else, and a check made without the request at hand, counts as a

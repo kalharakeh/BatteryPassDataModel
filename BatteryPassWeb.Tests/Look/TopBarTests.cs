@@ -93,7 +93,7 @@ public sealed class TopBarTests
     {
         Assert.Equal("Customer admin", TopBar.RoleWord(Signed(AccessControlService.RoleClusterAdmin)));
         Assert.Equal("Customer user", TopBar.RoleWord(Signed(AccessControlService.RoleNormalUser)));
-        Assert.Equal("Global Admin", TopBar.RoleWord(Signed(AccessControlService.RoleAdmin))); // as in the approved picture
+        Assert.Equal("Team admin", TopBar.RoleWord(Signed(AccessControlService.RoleAdmin))); // decision 149a
         Assert.Equal("Market Surveillance Authorities", TopBar.RoleWord(Signed(AccessControlService.RoleMarketSurveillanceAuthority)));
     }
 

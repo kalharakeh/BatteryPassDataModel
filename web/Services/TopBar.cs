@@ -47,6 +47,11 @@ public static class TopBar
             links.Add(new TopBarLink("To do", "/admin/start", Under(here, "/admin/start")));
             links.Add(new TopBarLink("Admin", "/admin/batteries", Under(here, "/admin") && !Under(here, "/admin/start")));
             links.Add(registry);
+            if (AccessControlService.IsTeamMember(user))
+            {
+                // Decision 149a: a team member acts for a customer on the customer admins' pages.
+                links.Add(new TopBarLink("Customer admin", "/cluster-admin", Under(here, "/cluster-admin")));
+            }
         }
         else if (AccessControlService.IsCustomerAdmin(user))
         {

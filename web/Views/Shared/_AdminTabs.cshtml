@@ -8,7 +8,7 @@
     var activeTab = Model ?? string.Empty;
     string TabClass(string tab) => activeTab.Equals(tab, StringComparison.OrdinalIgnoreCase) ? "bp-tab bp-tab-active" : "bp-tab";
     bool IsSelected(string tab) => activeTab.Equals(tab, StringComparison.OrdinalIgnoreCase);
-    var viewOnly = BatteryPassWeb.Services.AccessControlService.IsTeamViewer(User); // "Team (view only)": no API tokens (decision 149)
+    var viewOnly = BatteryPassWeb.Services.AccessControlService.ReadsTeamPagesOnly(User); // "Team (view only)": no API tokens (decision 149)
 }
 
 <div class="bp-admin-heading">

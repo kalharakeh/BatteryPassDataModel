@@ -439,7 +439,8 @@ public sealed class AuthService
             // A demo account is never the team (finding R03): the team's pages act on every battery and every account. Nor
             // "Team (view only)", which reads every battery and account (decision 149).
             roles.RemoveAll(role => role.Equals(AccessControlService.RoleAdmin, StringComparison.OrdinalIgnoreCase)
-                || role.Equals(AccessControlService.RoleTeamViewer, StringComparison.OrdinalIgnoreCase));
+                || role.Equals(AccessControlService.RoleTeamViewer, StringComparison.OrdinalIgnoreCase)
+                || role.Equals(AccessControlService.RoleTeamMember, StringComparison.OrdinalIgnoreCase)); // decision 149a
             if (roles.Count == 0)
             {
                 roles.Add(AccessControlService.RoleNormalUser);

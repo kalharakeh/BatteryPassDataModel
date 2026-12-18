@@ -144,7 +144,7 @@ public class AdminController : Controller
 
         var selectedTab = NormalizeTab(tab);
         var selectedCredentialTab = NormalizeCredentialTab(tab);
-        var viewOnly = AccessControlService.IsTeamViewer(User);
+        var viewOnly = AccessControlService.ReadsTeamPagesOnly(User);
         if (viewOnly && selectedTab == "api-token-management")
         {
             // "Team (view only)" never sees the API tokens (decision 149): not the tab, not a name or a count.
@@ -1457,6 +1457,7 @@ public class AdminController : Controller
         {
             AccessControlService.RoleAdmin => AccessControlService.RoleAdmin,
             AccessControlService.RoleTeamViewer => AccessControlService.RoleTeamViewer, // decision 149
+            AccessControlService.RoleTeamMember => AccessControlService.RoleTeamMember, // decision 149a
             AccessControlService.RoleNotifiedBody => AccessControlService.RoleNotifiedBody,
             AccessControlService.RoleMarketSurveillanceAuthority => AccessControlService.RoleMarketSurveillanceAuthority,
             AccessControlService.RoleCommission => AccessControlService.RoleCommission,

@@ -12,7 +12,7 @@ public sealed class AdminTestFeedbackFixesTests
         var accessControl = File.ReadAllText(RepoFile("web", "Services", "AccessControlService.cs"));
 
         Assert.Contains(">Access", adminUsers);
-        Assert.Contains("Global admin", adminUsers);
+        Assert.Contains("Team admin", adminUsers); // decision 149a
         Assert.Contains("Only their clusters' batteries", adminUsers);
         Assert.Contains("Cluster admin", adminUsers);
         Assert.Contains("[\"member\"] = \"User\"", adminUsers);

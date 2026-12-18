@@ -48,6 +48,10 @@ public sealed class TeamViewerTests(MongoFixture mongo, ITestOutputHelper output
     private const string Cluster = "cluster-test";
     private const string Viewer = "viewer@example.test";
     private const string Team = "team@example.test";
+    private const string Member = "member@example.test"; // "Team member" (decision 149a), with no cluster of its own
+    private const string CustomerAdmin = "customer.admin@example.test";
+    private const string SecondCluster = "cluster-second";
+    private const string MemberBanner = "data-view-only-banner><span class=\"bp-view-only-note ms-0 me-2\">View only</span>On the team pages you can only read.";
     private const string Password = "team-viewer-password-1";
 
     /// <summary>The forms a signed-in person may always send: the light or dark look, logging out and their own account.</summary>
@@ -307,10 +311,217 @@ public sealed class TeamViewerTests(MongoFixture mongo, ITestOutputHelper output
         Assert.False(rights.MayChangeNameAndPassword);
     }
 
+    // "Team member" (decision 149a): the team's pages to read, and a customer admin of every customer.
+
+    [Fact]
+    public async Task TheTeamsPages_ShouldBeViewOnlyForATeamMember_WithItsOwnBanner()
+    {
+        await using var site = await Site.StartAsync(mongo);
+        var problems = new List<string>();
+        foreach (var page in await site.TeamPagesAsync())
+        {
+            var answer = await site.CallAsync("GET", page, Member);
+            if (answer.Status != HttpStatusCode.OK || answer.Changed)
+            {
+                problems.Add($"GET {page}: {(int)answer.Status}{(answer.Changed ? ", changed the database" : string.Empty)}");
+                continue;
+            }
+
+            problems.AddRange(EditControls(answer.Body, customerAdminLinks: true).Select(control => $"GET {page}: {control}"));
+            if (!answer.Body.Contains(MemberBanner, StringComparison.Ordinal) || !answer.Body.Contains("href=\"/cluster-admin\">customer admin pages</a>", StringComparison.Ordinal))
+            {
+                problems.Add($"GET {page}: no team member's banner with its link");
+            }
+        }
+
+        // The top bar leads to the customer admins' pages, and the login lands on To do.
+        var batteries = (await site.CallAsync("GET", "/admin/batteries", Member)).Body;
+        Assert.Contains("href=\"/cluster-admin\"", batteries, StringComparison.Ordinal);
+        Assert.Contains(AccessControlService.TeamMemberLabel, batteries, StringComparison.Ordinal);
+        Assert.Equal("/admin/start", LoginController.StartPage(AccountRig.Person(Member, AccessControlService.RoleTeamMember)));
+        foreach (var problem in problems)
+        {
+            output.WriteLine(problem);
+        }
+
+        Assert.True(problems.Count == 0, $"{problems.Count} problems:\n" + string.Join("\n", problems.Take(60)));
+    }
+
+    [Fact]
+    public async Task ATeamMember_ShouldChangeNothingOnTheTeamsPages_AndActForEveryCustomer()
+    {
+        await using var site = await Site.StartAsync(mongo);
+        var problems = new List<string>();
+        var routes = site.Routes().Where(route => route.Method is not ("GET" or "HEAD") && route.Action is not null).ToList();
+        var team = routes.Where(route => Policies(route.Action!.DeclaringType!, route.Action!).Any(policy => policy is TeamPolicies.AdminOnly or TeamPolicies.TeamChanges)).ToList();
+        Assert.True(team.Count > 30, $"only {team.Count} team changes found");
+        foreach (var route in team)
+        {
+            var answer = await site.CallAsync(route.Method, route.Path, Member);
+            if (answer.Status != HttpStatusCode.Forbidden || answer.Changed)
+            {
+                problems.Add($"{route.Method} {route.Path}: {(int)answer.Status}{(answer.Changed ? ", changed the database" : string.Empty)}");
+            }
+        }
+
+        // The customer admins' pages open for it, as they do for a cluster admin, with their forms live and no banner.
+        foreach (var page in new[] { "/cluster-admin/batteries", "/cluster-admin/users", "/cluster-admin/api-tokens", $"/cluster-admin/batteries/{site.PackId}" })
+        {
+            var answer = await site.CallAsync("GET", page, Member);
+            if (answer.Status != HttpStatusCode.OK || answer.Body.Contains("data-view-only-banner", StringComparison.Ordinal) || !PostForm.IsMatch(answer.Body))
+            {
+                problems.Add($"GET {page}: {(int)answer.Status}, not a customer admin's live page");
+            }
+        }
+
+        var customerChanges = routes.Where(route => Policies(route.Action!.DeclaringType!, route.Action!).Contains(TeamPolicies.ClusterAdminOrAdmin)).ToList();
+        Assert.True(customerChanges.Count > 10, $"only {customerChanges.Count} customer admin changes found");
+        foreach (var route in customerChanges)
+        {
+            var answer = await site.CallAsync(route.Method, route.Path, Member);
+            if (answer.Status == HttpStatusCode.Forbidden)
+            {
+                problems.Add($"{route.Method} {route.Path}: refused to the team member");
+            }
+        }
+
+        // A real change in each customer, though the member belongs to neither: a new customer admin, in the audit under its name.
+        foreach (var (cluster, email) in new[] { (Cluster, "first.new@example.test"), (SecondCluster, "second.new@example.test") })
+        {
+            await site.CallAsync("POST", "/cluster-admin/users/save", Member, new Dictionary<string, string>
+            {
+                ["email"] = email, ["name"] = "New person", ["clusterId"] = cluster, ["role"] = AccessControlService.RoleClusterAdmin,
+            });
+            var memberships = await site.Clusters.GetClusterMembershipsForUserAsync(email);
+            if (!memberships.Any(membership => BsonHelpers.GetString(membership, "clusterId") == cluster && BsonHelpers.GetString(membership, "role") == AccessControlService.RoleClusterAdmin))
+            {
+                problems.Add($"no customer admin made in {cluster}");
+            }
+
+            Assert.DoesNotContain(await site.Clusters.GetUserByEmailAsync(email) is { } made ? AccessControlService.RolesOf(made) : [], AccessControlService.IsTeamRole);
+        }
+
+        var audit = await site.Database.GetCollection<BsonDocument>("applicationAuditEvents").Find(FilterDefinition<BsonDocument>.Empty).ToListAsync();
+        Assert.Contains(audit, entry => entry.ToJson().Contains("second.new@example.test", StringComparison.Ordinal) && entry.ToJson().Contains(Member, StringComparison.Ordinal));
+        var sender = await site.Services.GetRequiredService<DppReaders>().EditorForAsync(await site.PrincipalAsync(Member));
+        Assert.Equal(BatteryPassWeb.Dpp.Editing.SenderKind.ClusterAdmin, sender!.Kind);
+        foreach (var problem in problems)
+        {
+            output.WriteLine(problem);
+        }
+
+        Assert.True(problems.Count == 0, $"{problems.Count} problems:\n" + string.Join("\n", problems.Take(60)));
+    }
+
+    [Fact]
+    public async Task ATeamAccount_ShouldBeOutOfReachOfCustomerAdmins_AndTeamMembers()
+    {
+        await using var site = await Site.StartAsync(mongo);
+        const string OtherMember = "other.member@example.test";
+        await site.Clusters.UpsertUserAsync(OtherMember, "Other member", [AccessControlService.RoleTeamMember], BCrypt.Net.BCrypt.HashPassword(Password, 4));
+        foreach (var target in new[] { Team, OtherMember, Viewer })
+        {
+            await site.Clusters.UpsertClusterMembershipAsync(target, Cluster, AccessControlService.RoleNormalUser);
+        }
+
+        var problems = new List<string>();
+        foreach (var actor in new[] { CustomerAdmin, Member })
+        {
+            foreach (var target in new[] { Team, OtherMember, Viewer })
+            {
+                foreach (var (path, form) in new (string, Dictionary<string, string>)[]
+                {
+                    ("/cluster-admin/users/save", new() { ["email"] = target, ["change"] = "name", ["name"] = "Renamed" }),
+                    ("/cluster-admin/users/save", new() { ["email"] = target, ["change"] = "password", ["password"] = "A-new-password-1" }),
+                    ("/cluster-admin/users/save", new() { ["email"] = target, ["change"] = "password", ["make"] = "1" }),
+                    ("/cluster-admin/users/save", new() { ["email"] = target, ["clusterId"] = Cluster, ["role"] = AccessControlService.RoleClusterAdmin }),
+                    ("/cluster-admin/users/save", new() { ["email"] = target, ["clusterId"] = SecondCluster, ["role"] = AccessControlService.RoleNormalUser, ["systemRole"] = AccessControlService.RoleTeamMember }),
+                    ("/cluster-admin/users/delete-membership", new() { ["email"] = target, ["clusterId"] = Cluster }),
+                    ("/cluster-admin/users/send-invitation", new() { ["email"] = target }),
+                })
+                {
+                    var answer = await site.CallAsync("POST", path, actor, form);
+                    if (answer.Changed)
+                    {
+                        problems.Add($"{actor} changed {target} with {path} {string.Join(",", form.Keys)}");
+                    }
+                }
+            }
+
+            // The Users page says a team account is the team's, not which team role it has.
+            var page = (await site.CallAsync("GET", $"/cluster-admin/users?openUser={Uri.EscapeDataString(OtherMember)}", actor)).Body;
+            var users = page[page.IndexOf("<main", StringComparison.Ordinal)..page.IndexOf("</main>", StringComparison.Ordinal)]; // not the account menu's own role
+            Assert.Contains("Scania team", users, StringComparison.Ordinal);
+            foreach (var label in new[] { AccessControlService.TeamAdminLabel, AccessControlService.TeamMemberLabel, AccessControlService.TeamViewerLabel })
+            {
+                Assert.DoesNotContain($">{label}<", users, StringComparison.Ordinal);
+            }
+        }
+
+        // No form of a customer admin's makes anyone a team member; a new customer user stays a customer user.
+        await site.CallAsync("POST", "/cluster-admin/users/save", Member, new Dictionary<string, string>
+        {
+            ["email"] = "plain.new@example.test", ["name"] = "Plain", ["clusterId"] = SecondCluster, ["role"] = AccessControlService.RoleNormalUser,
+            ["systemRole"] = AccessControlService.RoleTeamMember, ["roles"] = AccessControlService.RoleAdmin,
+        });
+        Assert.DoesNotContain(AccessControlService.RolesOf(await site.Clusters.GetUserByEmailAsync("plain.new@example.test")), AccessControlService.IsTeamRole);
+        foreach (var problem in problems)
+        {
+            output.WriteLine(problem);
+        }
+
+        Assert.True(problems.Count == 0, $"{problems.Count} problems:\n" + string.Join("\n", problems.Take(60)));
+    }
+
+    [Fact]
+    public async Task ATeamMember_ShouldReadEveryPart_AndBeNamedOnTheTeamsUsersTab()
+    {
+        await using var site = await Site.StartAsync(mongo);
+        var detail = await site.CallAsync("GET", site.DetailPage, Member);
+        Assert.Equal(HttpStatusCode.OK, detail.Status);
+        Assert.Contains(Padlock, detail.Body, StringComparison.Ordinal);
+        var logged = await site.Database.GetCollection<BsonDocument>("restrictedReads").Find(FilterDefinition<BsonDocument>.Empty).ToListAsync();
+        Assert.Contains(logged, entry => entry.ToJson().Contains(Member, StringComparison.OrdinalIgnoreCase));
+
+        var about = (await site.CallAsync("GET", "/about", Member)).Body;
+        Assert.Contains(WebUtility.HtmlEncode(AboutReader.TeamMemberSentence), about, StringComparison.Ordinal);
+        Assert.Contains("the Scania team admin", (await site.CallAsync("GET", "/about", Team)).Body, StringComparison.Ordinal);
+
+        // The team admin's Users tab keeps each team role when a row is saved.
+        foreach (var (email, value) in new[] { (Member, AccessControlService.RoleTeamMember), (Team, AccessControlService.RoleAdmin), (Viewer, AccessControlService.RoleTeamViewer) })
+        {
+            var row = (await site.CallAsync("GET", $"/admin/clusters?tab=users&openUser={Uri.EscapeDataString(email)}", Team)).Body;
+            Assert.Contains($"<option value=\"{value}\" selected=\"selected\">", row, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(AccessControlService.TeamAdminLabel, AccessControlService.DisplayRoleLabel(AccessControlService.RoleAdmin));
+        Assert.Equal(AccessControlService.TeamMemberLabel, AccessControlService.DisplayRoleLabel(AccessControlService.RoleTeamMember));
+    }
+
+    [Fact]
+    public async Task OnlyTheTeamAdmin_ShouldMakeATeamMember()
+    {
+        using var rig = await AccountRig.StartAsync(mongo);
+        const string Someone = "someone.member@example.test";
+        await rig.AccountAsync(Someone, "Someone", AccessControlService.RoleNormalUser, "north", AccessControlService.RoleNormalUser, createdIn: "north");
+        await AccountRig.Form(rig.ClusterAdmin(AccountRig.NorthAdmin),
+            ("email", Someone), ("name", "Someone"), ("clusterId", "north"), ("role", AccessControlService.RoleTeamMember), ("systemRole", AccessControlService.RoleTeamMember))
+            .SaveUser(CancellationToken.None);
+        Assert.DoesNotContain(AccessControlService.RoleTeamMember, await rig.RolesOfAsync(Someone));
+
+        await AccountRig.Form(rig.TeamMember(), ("email", Someone), ("name", "Someone"), ("change", "access"), ("systemRole", AccessControlService.RoleTeamMember)).SaveUser(CancellationToken.None);
+        Assert.Equal([AccessControlService.RoleTeamMember], await rig.RolesOfAsync(Someone));
+
+        // Now a team account: the customer's admin changes nothing on it, not even its clusters.
+        var rights = await rig.Access.RightsOverAccountAsync(AccountRig.Person(AccountRig.NorthAdmin, AccessControlService.RoleNormalUser, AccessControlService.RoleClusterAdmin), Someone);
+        Assert.NotNull(rights.Refusal);
+        Assert.False(AccessControlService.IsTeamMember(AccountRig.Person(Someone, AccessControlService.RoleTeamMember, AccessControlService.RoleTeamViewer))); // the stricter role wins
+    }
+
     private static readonly Regex Control = new("<form\\b[^>]*>|</form>|<(input|select|textarea|button)\\b[^>]*>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     /// <summary>The edit controls in a page: forms that send a change, and buttons that open a dialog the page doesn't have.</summary>
-    private static IEnumerable<string> EditControls(string html)
+    private static IEnumerable<string> EditControls(string html, bool customerAdminLinks = false)
     {
         foreach (Match form in PostForm.Matches(html))
         {
@@ -371,7 +582,8 @@ public sealed class TeamViewerTests(MongoFixture mongo, ITestOutputHelper output
             yield return isButton || type is "submit" or "image" ? $"a button that sends: {element}" : $"a field that can be changed: {element}";
         }
 
-        foreach (var link in new[] { "/admin/batteries/new", "/admin/product-data-load", "/admin/batteries/registry-ids", "/admin/clusters?tab=api-token", "/cluster-admin", "/help/samples/" })
+        foreach (var link in new[] { "/admin/batteries/new", "/admin/product-data-load", "/admin/batteries/registry-ids", "/admin/clusters?tab=api-token", "/cluster-admin", "/help/samples/" }
+            .Where(link => !(customerAdminLinks && link == "/cluster-admin")))
         {
             if (html.Contains($"href=\"{link}", StringComparison.Ordinal))
             {
@@ -439,6 +651,11 @@ public sealed class TeamViewerTests(MongoFixture mongo, ITestOutputHelper output
             await clusters.UpsertUserAsync(Team, "Team", [AccessControlService.RoleAdmin], BCrypt.Net.BCrypt.HashPassword(Password, 4));
             await clusters.UpsertUserAsync(Viewer, "Viewer", [AccessControlService.RoleTeamViewer], BCrypt.Net.BCrypt.HashPassword(Password, 4));
             await clusters.UpsertUserAsync("customer.user@example.test", "Customer User", [AccessControlService.RoleNormalUser], BCrypt.Net.BCrypt.HashPassword(Password, 4));
+            await clusters.UpsertClusterAsync(SecondCluster, "Second customer");
+            await clusters.AuthoriseAsync(SecondCluster);
+            await clusters.UpsertUserAsync(Member, "Member", [AccessControlService.RoleTeamMember], BCrypt.Net.BCrypt.HashPassword(Password, 4));
+            await clusters.UpsertUserAsync(CustomerAdmin, "Customer Admin", [AccessControlService.RoleNormalUser], BCrypt.Net.BCrypt.HashPassword(Password, 4));
+            await clusters.UpsertClusterMembershipAsync(CustomerAdmin, Cluster, AccessControlService.RoleClusterAdmin);
             await clusters.UpsertClusterMembershipAsync("customer.user@example.test", Cluster, AccessControlService.RoleNormalUser);
             var release = await services.GetRequiredService<BatteryIdPool>().ReleaseAsync(Team, new ReleaseRequest("PO 1", seed.Sources.Model.Id, [new IdRange("VPC-90001", "VPC-90003", "3")], null));
             Assert.True(release.ReleaseId is not null, $"no ID release: {release.Problem} {string.Join("; ", release.Problems)}");
@@ -514,12 +731,16 @@ public sealed class TeamViewerTests(MongoFixture mongo, ITestOutputHelper output
             };
         }
 
-        public async Task<Answer> CallAsync(string method, string url, string email)
+        public async Task<Answer> CallAsync(string method, string url, string email, IReadOnlyDictionary<string, string>? form = null)
         {
             var before = await SnapshotAsync(database);
             using var request = new HttpRequestMessage(new HttpMethod(method), url);
             request.Headers.Add(Header, email);
-            if (method is not ("GET" or "HEAD"))
+            if (form is not null)
+            {
+                request.Content = new FormUrlEncodedContent(form);
+            }
+            else if (method is not ("GET" or "HEAD"))
             {
                 request.Content = url.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)
                     ? new StringContent($"{{\"clusterId\":\"{Cluster}\"}}", Encoding.UTF8, "application/json")

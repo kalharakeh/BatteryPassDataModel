@@ -41,7 +41,8 @@ public sealed class RestrictedReads(MongoContext context, ApplicationAuditServic
     /// <paramref name="packClusterId"/>; null for nobody signed in and for the owner's own reads (<see cref="IsOwnData"/>).
     /// </summary>
     public static async Task<string?> RoleForAsync(DppReaders readers, System.Security.Claims.ClaimsPrincipal user, string? packClusterId, CancellationToken cancellationToken = default) =>
-        user.Identity?.IsAuthenticated != true || IsOwnData(await readers.EditorForAsync(user, cancellationToken), packClusterId)
+        user.Identity?.IsAuthenticated != true
+        || (!AccessControlService.IsTeamMember(user) && IsOwnData(await readers.EditorForAsync(user, cancellationToken), packClusterId)) // decision 149a: logged like the team's readers
             ? null
             : AccessControlService.DisplayRoleLabel(user);
 

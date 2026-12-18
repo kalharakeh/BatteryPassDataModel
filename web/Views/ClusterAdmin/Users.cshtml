@@ -139,7 +139,8 @@
                 .OrderBy(membership => membership.ClusterId, StringComparer.OrdinalIgnoreCase)
                 .ToList();
             var displayName = string.IsNullOrWhiteSpace(user.Name) ? user.Email : user.Name;
-            var isGlobalAdmin = user.Roles.Contains("Global Admin", StringComparer.OrdinalIgnoreCase);
+            // Decision 149a: a team account says only that it is the team's, not which team role it has.
+            var isGlobalAdmin = user.Roles.Any(role => role is BatteryPassWeb.Services.AccessControlService.TeamAdminLabel or BatteryPassWeb.Services.AccessControlService.TeamMemberLabel or BatteryPassWeb.Services.AccessControlService.TeamViewerLabel);
             void Cells()
             {
                 <span class="bp-row-title"><strong>@displayName</strong><small>@user.Email</small>@if (user.Invitation is { } invitation)
@@ -152,7 +153,7 @@
                     }
                     @if (isGlobalAdmin)
                     {
-                        <span class="bp-soft-tag">Global admin</span>
+                        <span class="bp-soft-tag">Scania team</span>
                     }
                 </span>
                 <span><span class="bp-row-label">Customers</span>@string.Join(", ", memberships.Select(membership => ClusterName(membership.ClusterId)))</span>

@@ -112,7 +112,7 @@ public sealed class ListRowsTests(MongoFixture mongo)
         await using var site = await SiteAsync(extraUsers: 3);
 
         var north = await PageAsync(site, "/admin/clusters?tab=users&q=Demo%20North", Team);
-        var admins = await PageAsync(site, "/admin/clusters?tab=users&q=Global%20admin", Team);
+        var admins = await PageAsync(site, "/admin/clusters?tab=users&q=Team%20admin", Team);
         var none = await PageAsync(site, "/admin/clusters?tab=users&q=nobody-here", Team);
 
         Assert.Contains(NorthAdmin, Rows(north));

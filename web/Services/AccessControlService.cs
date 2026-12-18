@@ -31,6 +31,25 @@ public sealed class AccessControlService
     public const string TeamViewerLabel = "Team (view only)";
 
     /// <summary>
+    /// "Team member" (decision 149a): the team's pages to read, like "Team (view only)", and a customer admin of every
+    /// customer on the customer admins' pages. Never the team admin: it gives no role and changes no team account.
+    /// </summary>
+    public const string RoleTeamMember = "teamMember";
+
+    /// <summary>The role's name on the pages (decision 149a).</summary>
+    public const string TeamMemberLabel = "Team member";
+
+    /// <summary>The team admin's name on the pages (decision 149a); the stored value stays "admin".</summary>
+    public const string TeamAdminLabel = "Team admin";
+
+    /// <summary>The three team roles (decision 149a): only the team admin gives them, and a cluster admin changes no account that has one.</summary>
+    public static bool IsTeamRole(string? role) =>
+        role is not null
+        && (role.Trim().Equals(RoleAdmin, StringComparison.OrdinalIgnoreCase)
+            || role.Trim().Equals(RoleTeamMember, StringComparison.OrdinalIgnoreCase)
+            || role.Trim().Equals(RoleTeamViewer, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
     /// The three legitimate-interest roles of decision 6 (design 5.2), in place of the single "legitimateInterest" role,
     /// which no longer gives anything beyond public data.
     /// </summary>
@@ -128,7 +147,7 @@ public sealed class AccessControlService
         }
 
         var roles = RolesOf(account);
-        if (roles.Contains(RoleAdmin, StringComparer.OrdinalIgnoreCase))
+        if (roles.Any(IsTeamRole)) // decision 149a: no team account, whoever asks short of the team admin
         {
             return new AccountRights(true, CantChangeThisAccount, false);
         }
@@ -150,9 +169,19 @@ public sealed class AccessControlService
     public static bool IsTeamViewer(ClaimsPrincipal? user) =>
         user?.Identity?.IsAuthenticated == true && user.IsInRole(RoleTeamViewer) && !user.IsInRole(RoleAdmin);
 
-    /// <summary>Whoever sees the team's pages: the team, and "Team (view only)" to read them (decision 149).</summary>
+    /// <summary>
+    /// A "Team member" (decision 149a): the team's pages to read, and a customer admin of every customer. The team admin's
+    /// role wins; "Team (view only)" wins too, the stricter one.
+    /// </summary>
+    public static bool IsTeamMember(ClaimsPrincipal? user) =>
+        user?.Identity?.IsAuthenticated == true && user.IsInRole(RoleTeamMember) && !user.IsInRole(RoleAdmin) && !user.IsInRole(RoleTeamViewer);
+
+    /// <summary>Whoever reads the team's pages and changes nothing there: "Team (view only)" and "Team member" (decisions 149, 149a).</summary>
+    public static bool ReadsTeamPagesOnly(ClaimsPrincipal? user) => IsTeamViewer(user) || IsTeamMember(user);
+
+    /// <summary>Whoever sees the team's pages: the team admin, and "Team (view only)" and "Team member" to read them (decisions 149, 149a).</summary>
     public static bool SeesTeamPages(ClaimsPrincipal? user) =>
-        user is not null && (IsAdmin(user) || IsTeamViewer(user));
+        user is not null && (IsAdmin(user) || ReadsTeamPagesOnly(user));
 
     /// <summary>
     /// A customer admin (decision 124): a cluster admin with no role across the app. Their one battery list is Admin →
@@ -176,8 +205,9 @@ public sealed class AccessControlService
 
     public static string DisplayRoleLabel(ClaimsPrincipal user)
     {
-        if (user.IsInRole(RoleAdmin)) return "Global Admin";
+        if (user.IsInRole(RoleAdmin)) return TeamAdminLabel;
         if (user.IsInRole(RoleTeamViewer)) return TeamViewerLabel;
+        if (user.IsInRole(RoleTeamMember)) return TeamMemberLabel;
         if (user.IsInRole(RoleClusterAdmin)) return "Customer admin"; // "customer" on the pages customers see (decision 55)
         if (user.IsInRole(RoleCommission)) return "Commission";
         if (user.IsInRole(RoleMarketSurveillanceAuthority)) return "Market Surveillance Authorities";
@@ -193,8 +223,9 @@ public sealed class AccessControlService
     {
         return role switch
         {
-            RoleAdmin => "Global Admin",
+            RoleAdmin => TeamAdminLabel,
             RoleTeamViewer => TeamViewerLabel,
+            RoleTeamMember => TeamMemberLabel,
             RoleClusterAdmin => "Customer admin",
             RoleCommission => "Commission",
             RoleMarketSurveillanceAuthority => "Market Surveillance Authorities",
@@ -223,6 +254,16 @@ public sealed class AccessControlService
         if (string.IsNullOrWhiteSpace(email))
         {
             return [];
+        }
+
+        // "Team member" (decision 149a): a cluster admin of every customer, with a cluster admin's powers and no more.
+        if (IsTeamMember(user))
+        {
+            return (await _clusterRepository.ListClustersAsync(cancellationToken))
+                .Select(cluster => BsonHelpers.GetString(cluster, "clusterId"))
+                .Where(clusterId => !string.IsNullOrWhiteSpace(clusterId))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
         }
 
         var memberships = await _clusterRepository.GetClusterMembershipsForUserAsync(email, cancellationToken);

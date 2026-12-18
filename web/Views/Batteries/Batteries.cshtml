@@ -68,7 +68,7 @@
     }
 
     @* Decision 65: the check of all published passports runs every hour; the team can run it now. *@
-    @if (!BatteryPassWeb.Services.AccessControlService.IsTeamViewer(User)) // "Team (view only)" changes nothing (decision 149)
+    @if (!BatteryPassWeb.Services.AccessControlService.ReadsTeamPagesOnly(User)) // "Team (view only)" changes nothing (decision 149)
     {
         <form method="post" action="/admin/batteries/check" class="mt-3 bp-desk-only">
             @Html.AntiForgeryToken()
@@ -81,7 +81,7 @@
     @await Html.PartialAsync("_BatteryList", new BatteryListView("/admin/batteries", Model.Query, Model.Rows, ShowClusters: true,
         row => BatteryPages.BatteryHref(row.PackId), row => RowActions.For(row, BatteryPages.BatteryHref(row.PackId), team: true), _ => true)
     {
-        CreateHref = BatteryPassWeb.Services.AccessControlService.IsTeamViewer(User) ? null : "/admin/batteries/new",
+        CreateHref = BatteryPassWeb.Services.AccessControlService.ReadsTeamPagesOnly(User) ? null : "/admin/batteries/new",
         Filtering = Model.Filtering,
         OnlyNotInTheRegistry = Model.OnlyNotInTheRegistry,
         Empty = "No batteries yet. Use Create battery to add the first; it starts as a draft.",
