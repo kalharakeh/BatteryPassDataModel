@@ -436,8 +436,10 @@ public sealed class AuthService
         var roles = ExtractRoles(user).ToList();
         if (ClusterRepository.IsDemo(user))
         {
-            // A demo account is never the team (finding R03): the team's pages act on every battery and every account.
-            roles.RemoveAll(role => role.Equals(AccessControlService.RoleAdmin, StringComparison.OrdinalIgnoreCase));
+            // A demo account is never the team (finding R03): the team's pages act on every battery and every account. Nor
+            // "Team (view only)", which reads every battery and account (decision 149).
+            roles.RemoveAll(role => role.Equals(AccessControlService.RoleAdmin, StringComparison.OrdinalIgnoreCase)
+                || role.Equals(AccessControlService.RoleTeamViewer, StringComparison.OrdinalIgnoreCase));
             if (roles.Count == 0)
             {
                 roles.Add(AccessControlService.RoleNormalUser);

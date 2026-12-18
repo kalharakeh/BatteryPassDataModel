@@ -8,7 +8,7 @@
     // page it is on, "guide" (/help) or "api" (/help/api), so the links work from both.
     var onGuide = !string.Equals(Model, "api", StringComparison.OrdinalIgnoreCase);
     var signedIn = User.Identity?.IsAuthenticated == true;
-    var isTeam = User.IsInRole(AccessControlService.RoleAdmin);
+    var isTeam = AccessControlService.SeesTeamPages(User); // "Team (view only)" reads the team's help too (decision 149)
     var runsACluster = isTeam || User.IsInRole(AccessControlService.RoleClusterAdmin);
     var inACluster = !isTeam && !runsACluster && User.IsInRole(AccessControlService.RoleNormalUser);
     var isMsa = User.IsInRole(AccessControlService.RoleMarketSurveillanceAuthority);

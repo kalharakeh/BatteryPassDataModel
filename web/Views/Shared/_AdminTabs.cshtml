@@ -8,11 +8,19 @@
     var activeTab = Model ?? string.Empty;
     string TabClass(string tab) => activeTab.Equals(tab, StringComparison.OrdinalIgnoreCase) ? "bp-tab bp-tab-active" : "bp-tab";
     bool IsSelected(string tab) => activeTab.Equals(tab, StringComparison.OrdinalIgnoreCase);
+    var viewOnly = BatteryPassWeb.Services.AccessControlService.IsTeamViewer(User); // "Team (view only)": no API tokens (decision 149)
 }
 
 <div class="bp-admin-heading">
     <h1>Admin</h1>
-    <p>Batteries, product data, clusters, users and API tokens.</p>
+    @if (viewOnly)
+    {
+        <p><span class="bp-view-only-note ms-0 me-2">View only</span>Batteries, product data, clusters and users, to read: you can't change anything here.</p>
+    }
+    else
+    {
+        <p>Batteries, product data, clusters, users and API tokens.</p>
+    }
 </div>
 
 <form class="bp-admin-mobile-tab-form mt-4" aria-label="Admin section">
@@ -24,7 +32,10 @@
         <option value="/admin/sites-and-operators" selected="@IsSelected("sites-and-operators")">Sites and operators</option>
         <option value="/admin/clusters?tab=clusters" selected="@IsSelected("clusters")">Clusters</option>
         <option value="/admin/clusters?tab=users" selected="@IsSelected("users")">Users</option>
-        <option value="/admin/clusters?tab=api-token-management" selected="@IsSelected("api-token-management")">API tokens</option>
+        @if (!viewOnly)
+        {
+            <option value="/admin/clusters?tab=api-token-management" selected="@IsSelected("api-token-management")">API tokens</option>
+        }
         <option value="/admin/audit" selected="@IsSelected("audit")">Audit log</option>
     </select>
 </form>

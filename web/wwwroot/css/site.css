@@ -9969,3 +9969,22 @@ a.bp-id-value.is-full,
 .bp-bh-facts dd a.bp-id-value.is-full {
   display: inline;
 }
+
+/* "Team (view only)" (decision 149): a form that sends a change is turned off; its values stay, its buttons go. */
+fieldset.bp-view-only {
+  display: contents;
+}
+fieldset.bp-view-only button,
+fieldset.bp-view-only input[type="submit"],
+fieldset.bp-view-only input[type="file"] {
+  display: none;
+}
+.bp-view-only-note {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  background: var(--bs-secondary-bg, #eef0f3);
+  color: var(--bs-secondary-color, #555);
+}

@@ -22,11 +22,20 @@ public sealed record AboutReader(string Role, IReadOnlyList<string> Sees, IReadO
     /// counts. The words follow the passport's own part names: the public part, "Condition and use", "Dismantling and
     /// safety" and "Test reports".
     /// </summary>
+    /// <summary>"Team (view only)" on About → "Your view" (decision 149).</summary>
+    public const string ViewOnlySentence = "See everything the Scania team sees: the batteries, the battery IDs, the families, the clusters, the users and the audit log. You can't change anything.";
+
     public static AboutReader For(Reader reader)
     {
         ArgumentNullException.ThrowIfNull(reader);
         var roles = reader.Roles;
         const string Public = "The public part of every passport, as anyone who scans the QR code sees it.";
+        if (roles.Contains(ReaderRole.Team) && reader.ViewOnly)
+        {
+            return new("the Scania team, view only", ["Every part of every passport: the public part, Condition and use (with the live values), Dismantling and safety, and Test reports."],
+                [ViewOnlySentence]);
+        }
+
         if (roles.Contains(ReaderRole.Team))
         {
             return new("the Scania team", ["Every part of every passport: the public part, Condition and use (with the live values), Dismantling and safety, and Test reports."],

@@ -22,6 +22,15 @@ public sealed class AccessControlService
     public const string RoleLiTreatment = "liTreatment";
 
     /// <summary>
+    /// "Team (view only)" (decision 149): sees everything the team sees, changes nothing. Not the old "viewer" value, which
+    /// reads as a plain customer user.
+    /// </summary>
+    public const string RoleTeamViewer = "teamViewer";
+
+    /// <summary>The role's name on the pages (decision 149).</summary>
+    public const string TeamViewerLabel = "Team (view only)";
+
+    /// <summary>
     /// The three legitimate-interest roles of decision 6 (design 5.2), in place of the single "legitimateInterest" role,
     /// which no longer gives anything beyond public data.
     /// </summary>
@@ -134,7 +143,16 @@ public sealed class AccessControlService
             roles, clusters, administered, BsonHelpers.GetString(account, ClusterRepository.CreatedInClusterField), ClusterRepository.GuestOf(account)));
     }
 
+    /// <summary>The team: the one role that changes what the team's pages show. A "Team (view only)" member is not one.</summary>
     public static bool IsAdmin(ClaimsPrincipal user) => user.IsInRole(RoleAdmin);
+
+    /// <summary>A "Team (view only)" member (decision 149): the team's pages to read, nothing to change. The team role wins.</summary>
+    public static bool IsTeamViewer(ClaimsPrincipal? user) =>
+        user?.Identity?.IsAuthenticated == true && user.IsInRole(RoleTeamViewer) && !user.IsInRole(RoleAdmin);
+
+    /// <summary>Whoever sees the team's pages: the team, and "Team (view only)" to read them (decision 149).</summary>
+    public static bool SeesTeamPages(ClaimsPrincipal? user) =>
+        user is not null && (IsAdmin(user) || IsTeamViewer(user));
 
     /// <summary>
     /// A customer admin (decision 124): a cluster admin with no role across the app. Their one battery list is Admin →
@@ -159,6 +177,7 @@ public sealed class AccessControlService
     public static string DisplayRoleLabel(ClaimsPrincipal user)
     {
         if (user.IsInRole(RoleAdmin)) return "Global Admin";
+        if (user.IsInRole(RoleTeamViewer)) return TeamViewerLabel;
         if (user.IsInRole(RoleClusterAdmin)) return "Customer admin"; // "customer" on the pages customers see (decision 55)
         if (user.IsInRole(RoleCommission)) return "Commission";
         if (user.IsInRole(RoleMarketSurveillanceAuthority)) return "Market Surveillance Authorities";
@@ -175,6 +194,7 @@ public sealed class AccessControlService
         return role switch
         {
             RoleAdmin => "Global Admin",
+            RoleTeamViewer => TeamViewerLabel,
             RoleClusterAdmin => "Customer admin",
             RoleCommission => "Commission",
             RoleMarketSurveillanceAuthority => "Market Surveillance Authorities",

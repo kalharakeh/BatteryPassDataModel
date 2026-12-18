@@ -35,6 +35,9 @@ public sealed record Reader(IReadOnlySet<ReaderRole> Roles, IReadOnlySet<string>
     /// <summary>A guest's open grants (R13): the named batteries they read as their customer's user (<see cref="GuestAccess"/>); null for none.</summary>
     public GuestReach? Guest { get; init; }
 
+    /// <summary>"Team (view only)" (decision 149): reads like the team, changes nothing.</summary>
+    public bool ViewOnly { get; init; }
+
     public static Reader Anonymous { get; } = new(new HashSet<ReaderRole>(), new HashSet<string>(StringComparer.OrdinalIgnoreCase), "anonymous");
 
     public static Reader With(string who, ReaderRole role, params string[] clusterIds) =>

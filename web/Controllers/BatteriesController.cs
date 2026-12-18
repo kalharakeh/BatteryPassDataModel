@@ -74,6 +74,7 @@ public sealed class BatteriesController(BatteryPages pages, DocumentService docu
     }
 
     /// <summary>The page to paste the dashboard's export of Registry IDs into (R4c). The team only.</summary>
+    [Authorize(Policy = TeamPolicies.TeamChanges)] // only makes something: not for "Team (view only)" (decision 149)
     [HttpGet("registry-ids")]
     public IActionResult RegistryIds() =>
         View("RegistryIds", new RegistryIdsPage(pages.TodayText, string.Empty, null));
@@ -138,6 +139,7 @@ public sealed class BatteriesController(BatteryPages pages, DocumentService docu
         return Redirect("/admin/batteries");
     }
 
+    [Authorize(Policy = TeamPolicies.TeamChanges)] // only makes something: not for "Team (view only)" (decision 149)
     [HttpGet("new")]
     public async Task<IActionResult> NewBattery([FromQuery] string? batch, CancellationToken cancellationToken) =>
         View(await pages.NewAsync(batchId: batch, cancellationToken: cancellationToken));

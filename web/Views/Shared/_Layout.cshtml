@@ -68,7 +68,7 @@
                         <div class="bp-account-who">
                             <strong>@account.Name</strong>
                             <span>@account.Email</span>
-                            <span>@account.Role</span>
+                            <span>@account.Role@if (BatteryPassWeb.Services.AccessControlService.IsTeamViewer(User)) {<span class="bp-view-only-note">View only</span>}</span>
                             @if (account.Customer is { } customer)
                             {
                                 <span>Customer: @customer</span>

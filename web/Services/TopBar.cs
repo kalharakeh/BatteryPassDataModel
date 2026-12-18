@@ -40,7 +40,7 @@ public static class TopBar
             return links;
         }
 
-        var team = AccessControlService.IsAdmin(user);
+        var team = AccessControlService.SeesTeamPages(user); // "Team (view only)" has the team's menus to read (decision 149)
         var registry = new TopBarLink("Registry", "/registry", Under(here, "/registry"), CountsWaiting: true);
         if (team)
         {

@@ -17,6 +17,7 @@ public sealed class DppReaders(ClusterRepository clusters, GuestGrants? guests =
     public static IReadOnlyDictionary<string, ReaderRole> AppRoles { get; } = new Dictionary<string, ReaderRole>(StringComparer.OrdinalIgnoreCase)
     {
         [AccessControlService.RoleAdmin] = ReaderRole.Team,
+        [AccessControlService.RoleTeamViewer] = ReaderRole.Team, // reads like the team, changes nothing (decision 149)
         [AccessControlService.RoleNotifiedBody] = ReaderRole.NotifiedBody,
         [AccessControlService.RoleMarketSurveillanceAuthority] = ReaderRole.MarketSurveillance,
         [AccessControlService.RoleCommission] = ReaderRole.Commission,
@@ -70,6 +71,7 @@ public sealed class DppReaders(ClusterRepository clusters, GuestGrants? guests =
         {
             DemoOnly = ClusterRepository.IsDemo(account),
             Guest = guests is null ? null : await guests.ReachForAsync(email, cancellationToken),
+            ViewOnly = AccessControlService.IsTeamViewer(user),
         };
     }
 
@@ -91,6 +93,12 @@ public sealed class DppReaders(ClusterRepository clusters, GuestGrants? guests =
         // No account record, no changes: only the fallback admin has none and keeps its role (finding R03, point 6a).
         var account = await clusters.GetUserByEmailAsync(AccessControlService.CurrentEmail(user), cancellationToken);
         if (account is null && !IsFallbackAdmin(user))
+        {
+            return null;
+        }
+
+        // "Team (view only)" changes nothing, not even in a cluster it administers too (decision 149).
+        if (AccessControlService.IsTeamViewer(user))
         {
             return null;
         }

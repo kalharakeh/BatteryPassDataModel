@@ -188,11 +188,8 @@ builder.Services
     .AddRegistryToken();
 builder.Services.AddRegistryToken(registryToken);
 
-builder.Services.AddAuthorization(options =>
-{
-    options.AddPolicy("AdminOnly", policy => policy.RequireRole("admin"));
-    options.AddPolicy("ClusterAdminOrAdmin", policy => policy.RequireRole("clusterAdmin", "admin"));
-});
+// The team, "Team (view only)" to read the team's pages (decision 149), and the cluster admins.
+builder.Services.AddAuthorization(TeamPolicies.Add);
 
 builder.Services.AddRateLimiter(options =>
 {

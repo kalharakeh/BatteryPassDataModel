@@ -56,7 +56,7 @@ public sealed class QrController(PassportPages pages, DppLinks links, PassportQr
             return (published.Identifier, published.SerialNumber);
         }
 
-        return User.IsInRole(AccessControlService.RoleAdmin) && await store.FindPackByUniqueProductIdentifierAsync(wanted, cancellationToken) is { } draft
+        return AccessControlService.SeesTeamPages(User) && await store.FindPackByUniqueProductIdentifierAsync(wanted, cancellationToken) is { } draft
             ? (Text(draft, "uniqueProductIdentifier") ?? wanted, Text(draft, "batterySerialNumber") ?? draft.Id) // the ID as stored, however the address was typed (decision 80)
             : null;
     }

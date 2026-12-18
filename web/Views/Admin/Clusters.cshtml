@@ -7,6 +7,7 @@
 @{
     ViewData["Title"] = "Admin";
     var selectedTab = Model.SelectedTab;
+    var viewOnly = BatteryPassWeb.Services.AccessControlService.IsTeamViewer(User); // decision 149: to read, no API tokens
     var clustersById = Model.Clusters.ToDictionary(cluster => cluster.ClusterId, cluster => cluster, StringComparer.OrdinalIgnoreCase);
     var clusterCreateName = TempData["ClusterCreateName"]?.ToString() ?? string.Empty;
     var clusterCreateId = TempData["ClusterCreateId"]?.ToString() ?? string.Empty;
@@ -16,6 +17,7 @@
     {
         ["member"] = "Only their clusters' batteries",
         ["admin"] = "Global admin (the team)",
+        ["teamViewer"] = "Team (view only): sees what the team sees, changes nothing", // decision 149
         ["notifiedBody"] = "Notified body",
         ["marketSurveillanceAuthority"] = "Market surveillance authority",
         ["commission"] = "Commission",
@@ -47,6 +49,7 @@
     string AccessTag(string access) => access switch
     {
         "admin" => "Global admin",
+        "teamViewer" => "Team (view only)",
         "notifiedBody" => "Notified body",
         "marketSurveillanceAuthority" => "Market surveillance",
         "commission" => "Commission",
@@ -63,6 +66,7 @@
         return role switch
         {
             "Global Admin" => "admin",
+            "Team (view only)" => "teamViewer",
             "Notified Body" => "notifiedBody",
             "Market Surveillance Authorities" => "marketSurveillanceAuthority",
             "Commission" => "commission",
@@ -97,7 +101,7 @@
         <section class="bp-card bp-console-form-card bp-tab-intro mt-4">
             <div>
                 <h2>Clusters</h2>
-                <p>Each battery and each cluster user belongs to a cluster. Cluster admins look after their own cluster's users and API tokens.</p>
+                <p>Each battery and each cluster user belongs to a cluster. @(viewOnly ? "Cluster admins look after their own cluster's users." : "Cluster admins look after their own cluster's users and API tokens.")</p>
             </div>
             <div class="bp-tab-intro-actions">
                 <span class="bp-counts">@Count(Model.Clusters.Count, "cluster", "clusters")</span>
@@ -134,7 +138,7 @@
             }
             else
             {
-                <div class="bp-list-head" aria-hidden="true"><span>Cluster</span><span>Users</span><span>API tokens</span><span></span></div>
+                <div class="bp-list-head" aria-hidden="true"><span>Cluster</span><span>Users</span><span>@(viewOnly ? null : "API tokens")</span><span></span></div>
             }
             @foreach (var cluster in Model.Clusters)
             {
@@ -157,7 +161,14 @@
                             }
                         </span>
                         <span><span class="bp-row-label">Users</span>@Count(clusterMemberships.Count, "user", "users")</span>
-                        <span><span class="bp-row-label">API tokens</span>@Count(clusterTokenCount, "token", "tokens")</span>
+                        @if (viewOnly)
+                        {
+                            <span></span>
+                        }
+                        else
+                        {
+                            <span><span class="bp-row-label">API tokens</span>@Count(clusterTokenCount, "token", "tokens")</span>
+                        }
                         <span class="bp-row-open"><span class="is-open">Open</span><span class="is-close">Close</span></span>
                     </summary>
                     <div class="bp-row-panel bp-console-form-card bp-cluster-panel">
@@ -261,7 +272,7 @@
 
         // ENABLE_DEMO_DATA (finding R03): off, the reset isn't offered; clearing stays.
         var demoDataEnabled = ViewData[DemoDataSwitch.ViewDataKey] as bool? ?? true;
-        <section class="bp-card bp-console-form-card bp-setting-card mt-4" data-demo-data-card>
+        <section class="bp-card bp-console-form-card bp-setting-card mt-4" data-demo-data-card hidden="@viewOnly">
             <div>
                 <h2>Demo data <span class="bp-soft-tag ms-1" data-demo-data-state>@(Model.HasDemoData ? "Loaded" : "Not loaded")</span></h2>
                 <p>The Compact and Core families with @Model.DemoBatteryCount batteries in several states, three demo clusters, an account for every role but the team admin, and API tokens. Real data is never changed. Log in with your own team account; the demo accounts cover the other roles.</p>

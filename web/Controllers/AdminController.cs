@@ -144,6 +144,13 @@ public class AdminController : Controller
 
         var selectedTab = NormalizeTab(tab);
         var selectedCredentialTab = NormalizeCredentialTab(tab);
+        var viewOnly = AccessControlService.IsTeamViewer(User);
+        if (viewOnly && selectedTab == "api-token-management")
+        {
+            // "Team (view only)" never sees the API tokens (decision 149): not the tab, not a name or a count.
+            return Forbid();
+        }
+
         var clusters = await _clusterRepository.ListClustersAsync(cancellationToken);
         var clusterViewModels = clusters
             .Select(cluster => new ClusterViewModel
@@ -160,7 +167,7 @@ public class AdminController : Controller
 
         var clusterNamesById = clusterViewModels.ToDictionary(cluster => cluster.ClusterId, cluster => cluster.Name, StringComparer.OrdinalIgnoreCase);
         var needsUsers = selectedTab is "users" or "clusters";
-        var needsCredentials = selectedTab is "api-token-management" or "clusters"; // the clusters tab counts each cluster's tokens
+        var needsCredentials = !viewOnly && selectedTab is "api-token-management" or "clusters"; // the clusters tab counts each cluster's tokens
         IReadOnlyList<BsonDocument> users = needsUsers
             ? await _clusterRepository.ListUsersAsync(cancellationToken)
             : Array.Empty<BsonDocument>();
@@ -224,8 +231,8 @@ public class AdminController : Controller
             }).OrderBy(token => token.Name, StringComparer.OrdinalIgnoreCase).ToList(),
             StatusMessage = TempData["StatusMessage"]?.ToString() ?? string.Empty,
             ErrorMessage = TempData["ErrorMessage"]?.ToString() ?? string.Empty,
-            GeneratedCredential = TempData["GeneratedCredential"]?.ToString() ?? string.Empty,
-            GeneratedCredentials = TempData["GeneratedCredentials"] is string tokens ? JsonSerializer.Deserialize<List<DemoToken>>(tokens) ?? [] : [],
+            GeneratedCredential = viewOnly ? string.Empty : TempData["GeneratedCredential"]?.ToString() ?? string.Empty,
+            GeneratedCredentials = !viewOnly && TempData["GeneratedCredentials"] is string tokens ? JsonSerializer.Deserialize<List<DemoToken>>(tokens) ?? [] : [],
             HasDemoData = await _demoData.HasDemoDataAsync(cancellationToken),
             DemoAccountsPossible = _demoData.AccountsPossible,
             DemoBatteryCount = BatteryPassWeb.Dpp.Demo.DemoDataService.BatteryCount,
@@ -1449,6 +1456,7 @@ public class AdminController : Controller
         return role.Trim() switch
         {
             AccessControlService.RoleAdmin => AccessControlService.RoleAdmin,
+            AccessControlService.RoleTeamViewer => AccessControlService.RoleTeamViewer, // decision 149
             AccessControlService.RoleNotifiedBody => AccessControlService.RoleNotifiedBody,
             AccessControlService.RoleMarketSurveillanceAuthority => AccessControlService.RoleMarketSurveillanceAuthority,
             AccessControlService.RoleCommission => AccessControlService.RoleCommission,

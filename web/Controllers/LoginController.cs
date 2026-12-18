@@ -167,7 +167,7 @@ public class LoginController : Controller
     /// </summary>
     public static string StartPage(ClaimsPrincipal user) =>
         user.Identity?.IsAuthenticated != true ? "/"
-        : AccessControlService.IsAdmin(user) ? "/admin/start"
+        : AccessControlService.SeesTeamPages(user) ? "/admin/start"
         : AccessControlService.BatteryListFor(user);
 
     /// <summary>The sender a sign-in counts against: the client address exactly as the sign-in rate limiter takes it (H1 round two).</summary>

@@ -28,6 +28,7 @@ public sealed record ProductDataLoadPage(LoadCheck? Check, string? Error, long M
 /// product data pages. A demo account never gets in, whatever role it was given: the page makes real product data.
 /// </summary>
 [Authorize(Policy = "AdminOnly")]
+[Authorize(Policy = TeamPolicies.TeamChanges)] // the load only changes data: not for "Team (view only)" (decision 149)
 [Route("admin/product-data-load")]
 public sealed class ProductDataLoadController(ProductDataLoader loader, AccessControlService access, IOptions<BatteryPassOptions> options) : Controller
 {
